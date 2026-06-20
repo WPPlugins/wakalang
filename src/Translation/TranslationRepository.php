@@ -1,0 +1,539 @@
+<?php
+/**
+ * Reads and writes translation links in the custom table.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Translation;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * CRUD over `wakalang_translations`.
+ *
+ * Per-row, not full-table (rows scale with posts x languages). The unique keys
+ * `object_unique` and `group_language_unique` are the source of truth; link()
+ * pre-checks them and also treats a failed insert/update as a constraint
+ * violation (returns null) rather than trusting the read alone.
+ *
+ * Reads go through the WordPress object cache (group `wakalang_translations`):
+ * one entry per object (keyed object_type+object_id, negative lookups cached as
+ * a sentinel) and one per group (keyed group_id). Every write purges the entries
+ * it touches, so a non-persistent cache stays request-local and a persistent one
+ * never serves a stale link (PRODUCT_SPEC §14.4).
+ *
+ * The table name is interpolated because an identifier cannot be a prepared
+ * placeholder — hence the per-query phpcs exemptions below.
+ */
+class TranslationRepository {
+
+	/**
+	 * Object-cache group for translation links.
+	 */
+	const CACHE_GROUP = 'wakalang_translations';
+
+	/**
+	 * Sentinel cached for an object that has no link (distinguishes a known
+	 * absence from a cache miss, so negative lookups are not re-queried).
+	 */
+	private const CACHE_NONE = '__wakalang_none__';
+
+	/**
+	 * WordPress database access.
+	 *
+	 * @var \wpdb
+	 */
+	private $wpdb;
+
+	/**
+	 * Prefixed table name.
+	 *
+	 * @var string
+	 */
+	private $table;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param \wpdb  $wpdb  WordPress database access.
+	 * @param string $table Prefixed table name (from Database::table()).
+	 */
+	public function __construct( \wpdb $wpdb, $table ) {
+		$this->wpdb  = $wpdb;
+		$this->table = (string) $table;
+	}
+
+	/**
+	 * The link for a given object, or null.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return TranslationLink|null
+	 */
+	public function find_for_object( $object_type, $object_id ) {
+		$object_id = (int) $object_id;
+
+		if ( $object_id < 0 ) {
+			return null;
+		}
+
+		$links = $this->find_for_objects( $object_type, array( $object_id ) );
+
+		return isset( $links[ $object_id ] ) ? $links[ $object_id ] : null;
+	}
+
+	/**
+	 * The links for several objects of the same type, keyed by object id.
+	 *
+	 * Cache hits are returned directly; cache misses are fetched in one query and
+	 * the resulting rows prime the per-object cache entries so follow-up reads do
+	 * not re-query. Missing ids are cached as negative lookups.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int[]  $object_ids  Object ids.
+	 * @return array<int,TranslationLink>
+	 */
+	public function find_for_objects( $object_type, array $object_ids ) {
+		$object_type = (string) $object_type;
+		$ids         = array();
+
+		foreach ( $object_ids as $object_id ) {
+			$object_id = (int) $object_id;
+			if ( $object_id >= 0 ) {
+				$ids[] = $object_id;
+			}
+		}
+
+		$ids = array_values( array_unique( $ids ) );
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$links   = array();
+		$missing = array();
+
+		foreach ( $ids as $object_id ) {
+			$key    = $this->object_cache_key( $object_type, $object_id );
+			$cached = wp_cache_get( $key, self::CACHE_GROUP );
+
+			if ( false !== $cached ) {
+				if ( self::CACHE_NONE !== $cached ) {
+					$links[ $object_id ] = TranslationLink::from_row( (array) $cached );
+				}
+
+				continue;
+			}
+
+			$missing[] = $object_id;
+		}
+
+		if ( ! empty( $missing ) ) {
+			$placeholders = implode( ', ', array_fill( 0, count( $missing ), '%d' ) );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
+			$rows = $this->wpdb->get_results(
+				$this->wpdb->prepare(
+					"SELECT * FROM {$this->table} WHERE object_type = %s AND object_id IN ( {$placeholders} ) ORDER BY object_id ASC",
+					...array_merge( array( $object_type ), $missing )
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			$rows       = is_array( $rows ) ? $rows : array();
+			$rows_by_id = array();
+
+			foreach ( $rows as $row ) {
+				if ( ! array_key_exists( 'object_id', $row ) ) {
+					continue;
+				}
+
+				// phpcs:ignore Generic.Formatting.MultipleStatementAlignment.NotSameWarning -- local alignment inside a small batch loop.
+				$row_id    = (int) $row['object_id'];
+				$rows_by_id[ $row_id ] = $row;
+				wp_cache_set( $this->object_cache_key( $object_type, $row_id ), $row, self::CACHE_GROUP );
+				$links[ $row_id ] = TranslationLink::from_row( $row );
+			}
+
+			foreach ( $missing as $object_id ) {
+				if ( ! isset( $rows_by_id[ $object_id ] ) ) {
+					wp_cache_set( $this->object_cache_key( $object_type, $object_id ), self::CACHE_NONE, self::CACHE_GROUP );
+				}
+			}
+		}
+
+		$ordered = array();
+		foreach ( $ids as $object_id ) {
+			if ( isset( $links[ $object_id ] ) ) {
+				$ordered[ $object_id ] = $links[ $object_id ];
+			}
+		}
+
+		return $ordered;
+	}
+
+	/**
+	 * All links sharing a group id.
+	 *
+	 * @param string $group_id Group id.
+	 * @return TranslationLink[]
+	 */
+	public function translations_in_group( $group_id ) {
+		$group_id = (string) $group_id;
+		$key      = $this->group_cache_key( $group_id );
+
+		$cached = wp_cache_get( $key, self::CACHE_GROUP );
+		if ( is_array( $cached ) ) {
+			return $this->links_from_rows( $cached );
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
+		$rows = $this->wpdb->get_results(
+			$this->wpdb->prepare(
+				"SELECT * FROM {$this->table} WHERE group_id = %s ORDER BY language_code ASC",
+				$group_id
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$rows = is_array( $rows ) ? $rows : array();
+
+		// get_results( …, ARRAY_A ) already yields associative-array rows, so the
+		// cache stores them as-is; links_from_rows() casts each row defensively.
+		wp_cache_set( $key, $rows, self::CACHE_GROUP );
+
+		return $this->links_from_rows( $rows );
+	}
+
+	/**
+	 * Every link in the table (maintenance scans only — the Tools screen).
+	 *
+	 * Full-table scan, uncached: the maintenance screen needs an exhaustive view
+	 * and runs rarely, so it deliberately bypasses the per-object/per-group cache
+	 * the hot read paths use. Not for front-end requests.
+	 *
+	 * @return TranslationLink[]
+	 */
+	public function all_links() {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; maintenance-only full scan.
+		$rows = $this->wpdb->get_results( "SELECT * FROM {$this->table} ORDER BY id ASC", ARRAY_A );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $this->links_from_rows( is_array( $rows ) ? $rows : array() );
+	}
+
+	/**
+	 * The link occupying a (group, object_type, language) slot, or null.
+	 *
+	 * Derived from the (cached) group membership, so the unique slot lookup never
+	 * issues a query of its own once the group is warm.
+	 *
+	 * @param string $group_id      Group id.
+	 * @param string $object_type   Object type.
+	 * @param string $language_code Language code.
+	 * @return TranslationLink|null
+	 */
+	public function find_in_group_by_language( $group_id, $object_type, $language_code ) {
+		$object_type   = (string) $object_type;
+		$language_code = (string) $language_code;
+
+		foreach ( $this->translations_in_group( $group_id ) as $link ) {
+			if ( $link->object_type() === $object_type && $link->language_code() === $language_code ) {
+				return $link;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Map raw rows to TranslationLink objects.
+	 *
+	 * @param array<int,mixed> $rows Database rows.
+	 * @return TranslationLink[]
+	 */
+	private function links_from_rows( array $rows ) {
+		$links = array();
+
+		foreach ( $rows as $row ) {
+			$links[] = TranslationLink::from_row( (array) $row );
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Link an object to a translation group for a language.
+	 *
+	 * Inserts a new row, or updates the object's existing row. A new group id is
+	 * generated when $group_id is null.
+	 *
+	 * @param string      $object_type          Object type.
+	 * @param int         $object_id            Object id.
+	 * @param string      $language_code        Language code.
+	 * @param string|null $group_id             Group id, or null for a new group.
+	 * @param string|null $object_subtype       Object subtype (post type), or null.
+	 * @param string|null $source_language_code Source language, or null.
+	 * @return string|null Group id on success, or null on a constraint violation/failure.
+	 */
+	public function link( $object_type, $object_id, $language_code, $group_id = null, $object_subtype = null, $source_language_code = null ) {
+		$object_type = (string) $object_type;
+		$object_id   = (int) $object_id;
+		$language    = (string) $language_code;
+		$group       = ( null === $group_id || '' === $group_id ) ? TranslationLink::new_group_id() : (string) $group_id;
+		$subtype     = ( null === $object_subtype || '' === $object_subtype ) ? null : (string) $object_subtype;
+		$source      = ( null === $source_language_code || '' === $source_language_code ) ? null : (string) $source_language_code;
+
+		// group_language_unique: another object must not already hold this slot.
+		$occupant = $this->find_in_group_by_language( $group, $object_type, $language );
+		if ( null !== $occupant && $occupant->object_id() !== $object_id ) {
+			return null;
+		}
+
+		$now      = current_time( 'mysql', true );
+		$existing = $this->find_for_object( $object_type, $object_id );
+
+		$this->wpdb->suppress_errors( true );
+
+		if ( null === $existing ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+			$ok = $this->wpdb->insert(
+				$this->table,
+				array(
+					'group_id'             => $group,
+					'object_type'          => $object_type,
+					'object_subtype'       => $subtype,
+					'object_id'            => $object_id,
+					'language_code'        => $language,
+					'source_language_code' => $source,
+					'translation_status'   => 'manual',
+					'created_at'           => $now,
+					'updated_at'           => $now,
+				),
+				array( '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+			$ok = $this->wpdb->update(
+				$this->table,
+				array(
+					'group_id'             => $group,
+					'object_subtype'       => $subtype,
+					'language_code'        => $language,
+					'source_language_code' => $source,
+					'updated_at'           => $now,
+				),
+				array(
+					'object_type' => $object_type,
+					'object_id'   => $object_id,
+				),
+				array( '%s', '%s', '%s', '%s', '%s' ),
+				array( '%s', '%d' )
+			);
+		}
+
+		$this->wpdb->suppress_errors( false );
+
+		if ( false === $ok ) {
+			return null;
+		}
+
+		$this->forget_object( $object_type, $object_id );
+		$this->forget_group( $group );
+		if ( null !== $existing && $existing->group_id() !== $group ) {
+			// The object moved out of its previous group; refresh that group too.
+			$this->forget_group( $existing->group_id() );
+		}
+
+		$this->announce_group( $group );
+
+		return $group;
+	}
+
+	/**
+	 * Remove an object's link.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return bool
+	 */
+	public function unlink( $object_type, $object_id ) {
+		return $this->delete_for_object( $object_type, $object_id );
+	}
+
+	/**
+	 * Delete an object's link (used by the post-deletion cascade and unlink()).
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return bool
+	 */
+	public function delete_for_object( $object_type, $object_id ) {
+		$existing = $this->find_for_object( (string) $object_type, (int) $object_id );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$deleted = $this->wpdb->delete(
+			$this->table,
+			array(
+				'object_type' => (string) $object_type,
+				'object_id'   => (int) $object_id,
+			),
+			array( '%s', '%d' )
+		);
+
+		if ( false === $deleted || $deleted < 1 ) {
+			return false;
+		}
+
+		$this->forget_object( (string) $object_type, (int) $object_id );
+
+		if ( null !== $existing ) {
+			$this->forget_group( $existing->group_id() );
+			$this->announce_group( $existing->group_id() );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Merge one translation group into another.
+	 *
+	 * Every member of the source group is moved into the target group. The move
+	 * is refused as a whole (no partial merge) when the two groups would collide
+	 * on the `group_language_unique` slot — i.e. both hold the same
+	 * (object_type, language_code) — so no link is silently dropped.
+	 *
+	 * @param string $source_group_id Group whose members move (emptied on success).
+	 * @param string $target_group_id Group that gains the members.
+	 * @return bool True when merged (or a no-op same-group call); false on a slot
+	 *              collision, an empty source, or a write failure.
+	 */
+	public function merge_groups( $source_group_id, $target_group_id ) {
+		$source = (string) $source_group_id;
+		$target = (string) $target_group_id;
+
+		if ( '' === $source || '' === $target ) {
+			return false;
+		}
+
+		if ( $source === $target ) {
+			return true;
+		}
+
+		$source_links = $this->translations_in_group( $source );
+		if ( empty( $source_links ) ) {
+			return false;
+		}
+
+		// Refuse the merge if any source member would collide with a target slot.
+		$occupied = array();
+		foreach ( $this->translations_in_group( $target ) as $link ) {
+			$occupied[ $link->object_type() . '|' . $link->language_code() ] = true;
+		}
+		foreach ( $source_links as $link ) {
+			if ( isset( $occupied[ $link->object_type() . '|' . $link->language_code() ] ) ) {
+				return false;
+			}
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$moved = $this->wpdb->update(
+			$this->table,
+			array(
+				'group_id'   => $target,
+				'updated_at' => current_time( 'mysql', true ),
+			),
+			array( 'group_id' => $source ),
+			array( '%s', '%s' ),
+			array( '%s' )
+		);
+
+		if ( false === $moved ) {
+			return false;
+		}
+
+		$this->forget_group( $source );
+		$this->forget_group( $target );
+		foreach ( $source_links as $link ) {
+			$this->forget_object( $link->object_type(), $link->object_id() );
+		}
+
+		$this->announce_group( $target );
+
+		return true;
+	}
+
+	/**
+	 * Fire the group-updated action with the group's current member object ids.
+	 *
+	 * @param string $group_id Group id.
+	 * @return void
+	 */
+	private function announce_group( $group_id ) {
+		// Skip the member lookup entirely when nothing is listening.
+		if ( ! has_action( 'wakalang_translation_group_updated' ) ) {
+			return;
+		}
+
+		$object_ids = array_map(
+			static function ( TranslationLink $link ) {
+				return $link->object_id();
+			},
+			$this->translations_in_group( $group_id )
+		);
+
+		/**
+		 * Fires when a translation group's membership changes.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string $group_id   Group id.
+		 * @param int[]  $object_ids Object ids currently in the group.
+		 */
+		do_action( 'wakalang_translation_group_updated', $group_id, $object_ids );
+	}
+
+	/**
+	 * Cache key for an object's link.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return string
+	 */
+	private function object_cache_key( $object_type, $object_id ) {
+		return 'object:' . $object_type . ':' . (int) $object_id;
+	}
+
+	/**
+	 * Cache key for a group's membership.
+	 *
+	 * @param string $group_id Group id.
+	 * @return string
+	 */
+	private function group_cache_key( $group_id ) {
+		return 'group:' . $group_id;
+	}
+
+	/**
+	 * Drop the cached link for an object.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return void
+	 */
+	private function forget_object( $object_type, $object_id ) {
+		wp_cache_delete( $this->object_cache_key( $object_type, $object_id ), self::CACHE_GROUP );
+	}
+
+	/**
+	 * Drop the cached membership for a group.
+	 *
+	 * @param string $group_id Group id.
+	 * @return void
+	 */
+	private function forget_group( $group_id ) {
+		wp_cache_delete( $this->group_cache_key( $group_id ), self::CACHE_GROUP );
+	}
+}

@@ -1,0 +1,74 @@
+<?php
+/**
+ * Activation routine.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang;
+
+use WakaLang\Infrastructure\Database;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\RewriteRules;
+use WakaLang\Language\LanguageRepository;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Runs on plugin activation: seeds default languages and settings, creates the
+ * custom translations table (current site only — no multisite network loop,
+ * PRODUCT_SPEC §2.5), and flushes rewrite rules.
+ */
+class Activator {
+
+	/**
+	 * Activate the plugin.
+	 *
+	 * @return void
+	 */
+	public static function activate() {
+		$options = new Options();
+
+		if ( empty( $options->get_languages() ) ) {
+			$options->update_languages( self::default_languages() );
+		}
+
+		$options->maybe_seed_settings();
+
+		// Create the custom translations table (current site only).
+		Database::install();
+
+		// Register rewrite filters before flushing so prefixed rules are baked in.
+		$repository = new LanguageRepository( $options );
+		( new RewriteRules( $repository, $options ) )->register();
+		flush_rewrite_rules();
+	}
+
+	/**
+	 * The default language registry shipped on first activation.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function default_languages() {
+		return array(
+			array(
+				'code'        => 'ja',
+				'locale'      => 'ja',
+				'name'        => 'Japanese',
+				'native_name' => '日本語',
+				'url_prefix'  => 'ja',
+				'enabled'     => true,
+				'is_default'  => true,
+			),
+			array(
+				'code'        => 'en',
+				'locale'      => 'en_US',
+				'name'        => 'English',
+				'native_name' => 'English',
+				'url_prefix'  => 'en',
+				'enabled'     => true,
+				'is_default'  => false,
+			),
+		);
+	}
+}

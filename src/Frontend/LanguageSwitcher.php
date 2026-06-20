@@ -1,0 +1,443 @@
+<?php
+/**
+ * Front-end language switcher.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Frontend;
+
+use WakaLang\Infrastructure\Options;
+use WakaLang\Language\Flag;
+use WakaLang\Language\LanguageContext;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Routing\FallbackResolver;
+use WakaLang\Routing\UrlResolver;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Renders the `[wakalang_switcher]` shortcode and the wakalang_language_switcher()
+ * template function. Each enabled language links to its translation of the
+ * current page; when no translation exists the configured fallback decides
+ * whether to hide the language or link to a substitute (the URL prefix remains
+ * the source of truth for the current language).
+ */
+class LanguageSwitcher {
+	const STYLE_HANDLE = 'wakalang-switcher';
+
+	/**
+	 * Language registry.
+	 *
+	 * @var LanguageRepository
+	 */
+	private $repository;
+
+	/**
+	 * Current-language context (the single source of truth for the active language).
+	 *
+	 * @var LanguageContext
+	 */
+	private $context;
+
+	/**
+	 * Request-context URL resolver.
+	 *
+	 * @var UrlResolver
+	 */
+	private $resolver;
+
+	/**
+	 * Missing-translation fallback policy.
+	 *
+	 * @var FallbackResolver
+	 */
+	private $fallback;
+
+	/**
+	 * Redirect controller for explicit switch cookie markers.
+	 *
+	 * @var RedirectController|null
+	 */
+	private $redirects;
+
+	/**
+	 * Options gateway (for the global show/hide toggle). Optional for callers
+	 * that don't need the gate (the toggle then defaults to "show").
+	 *
+	 * @var Options|null
+	 */
+	private $options;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LanguageRepository $repository Language registry.
+	 * @param LanguageContext    $context    Current-language context.
+	 * @param UrlResolver        $resolver   Request-context URL resolver.
+	 * @param FallbackResolver   $fallback   Missing-translation fallback policy.
+	 * @param RedirectController $redirects  Redirect controller.
+	 * @param Options            $options    Options gateway for the global toggle.
+	 */
+	public function __construct( LanguageRepository $repository, LanguageContext $context, UrlResolver $resolver, FallbackResolver $fallback, RedirectController $redirects = null, Options $options = null ) {
+		$this->repository = $repository;
+		$this->context    = $context;
+		$this->resolver   = $resolver;
+		$this->fallback   = $fallback;
+		$this->redirects  = $redirects;
+		$this->options    = $options;
+	}
+
+	/**
+	 * Allowed HTML for echoing the switcher (used by the template function).
+	 *
+	 * @return array<string,array<string,bool>>
+	 */
+	public static function allowed_html() {
+		return array(
+			'nav'  => array(
+				'class'      => true,
+				'aria-label' => true,
+			),
+			'ul'   => array(),
+			'li'   => array( 'class' => true ),
+			'a'    => array(
+				'href'       => true,
+				'hreflang'   => true,
+				'lang'       => true,
+				'aria-label' => true,
+				'title'      => true,
+			),
+			'span' => array(
+				'aria-current' => true,
+				'aria-hidden'  => true,
+				'lang'         => true,
+				'class'        => true,
+			),
+		);
+	}
+
+	/**
+	 * Register the shortcode.
+	 *
+	 * @return void
+	 */
+	public function register() {
+		add_shortcode( 'wakalang_switcher', array( $this, 'shortcode' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_styles' ) );
+
+		if ( ! $this->options ) {
+			return;
+		}
+
+		$location = $this->options->switcher_location();
+
+		if ( 'header' === $location ) {
+			add_action( 'wp_body_open', array( $this, 'render_header' ) );
+		}
+
+		if ( 'footer' === $location ) {
+			add_action( 'wp_footer', array( $this, 'render_footer' ) );
+		}
+
+		if ( 'post_start' === $location || 'post_end' === $location ) {
+			add_filter( 'the_content', array( $this, 'render_content' ), 99 );
+		}
+	}
+
+	/**
+	 * Echo the switcher from the theme header area.
+	 *
+	 * @return void
+	 */
+	public function render_header() {
+		$this->output_automatic_switcher( 'wakalang-switcher--header' );
+	}
+
+	/**
+	 * Echo the switcher from the theme footer area.
+	 *
+	 * @return void
+	 */
+	public function render_footer() {
+		$this->output_automatic_switcher( 'wakalang-switcher--footer' );
+	}
+
+	/**
+	 * Register the minimal frontend stylesheet used by all switcher placements.
+	 *
+	 * @return void
+	 */
+	public function enqueue_styles() {
+		if ( is_admin() ) {
+			return;
+		}
+
+		wp_register_style( self::STYLE_HANDLE, false, array(), defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false );
+		wp_enqueue_style( self::STYLE_HANDLE );
+		wp_add_inline_style(
+			self::STYLE_HANDLE,
+			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span{background:#f6f7f7}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}'
+		);
+	}
+
+	/**
+	 * Inject the switcher around singular post content.
+	 *
+	 * @param string $content Post content.
+	 * @return string
+	 */
+	public function render_content( $content ) {
+		if ( ! $this->options || ! is_singular() ) {
+			return $content;
+		}
+
+		$location = $this->options->switcher_location();
+		if ( 'post_start' !== $location && 'post_end' !== $location ) {
+			return $content;
+		}
+
+		$switcher = wp_kses(
+			$this->render(
+				array(
+					'class' => 'post_start' === $location ? 'wakalang-switcher--post-start' : 'wakalang-switcher--post-end',
+				)
+			),
+			self::allowed_html()
+		);
+
+		if ( '' === $switcher ) {
+			return $content;
+		}
+
+		return 'post_start' === $location ? $switcher . $content : $content . $switcher;
+	}
+
+	/**
+	 * Shortcode handler.
+	 *
+	 * @param array<string,mixed>|string $atts Shortcode attributes.
+	 * @return string
+	 */
+	public function shortcode( $atts ) {
+		$atts = shortcode_atts(
+			array(
+				'show'         => 'native',
+				'flags'        => null,
+				'hide_current' => '0',
+				'class'        => '',
+			),
+			is_array( $atts ) ? $atts : array(),
+			'wakalang_switcher'
+		);
+
+		return wp_kses( $this->render( $atts ), self::allowed_html() );
+	}
+
+	/**
+	 * Build the switcher items for the current request.
+	 *
+	 * @param array<string,mixed> $args Render args.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function items( array $args = array() ) {
+		return $this->items_for( $this->normalize_args( $args ) );
+	}
+
+	/**
+	 * Build items for the current request from already-normalised args.
+	 *
+	 * @param array<string,mixed> $args Normalised render args.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function items_for( array $args ) {
+		return $this->build_items( $this->resolver->current_url(), $this->context->get_current_language(), $args );
+	}
+
+	/**
+	 * Build switcher items from an explicit current URL + language (testable seam).
+	 *
+	 * @param string              $current_url  Absolute current URL.
+	 * @param string              $current_lang Current language code.
+	 * @param array<string,mixed> $args         Normalised render args.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function build_items( $current_url, $current_lang, array $args ) {
+		$show         = isset( $args['show'] ) ? $args['show'] : 'native';
+		$hide_current = ! empty( $args['hide_current'] );
+		// Resolve flags only when a flag mode is active; the default text-only
+		// mode never renders them, so skip the per-language locale parsing.
+		$want_flag = isset( $args['flags'] ) && 'name' !== $args['flags'];
+
+		$items = array();
+
+		foreach ( $this->repository->enabled() as $language ) {
+			$code       = $language->code();
+			$is_current = ( $code === $current_lang );
+
+			if ( $hide_current && $is_current ) {
+				continue;
+			}
+
+			$url = $this->resolver->resolve_for_language( $current_url, $code );
+
+			// No real translation for this language. The current language always
+			// keeps the URL the visitor is on; other languages defer to the
+			// configured fallback (hide / language home / default-language).
+			if ( '' === $url ) {
+				$url = $is_current ? $current_url : $this->fallback->resolve( $current_url, $code );
+			}
+
+			if ( '' === $url ) {
+				continue;
+			}
+
+			$items[] = array(
+				'code'       => $code,
+				'label'      => $language->display_name( $show ),
+				'flag'       => $want_flag ? Flag::for_language( $language ) : '',
+				'url'        => ( ! $is_current && $this->redirects ) ? $this->redirects->mark_switch_url( $url, $code ) : $url,
+				'is_current' => $is_current,
+			);
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Render the switcher HTML.
+	 *
+	 * @param array<string,mixed> $args Render args (show, hide_current, class).
+	 * @return string
+	 */
+	public function render( array $args = array() ) {
+		// Global on/off (Issue #83): a single chokepoint covering every output
+		// path (shortcode, block render_callback, template functions). When no
+		// Options gateway is wired the switcher defaults to visible.
+		if ( $this->options && ! $this->options->show_switcher() ) {
+			return '';
+		}
+
+		$args  = $this->normalize_args( $args );
+		$items = $this->items_for( $args );
+
+		if ( empty( $items ) ) {
+			return (string) apply_filters( 'wakalang_language_switcher_html', '', $items, $args );
+		}
+
+		$flags         = $args['flags'];
+		$wrapper_class = trim( 'wakalang-switcher ' . $args['class'] );
+
+		$html = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '"><ul>';
+
+		foreach ( $items as $item ) {
+			$item_class = 'wakalang-switcher__item' . ( $item['is_current'] ? ' is-current' : '' );
+			$inner      = $this->item_content( $item, $flags );
+
+			$html .= '<li class="' . esc_attr( $item_class ) . '">';
+
+			if ( $item['is_current'] ) {
+				$html .= '<span aria-current="true" lang="' . esc_attr( $item['code'] ) . '">' . $inner . '</span>';
+			} else {
+				// Flag-only links carry the language name for assistive tech.
+				$label_attr = ( 'flag' === $flags && '' !== $item['flag'] )
+					? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
+					: '';
+
+				$html .= '<a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '"' . $label_attr . '>' . $inner . '</a>';
+			}
+
+			$html .= '</li>';
+		}
+
+		$html .= '</ul></nav>';
+
+		/**
+		 * Filter the rendered language switcher HTML. (Provisional — the
+		 * signature may change before 1.0.)
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string                          $html  Switcher HTML.
+		 * @param array<int,array<string,mixed>>  $items Resolved items.
+		 * @param array<string,mixed>             $args  Render args.
+		 */
+		return (string) apply_filters( 'wakalang_language_switcher_html', $html, $items, $args );
+	}
+
+	/**
+	 * Build the inner markup of a switcher item (flag and/or text label).
+	 *
+	 * `name` (default) renders the text label only — the pre-flags behaviour.
+	 * `flag` renders the flag emoji with the name kept for screen readers (and
+	 * as a no-emoji visual fallback). `flag_and_name` shows both. When the flag
+	 * is unresolvable the item degrades to the text label regardless of mode.
+	 *
+	 * @param array<string,mixed> $item  Resolved item (code, label, flag, ...).
+	 * @param string              $flags Flag display mode.
+	 * @return string Escaped HTML.
+	 */
+	private function item_content( array $item, $flags ) {
+		$label = esc_html( $item['label'] );
+
+		if ( 'name' === $flags || '' === $item['flag'] ) {
+			return $label;
+		}
+
+		$flag = '<span class="wakalang-switcher__flag" aria-hidden="true">' . esc_html( $item['flag'] ) . '</span>';
+
+		if ( 'flag' === $flags ) {
+			return $flag . '<span class="screen-reader-text">' . $label . '</span>';
+		}
+
+		return $flag . '<span class="wakalang-switcher__label">' . $label . '</span>';
+	}
+
+	/**
+	 * Output an automatically placed switcher.
+	 *
+	 * @param string $placement_class Placement-specific CSS class.
+	 * @return void
+	 */
+	private function output_automatic_switcher( $placement_class ) {
+		echo wp_kses(
+			$this->render(
+				array(
+					'class' => $placement_class,
+				)
+			),
+			self::allowed_html()
+		);
+	}
+
+	/**
+	 * Normalise render args.
+	 *
+	 * @param array<string,mixed> $args Raw args.
+	 * @return array<string,mixed>
+	 */
+	private function normalize_args( array $args ) {
+		$args = array_merge(
+			array(
+				'show'         => 'native',
+				'flags'        => null,
+				'hide_current' => false,
+				'class'        => '',
+				'echo'         => true,
+			),
+			$args
+		);
+
+		$args['show']         = in_array( $args['show'], array( 'native', 'name', 'code' ), true ) ? $args['show'] : 'native';
+		$args['hide_current'] = in_array( $args['hide_current'], array( true, 1, '1', 'true', 'yes' ), true );
+		$flags                = null !== $args['flags'] && '' !== $args['flags']
+			? sanitize_key( (string) $args['flags'] )
+			: ( $this->options ? $this->options->switcher_display_mode() : 'name' );
+		$args['flags']        = in_array( $flags, array( 'name', 'flag', 'flag_and_name' ), true ) ? $flags : 'name';
+
+		$classes       = preg_split( '/\s+/', (string) $args['class'], -1, PREG_SPLIT_NO_EMPTY );
+		$args['class'] = implode( ' ', array_map( 'sanitize_html_class', $classes ? $classes : array() ) );
+
+		return $args;
+	}
+}

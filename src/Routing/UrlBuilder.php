@@ -1,0 +1,173 @@
+<?php
+/**
+ * Builds language-prefixed URLs.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Routing;
+
+use WakaLang\Infrastructure\Options;
+use WakaLang\Language\LanguageRepository;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Produces a URL that points at a given language version (prefix_all mode).
+ */
+class UrlBuilder {
+
+	/**
+	 * Language registry.
+	 *
+	 * @var LanguageRepository
+	 */
+	private $repository;
+
+	/**
+	 * Options gateway.
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LanguageRepository $repository Language registry.
+	 * @param Options|null       $options    Options gateway.
+	 */
+	public function __construct( LanguageRepository $repository, Options $options = null ) {
+		$this->repository = $repository;
+		$this->options    = $options ? $options : new Options();
+	}
+
+	/**
+	 * Return $url rewritten to carry the prefix of $language_code.
+	 *
+	 * Any existing known language prefix is replaced. Unknown/disabled target
+	 * languages return the original URL unchanged.
+	 *
+	 * @param string $url           Source URL or path.
+	 * @param string $language_code Target language code.
+	 * @return string
+	 */
+	public function build( $url, $language_code ) {
+		$language = $this->repository->get( $language_code );
+
+		if ( null === $language || ! $language->is_enabled() ) {
+			return $url;
+		}
+
+		$parts = wp_parse_url( $url );
+
+		if ( ! is_array( $parts ) ) {
+			return $url;
+		}
+
+		$path = isset( $parts['path'] ) ? $parts['path'] : '/';
+		$path = $this->strip_known_prefix( $path );
+
+		if ( $this->is_unprefixed_default( $language->code() ) ) {
+			return $this->rebuild( $parts, $path );
+		}
+
+		$rest = ( '/' === $path ) ? '/' : $path;
+		$path = '/' . $language->url_prefix() . $rest;
+
+		return $this->rebuild( $parts, $path );
+	}
+
+	/**
+	 * The home URL of a language (`/{prefix}/`), or '' for an unknown/disabled one.
+	 *
+	 * Shared by the switcher fallback and the internal-link fallback so both
+	 * resolve a "language home" identically (PRODUCT_SPEC §4.1 / §7.3).
+	 *
+	 * @param string $language_code Target language code.
+	 * @return string
+	 */
+	public function home( $language_code ) {
+		$language = $this->repository->get( $language_code );
+
+		if ( null === $language || ! $language->is_enabled() ) {
+			return '';
+		}
+
+		$prefix = $language->url_prefix();
+
+		if ( $this->is_unprefixed_default( $language->code() ) ) {
+			return home_url( '/' );
+		}
+
+		return home_url( '/' . ( '' !== $prefix ? $prefix . '/' : '' ) );
+	}
+
+	/**
+	 * Remove a leading known language prefix from a path.
+	 *
+	 * @param string $path Path beginning with '/'.
+	 * @return string
+	 */
+	private function strip_known_prefix( $path ) {
+		$trimmed = ltrim( (string) $path, '/' );
+		$parts   = explode( '/', $trimmed );
+		$first   = $parts[0];
+
+		if ( '' !== $first && null !== $this->prefixed_language_for_segment( $first ) ) {
+			array_shift( $parts );
+
+			return '/' . implode( '/', $parts );
+		}
+
+		return $path;
+	}
+
+	/**
+	 * Whether a target language should be represented without a prefix.
+	 *
+	 * @param string $code Language code.
+	 * @return bool
+	 */
+	private function is_unprefixed_default( $code ) {
+		return $this->options->hides_default_prefix() && $code === $this->repository->default_code();
+	}
+
+	/**
+	 * Find a prefix-routable language for a URL segment.
+	 *
+	 * @param string $segment First path segment.
+	 * @return \WakaLang\Language\Language|null
+	 */
+	private function prefixed_language_for_segment( $segment ) {
+		$language = $this->repository->get_by_prefix( $segment );
+
+		if ( ! $language ) {
+			return null;
+		}
+
+		if ( $this->is_unprefixed_default( $language->code() ) ) {
+			return null;
+		}
+
+		return $language;
+	}
+
+	/**
+	 * Reassemble a URL from wp_parse_url() parts with a replaced path.
+	 *
+	 * @param array<string,mixed> $parts Parsed URL parts.
+	 * @param string              $path  New path.
+	 * @return string
+	 */
+	private function rebuild( array $parts, $path ) {
+		$scheme   = isset( $parts['scheme'] ) ? $parts['scheme'] . '://' : '';
+		$host     = isset( $parts['host'] ) ? $parts['host'] : '';
+		$port     = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
+		$query    = isset( $parts['query'] ) ? '?' . $parts['query'] : '';
+		$fragment = isset( $parts['fragment'] ) ? '#' . $parts['fragment'] : '';
+		$origin   = ( '' !== $scheme || '' !== $host ) ? $scheme . $host . $port : '';
+
+		return $origin . $path . $query . $fragment;
+	}
+}

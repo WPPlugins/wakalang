@@ -1,0 +1,295 @@
+<?php
+/**
+ * Connects TranslationResolver to the URL filters.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Translation;
+
+use WakaLang\Frontend\HomeUrlFilter;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Routing\UrlBuilder;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Upgrades the switcher/hreflang URL (`wakalang_translate_post_url`) and internal
+ * links (`wakalang_localized_url`) from a naive prefix swap to the real
+ * translation target (PRODUCT_SPEC §6.3 / §7.4 / §7.5).
+ *
+ * The two filters differ on a missing translation:
+ * - `wakalang_translate_post_url` returns '' when the (singular) object IS linked
+ *   but has no translation in the target language, so hreflang omits it and the
+ *   switcher applies its fallback. An unlinked object (or a non-singular request)
+ *   passes through unchanged (the prefix swap).
+ * - `wakalang_localized_url` resolves a *linked* internal link that has no
+ *   translation in the target language via the configured `fallback_mode`
+ *   (PRODUCT_SPEC §4.1 menu / §7.3): `language_home` links to the target
+ *   language's home; `default_language` / `hide` link to the post's
+ *   default-language version (its existing content). A link can never be
+ *   "hidden", so the floor is the original (valid) URL — never the prefix-swapped
+ *   URL, which would 404. An unlinked URL keeps the prefix swap unchanged.
+ *
+ * A re-entrancy guard is essential: resolving a permalink calls get_permalink(),
+ * which re-fires post_link → the link localizer → `wakalang_localized_url`. The
+ * guard makes that nested call a no-op so resolution cannot recurse.
+ */
+class TranslationUrlFilter {
+
+	/**
+	 * Translation target resolver.
+	 *
+	 * @var TranslationResolver
+	 */
+	private $resolver;
+
+	/**
+	 * Options gateway (reads `fallback_mode`).
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
+	 * Language registry (resolves the default language).
+	 *
+	 * @var LanguageRepository
+	 */
+	private $repository;
+
+	/**
+	 * URL builder (language-home URLs for the `language_home` fallback).
+	 *
+	 * @var UrlBuilder
+	 */
+	private $builder;
+
+	/**
+	 * Whether a resolution is in progress (re-entrancy guard).
+	 *
+	 * @var bool
+	 */
+	private $resolving = false;
+
+	/**
+	 * Per-request memo of url_to_postid() results, keyed by URL.
+	 *
+	 * Resolving a URL to a post id runs the rewrite matcher (and may query) on
+	 * every internal link the localizer processes; the same menu/permalink URLs
+	 * recur across the post_link and wp_nav_menu_objects filters within one
+	 * request, so caching the mapping keeps it to one lookup per distinct URL.
+	 *
+	 * @var array<string,int>
+	 */
+	private $post_id_cache = array();
+
+	/**
+	 * Constructor.
+	 *
+	 * @param TranslationResolver $resolver   Translation target resolver.
+	 * @param Options             $options    Options gateway.
+	 * @param LanguageRepository  $repository Language registry.
+	 * @param UrlBuilder          $builder    URL builder (language-home URLs).
+	 */
+	public function __construct( TranslationResolver $resolver, Options $options, LanguageRepository $repository, UrlBuilder $builder ) {
+		$this->resolver   = $resolver;
+		$this->options    = $options;
+		$this->repository = $repository;
+		$this->builder    = $builder;
+	}
+
+	/**
+	 * Hook the resolver into the URL filters.
+	 *
+	 * @return void
+	 */
+	public function register() {
+		add_filter( 'wakalang_translate_post_url', array( $this, 'filter_translate_post_url' ), 10, 3 );
+		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 3 );
+		add_filter( 'wakalang_localized_term_url', array( $this, 'filter_localized_term_url' ), 10, 4 );
+	}
+
+	/**
+	 * Resolve the switcher/hreflang URL for the queried (singular) object.
+	 *
+	 * @param string $url             Default (prefix-swapped) URL.
+	 * @param int    $object_id       Queried object id, or 0 on non-singular requests.
+	 * @param string $target_language Target language code.
+	 * @return string Real translation URL, '' (linked but missing), or $url.
+	 */
+	public function filter_translate_post_url( $url, $object_id, $target_language ) {
+		$object_id = (int) $object_id;
+
+		if ( $this->resolving || $object_id <= 0 ) {
+			return $url;
+		}
+
+		$this->resolving = true;
+
+		try {
+			$resolved = $this->is_term_archive()
+				? $this->resolver->resolve_term_url( $object_id, (string) $target_language )
+				: $this->resolver->resolve_post_url( 'post', $object_id, (string) $target_language );
+
+			// null → not linked: keep the prefix-swap default. '' → linked but no
+			// translation: signal "missing". URL → the real translation.
+			return null === $resolved ? (string) $url : $resolved;
+		} finally {
+			$this->resolving = false;
+		}
+	}
+
+	/**
+	 * Resolve an internal link to its real translated target, or its fallback.
+	 *
+	 * @param string $url             Prefix-localized (or unchanged) URL.
+	 * @param string $original_url    Original URL before localization.
+	 * @param string $target_language Target language code.
+	 * @return string Real translation URL, a fallback URL, or $url unchanged.
+	 */
+	public function filter_localized_url( $url, $original_url, $target_language ) {
+		if ( $this->resolving ) {
+			return $url;
+		}
+
+		$post_id = $this->url_to_post_id( (string) $original_url );
+		if ( $post_id <= 0 ) {
+			return $url;
+		}
+
+		$this->resolving = true;
+
+		try {
+			$resolved = $this->resolver->resolve_post_url( 'post', $post_id, (string) $target_language );
+
+			// null → not in any translation group: keep the prefix-swapped URL
+			// (normal localization for an ordinary post).
+			if ( null === $resolved ) {
+				return (string) $url;
+			}
+
+			// A real translation in the target language → use it.
+			if ( '' !== $resolved ) {
+				return $resolved;
+			}
+
+			// Linked but no translation in the target language → fallback policy.
+			return $this->fallback_for_missing_link( $post_id, (string) $target_language, (string) $original_url );
+		} finally {
+			$this->resolving = false;
+		}
+	}
+
+	/**
+	 * Resolve term links to their real translated term target.
+	 *
+	 * @param string          $url             Prefix-localized URL.
+	 * @param string          $original_url    Original term link before localization.
+	 * @param string          $target_language Target language code.
+	 * @param \WP_Term|object $term            Source term.
+	 * @return string
+	 */
+	public function filter_localized_term_url( $url, $original_url, $target_language, $term ) {
+		unset( $original_url );
+
+		if ( $this->resolving || empty( $term->term_id ) ) {
+			return $url;
+		}
+
+		$this->resolving = true;
+
+		try {
+			$resolved = $this->resolver->resolve_term_url( (int) $term->term_id, (string) $target_language );
+
+			return null === $resolved || '' === $resolved ? (string) $url : $resolved;
+		} finally {
+			$this->resolving = false;
+		}
+	}
+
+	/**
+	 * The fallback URL for a linked internal link with no target translation.
+	 *
+	 * Mirrors the switcher's `fallback_mode` so links stay consistent with it,
+	 * except a link can never be "hidden": the floor is the original (valid) URL
+	 * rather than '' or the 404-prone prefix swap.
+	 *
+	 * @param int    $post_id         Linked post id.
+	 * @param string $target_language Target language code (no translation).
+	 * @param string $original_url    Original URL before localization (valid floor).
+	 * @return string
+	 */
+	private function fallback_for_missing_link( $post_id, $target_language, $original_url ) {
+		if ( 'language_home' === $this->options->fallback_mode() ) {
+			$home = $this->builder->home( $target_language );
+
+			return '' !== $home ? $home : $original_url;
+		}
+
+		// `default_language` and `hide` both keep the link valid by pointing at the
+		// post's default-language version (its existing content).
+		$default = $this->repository->default_code();
+		if ( '' !== $default && $default !== $target_language ) {
+			$url = $this->resolver->resolve_post_url( 'post', $post_id, $default );
+			if ( is_string( $url ) && '' !== $url ) {
+				return $url;
+			}
+		}
+
+		return $original_url;
+	}
+
+	/**
+	 * Resolve a URL to a post id (0 when it is not a singular permalink), memoised
+	 * per request.
+	 *
+	 * @param string $url URL.
+	 * @return int
+	 */
+	private function url_to_post_id( $url ) {
+		if ( ! array_key_exists( $url, $this->post_id_cache ) ) {
+			// url_to_postid() calls home_url() internally to strip the site root
+			// from the incoming URL. HomeUrlFilter would prefix that home URL with
+			// the current language, causing the host-stripping logic to fail and
+			// returning 0 for every permalink. Suppress the filter for this call.
+			$this->post_id_cache[ $url ] = function_exists( 'url_to_postid' )
+				? (int) HomeUrlFilter::without(
+					static function () use ( $url ) {
+						return url_to_postid( $url );
+					}
+				)
+				: 0;
+		}
+
+		return $this->post_id_cache[ $url ];
+	}
+
+	/**
+	 * Whether the current queried object is a taxonomy term.
+	 *
+	 * @return bool
+	 */
+	private function is_term_archive() {
+		return ( function_exists( 'is_category' ) && is_category() )
+			|| ( function_exists( 'is_tag' ) && is_tag() )
+			|| ( function_exists( 'is_tax' ) && is_tax() )
+			|| $this->queried_object_is_term();
+	}
+
+	/**
+	 * Whether the queried object looks like a WP_Term.
+	 *
+	 * @return bool
+	 */
+	private function queried_object_is_term() {
+		if ( ! function_exists( 'get_queried_object' ) ) {
+			return false;
+		}
+
+		$object = get_queried_object();
+
+		return is_object( $object ) && isset( $object->term_id );
+	}
+}

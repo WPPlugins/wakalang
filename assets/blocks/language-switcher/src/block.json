@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wakalang/language-switcher",
+	"title": "Language Switcher",
+	"category": "widgets",
+	"icon": "translation",
+	"description": "Display links for switching between enabled languages.",
+	"textdomain": "wakalang",
+	"attributes": {
+		"show": {
+			"type": "string",
+			"default": "native"
+		},
+		"flags": {
+			"type": "string"
+		},
+		"hideCurrent": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false
+	},
+	"editorScript": "file:./index.js"
+}

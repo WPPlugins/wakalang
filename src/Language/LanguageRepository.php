@@ -1,0 +1,352 @@
+<?php
+/**
+ * Language registry repository.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Language;
+
+use WakaLang\Infrastructure\Options;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Reads and writes the configured language registry (option-backed).
+ */
+class LanguageRepository {
+
+	/**
+	 * Object-cache group for the language registry.
+	 *
+	 * Aliased from {@see Options}, which owns the canonical cache identity (next
+	 * to the option it mirrors) and the write-side purge.
+	 */
+	const CACHE_GROUP = Options::LANGUAGES_CACHE_GROUP;
+
+	/**
+	 * Object-cache key for the (single) registry entry.
+	 */
+	const CACHE_KEY = Options::LANGUAGES_CACHE_KEY;
+
+	/**
+	 * Options gateway.
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
+	 * In-request cache of hydrated Language objects.
+	 *
+	 * @var Language[]|null
+	 */
+	private $cache = null;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Options $options Options gateway.
+	 */
+	public function __construct( Options $options ) {
+		$this->options = $options;
+	}
+
+	/**
+	 * All configured languages.
+	 *
+	 * @return Language[]
+	 */
+	public function all() {
+		if ( null !== $this->cache ) {
+			return $this->cache;
+		}
+
+		// Two cache tiers: a request-local hydrated list (above) over a persistent
+		// object cache of the raw rows. The rows are cached (not the hydrated
+		// objects) so the entry stays a plain array — cheap to serialise for an
+		// external backend and trivially shared across requests/instances.
+		$rows = wp_cache_get( self::CACHE_KEY, self::CACHE_GROUP );
+		if ( ! is_array( $rows ) ) {
+			$rows = $this->options->get_languages();
+			wp_cache_set( self::CACHE_KEY, $rows, self::CACHE_GROUP );
+		}
+
+		$this->cache = array();
+		foreach ( $rows as $row ) {
+			if ( is_array( $row ) && ! empty( $row['code'] ) ) {
+				$this->cache[] = Language::from_array( $row );
+			}
+		}
+
+		return $this->cache;
+	}
+
+	/**
+	 * Enabled languages only.
+	 *
+	 * @return Language[]
+	 */
+	public function enabled() {
+		return array_values(
+			array_filter(
+				$this->all(),
+				static function ( Language $language ) {
+					return $language->is_enabled();
+				}
+			)
+		);
+	}
+
+	/**
+	 * Find a language by code.
+	 *
+	 * @param string $code Language code.
+	 * @return Language|null
+	 */
+	public function get( $code ) {
+		foreach ( $this->all() as $language ) {
+			if ( $language->code() === $code ) {
+				return $language;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Find an enabled language by URL prefix.
+	 *
+	 * @param string $prefix URL prefix segment.
+	 * @return Language|null
+	 */
+	public function get_by_prefix( $prefix ) {
+		if ( '' === (string) $prefix ) {
+			return null;
+		}
+
+		foreach ( $this->enabled() as $language ) {
+			if ( $language->url_prefix() === $prefix ) {
+				return $language;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The default language (explicit flag, else first enabled).
+	 *
+	 * @return Language|null
+	 */
+	public function get_default() {
+		$enabled = $this->enabled();
+
+		foreach ( $enabled as $language ) {
+			if ( $language->is_default() ) {
+				return $language;
+			}
+		}
+
+		return $enabled ? $enabled[0] : null;
+	}
+
+	/**
+	 * The default language code, or '' when none configured.
+	 *
+	 * @return string
+	 */
+	public function default_code() {
+		$default = $this->get_default();
+
+		return $default ? $default->code() : '';
+	}
+
+	/**
+	 * The WakaLang language matching the WordPress site locale.
+	 *
+	 * Falls back to the configured WakaLang default when the site locale is not
+	 * represented in the enabled language registry.
+	 *
+	 * @return string
+	 */
+	public function main_code() {
+		$default = $this->default_code();
+		$locale  = function_exists( 'get_locale' ) ? (string) get_locale() : '';
+		$needle  = $this->normalize_locale( $locale );
+
+		if ( '' === $needle ) {
+			return $default;
+		}
+
+		foreach ( $this->enabled() as $language ) {
+			if ( $this->normalize_locale( $language->locale() ) === $needle ) {
+				return $language->code();
+			}
+		}
+
+		$primary = $this->primary_subtag( $needle );
+		foreach ( $this->enabled() as $language ) {
+			$code            = $this->primary_subtag( $language->code() );
+			$language_locale = $this->primary_subtag( $this->normalize_locale( $language->locale() ) );
+
+			if ( $primary === $code || $primary === $language_locale ) {
+				return $language->code();
+			}
+		}
+
+		return $default;
+	}
+
+	/**
+	 * Enabled language codes, filterable for add-ons.
+	 *
+	 * @return string[]
+	 */
+	public function codes() {
+		$codes = array_map(
+			static function ( Language $language ) {
+				return $language->code();
+			},
+			$this->enabled()
+		);
+
+		/**
+		 * Filter the list of supported (enabled) language codes.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string[] $codes Enabled language codes.
+		 */
+		return (array) apply_filters( 'wakalang_supported_languages', $codes );
+	}
+
+	/**
+	 * Enabled, non-empty URL prefixes.
+	 *
+	 * @return string[]
+	 */
+	public function enabled_prefixes() {
+		$prefixes = array_map(
+			static function ( Language $language ) {
+				return $language->url_prefix();
+			},
+			$this->enabled()
+		);
+
+		return array_values(
+			array_filter(
+				$prefixes,
+				static function ( $prefix ) {
+					return '' !== $prefix;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Whether a code matches a configured language.
+	 *
+	 * @param string $code Language code.
+	 * @return bool
+	 */
+	public function is_valid_code( $code ) {
+		return null !== $this->get( $code );
+	}
+
+	/**
+	 * Whether any configured language uses the given URL prefix.
+	 *
+	 * Unlike {@see get_by_prefix()}, this scans all languages (enabled or not),
+	 * which is the correct scope for write-time uniqueness checks.
+	 *
+	 * @param string $prefix URL prefix segment.
+	 * @return bool
+	 */
+	public function has_prefix( $prefix ) {
+		foreach ( $this->all() as $language ) {
+			if ( $language->url_prefix() === (string) $prefix ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The registry as raw rows.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function rows() {
+		return array_map(
+			static function ( Language $language ) {
+				return $language->to_array();
+			},
+			$this->all()
+		);
+	}
+
+	/**
+	 * Append a language row, enforcing registry invariants, and persist.
+	 *
+	 * Invariants: a site has exactly one default, the default is always enabled,
+	 * and the first language added becomes the default.
+	 *
+	 * @param array<string,mixed> $row Raw language row.
+	 * @return array<string,mixed> The stored row (with invariants applied).
+	 */
+	public function add( array $row ) {
+		$rows = $this->rows();
+
+		if ( ! empty( $row['is_default'] ) || empty( $rows ) ) {
+			foreach ( $rows as $index => $existing ) {
+				$rows[ $index ]['is_default'] = false;
+			}
+
+			$row['is_default'] = true;
+			$row['enabled']    = true;
+		}
+
+		$rows[] = $row;
+
+		$this->replace_all( $rows );
+
+		return $row;
+	}
+
+	/**
+	 * Replace the entire registry.
+	 *
+	 * @param array<int,array<string,mixed>> $languages Raw language rows.
+	 * @return void
+	 */
+	public function replace_all( array $languages ) {
+		// update_languages() purges the persistent object cache; clear the
+		// request-local hydrated list here so a re-read sees the new registry.
+		$this->options->update_languages( $languages );
+		$this->cache = null;
+	}
+
+	/**
+	 * Normalize a locale or language tag for comparison.
+	 *
+	 * @param string $locale Locale.
+	 * @return string
+	 */
+	private function normalize_locale( $locale ) {
+		return strtolower( str_replace( '_', '-', (string) $locale ) );
+	}
+
+	/**
+	 * Primary subtag for a locale or language tag.
+	 *
+	 * @param string $locale Locale.
+	 * @return string
+	 */
+	private function primary_subtag( $locale ) {
+		$parts = explode( '-', (string) $locale );
+
+		return $parts[0];
+	}
+}
