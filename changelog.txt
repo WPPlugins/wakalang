@@ -6,6 +6,12 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-06-23
+### Added
+- Exclude pro scope commits from the free changelog.
+### Fixed
+- Replace wporg screenshot placeholders.
+
 ## [0.1.1] - 2026-06-22
 ### Added
 - Settings and "View details" action links on the Plugins list row.
