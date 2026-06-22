@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: WakaLang\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wakalang\n"
-"POT-Creation-Date: 2026-06-19T09:13:29+00:00\n"
+"POT-Creation-Date: 2026-06-21T23:52:47+00:00\n"
 "PO-Revision-Date: 2026-06-17 00:00+0000\n"
 "Last-Translator: Wakalab <support@wakalab.dev>\n"
 "Language-Team: Japanese\n"
@@ -20,6 +20,12 @@ msgstr ""
 #. Plugin Name of the plugin
 #: wakalang.php src/Admin/EditorMetaBox.php:73 src/Admin/LanguagesPage.php:58
 #: src/Admin/LanguagesPage.php:59
+#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:73
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:58
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:59
+#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:73
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:58
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:59
 msgid "WakaLang"
 msgstr "WakaLang"
 
@@ -46,89 +52,171 @@ msgstr "https://wakalab.dev"
 #: src/Admin/PostListLanguageFlags.php:150
 #: src/Admin/TermTranslationFields.php:149
 #: src/Admin/TermTranslationFields.php:154
+#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:90
+#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:145
+#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:150
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:149
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:154
+#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:90
+#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:145
+#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:150
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:149
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:154
 msgid "Translations"
 msgstr "翻訳"
 
 #: src/Admin/EditorMetaBox.php:97
+#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:97
+#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:97
 msgid "SEO"
 msgstr "SEO"
 
 #: src/Admin/EditorMetaBox.php:105
+#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:105
+#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:105
 msgid "Categories"
 msgstr "カテゴリー"
 
 #: src/Admin/LanguagesPage.php:69 src/Admin/LanguagesPage.php:70
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:69
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:70
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:69
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:70
 msgid "Languages"
 msgstr "言語"
 
 #: src/Admin/LanguagesPage.php:126
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:126
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:126
 msgid "WakaLang — Languages"
 msgstr "WakaLang — 言語"
 
 #: src/Admin/LanguagesPage.php:130
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:130
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:130
 msgid "Languages updated."
 msgstr "言語を更新しました。"
 
 #: src/Admin/LanguagesPage.php:137 src/Admin/LanguagesPage.php:173
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:137
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:173
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:137
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:173
 msgid "Code"
 msgstr "コード"
 
 #: src/Admin/LanguagesPage.php:138 src/Admin/LanguagesPage.php:177
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:138
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:177
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:138
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:177
 msgid "Locale"
 msgstr "ロケール"
 
 #: src/Admin/LanguagesPage.php:139 src/Admin/LanguagesPage.php:181
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:139
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:181
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:139
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:181
 #: assets/blocks/language-switcher/src/edit.js:18
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:18
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:18
 msgid "Name"
 msgstr "名前"
 
 #: src/Admin/LanguagesPage.php:140 src/Admin/LanguagesPage.php:189
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:140
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:189
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:140
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:189
 msgid "URL prefix"
 msgstr "URL プレフィックス"
 
 #: src/Admin/LanguagesPage.php:141
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:141
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:141
 msgid "Default"
 msgstr "デフォルト"
 
 #: src/Admin/LanguagesPage.php:142 src/Admin/ToolsPage.php:301
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:142
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:301
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:142
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:301
 msgid "Actions"
 msgstr "操作"
 
 #: src/Admin/LanguagesPage.php:147
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:147
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:147
 msgid "No languages configured yet."
 msgstr "まだ言語が設定されていません。"
 
 #: src/Admin/LanguagesPage.php:155
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:155
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:155
 msgid "Yes"
 msgstr "はい"
 
 #: src/Admin/LanguagesPage.php:158
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:158
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:158
 msgid "Make default"
 msgstr "デフォルトにする"
 
 #: src/Admin/LanguagesPage.php:159
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:159
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:159
 msgid "Remove"
 msgstr "削除"
 
 #: src/Admin/LanguagesPage.php:167 src/Admin/LanguagesPage.php:193
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:167
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:193
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:167
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:193
 msgid "Add language"
 msgstr "言語を追加"
 
 #: src/Admin/LanguagesPage.php:185
+#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:185
+#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:185
 #: assets/blocks/language-switcher/src/edit.js:17
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:17
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:17
 msgid "Native name"
 msgstr "現地語名"
 
+#: src/Admin/PluginLinks.php:46 src/Admin/SettingsPage.php:70
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:70
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:70
+msgid "Settings"
+msgstr "設定"
+
+#: src/Admin/PluginLinks.php:74
+msgid "View WakaLang details"
+msgstr "WakaLang の詳細を表示"
+
+#: src/Admin/PluginLinks.php:75
+msgid "View details"
+msgstr "詳細を表示"
+
 #: src/Admin/PostCategoryMetaBox.php:66
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:66
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:66
 msgid "WakaLang — Categories"
 msgstr "WakaLang — カテゴリー"
 
 #: src/Admin/PostCategoryMetaBox.php:91
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:91
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:91
 msgid "No categories are available."
 msgstr "利用可能なカテゴリーはありません。"
 
 #. translators: %s: post language code.
 #: src/Admin/PostCategoryMetaBox.php:103
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:103
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:103
 #, php-format
 msgid ""
 "Select the shared WakaLang category group. The saved post receives the "
@@ -138,6 +226,8 @@ msgstr ""
 "保存された投稿には一致する %s カテゴリーが設定されます。"
 
 #: src/Admin/PostCategoryMetaBox.php:300
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:300
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:300
 msgid ""
 "Categories are synced from the main-language post. Edit categories on the "
 "main-language post to change this translation."
@@ -146,36 +236,58 @@ msgstr ""
 "言語の投稿のカテゴリーを編集してください。"
 
 #: src/Admin/PostCategoryMetaBox.php:302
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:302
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:302
 msgid "Synced from the main-language post."
 msgstr "メイン言語の投稿から同期されています。"
 
 #: src/Admin/PostCategoryMetaBox.php:310
+#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:310
+#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:310
 msgid "Edit main-language post"
 msgstr "メイン言語の投稿を編集"
 
 #: src/Admin/PostListLanguageFlags.php:179
+#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:179
+#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:179
 msgid "Filter by language"
 msgstr "言語で絞り込み"
 
 #: src/Admin/PostListLanguageFlags.php:181
+#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:181
+#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:181
 msgid "All languages"
 msgstr "すべての言語"
 
 #: src/Admin/PostTranslationMetaBox.php:82
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:82
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:82
 msgid "WakaLang — Translations"
 msgstr "WakaLang — 翻訳"
 
 #: src/Admin/PostTranslationMetaBox.php:139
 #: src/Admin/TermTranslationFields.php:397 src/Admin/ToolsPage.php:299
 #: src/Frontend/LanguageSwitcher.php:331
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:139
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:397
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:299
+#: wordpress-svn/tags/0.1.0/src/Frontend/LanguageSwitcher.php:331
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:139
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:397
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:299
+#: wordpress-svn/trunk/src/Frontend/LanguageSwitcher.php:331
 msgid "Language"
 msgstr "言語"
 
 #: src/Admin/PostTranslationMetaBox.php:157
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:157
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:157
 msgid "Save the post to start a translation group."
 msgstr "翻訳グループを開始するには投稿を保存してください。"
 
 #: src/Admin/PostTranslationMetaBox.php:160
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:160
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:160
 msgid ""
 "Each translated post keeps its own WordPress slug; WakaLang resolves "
 "switcher, hreflang and internal links to that translated permalink."
@@ -185,42 +297,66 @@ msgstr ""
 
 #: src/Admin/PostTranslationMetaBox.php:178
 #: src/Admin/TermTranslationFields.php:115
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:178
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:115
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:178
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:115
 msgid "Other languages"
 msgstr "他の言語"
 
 #: src/Admin/PostTranslationMetaBox.php:268
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:268
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:268
 msgid "Create translation"
 msgstr "翻訳を作成"
 
 #: src/Admin/PostTranslationMetaBox.php:290
 #: src/Admin/TermTranslationFields.php:128
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:290
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:128
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:290
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:128
 msgid "Unlink from translation group"
 msgstr "翻訳グループから解除"
 
 #: src/Admin/PostTranslationMetaBox.php:299
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:299
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:299
 msgid "Advanced: link an existing post"
 msgstr "高度な操作: 既存の投稿を紐づける"
 
 #: src/Admin/PostTranslationMetaBox.php:300
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:300
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:300
 msgid "Existing post ID"
 msgstr "既存の投稿 ID"
 
 #: src/Admin/PostTranslationMetaBox.php:302
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:302
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:302
 msgid "Enter another post's ID to join its translation group when you save."
 msgstr ""
 "別の投稿の ID を入力すると、保存時にその投稿の翻訳グループへ参加します。"
 
 #: src/Admin/PostTranslationMetaBox.php:395
 #: src/Admin/PostTranslationMetaBox.php:445
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:395
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:445
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:395
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:445
 msgid "You are not allowed to do that."
 msgstr "この操作を行う権限がありません。"
 
 #: src/Admin/PostTranslationMetaBox.php:400
+#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:400
+#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:400
 msgid "Source post not found."
 msgstr "元の投稿が見つかりません。"
 
 #. translators: %s is the privacy-policy cookie name wrapped in <code> tags.
 #: src/Admin/PrivacyPolicy.php:43
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:43
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:43
 #, php-format
 msgid ""
 "WakaLang uses a first-party cookie named %s when a visitor explicitly "
@@ -231,11 +367,15 @@ msgstr ""
 
 #. translators: %s is the privacy-policy cookie name wrapped in <code> tags.
 #: src/Admin/PrivacyPolicy.php:48
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:48
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:48
 #, php-format
 msgid "Cookie name: %s"
 msgstr "Cookie 名: %s"
 
 #: src/Admin/PrivacyPolicy.php:51
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:51
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:51
 msgid ""
 "The cookie stores the selected language code so the site can remember that "
 "choice on later visits. By default, the cookie expires after one year."
@@ -244,18 +384,26 @@ msgstr ""
 "できるようにします。デフォルトでは Cookie の有効期限は 1 年です。"
 
 #: src/Admin/PrivacyPolicy.php:53
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:53
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:53
 msgid "Cookie purpose: remember the visitor's language preference."
 msgstr "Cookie の目的: 訪問者の言語設定を記憶するため。"
 
 #: src/Admin/PrivacyPolicy.php:55
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:55
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:55
 msgid "Cookie data: the selected language code only."
 msgstr "Cookie のデータ: 選択された言語コードのみ。"
 
 #: src/Admin/PrivacyPolicy.php:56
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:56
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:56
 msgid "Cookie lifetime: up to one year."
 msgstr "Cookie の有効期間: 最長 1 年。"
 
 #: src/Admin/PrivacyPolicy.php:58
+#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:58
+#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:58
 msgid ""
 "WakaLang does not send personal data to external services, telemetry, "
 "tracking systems, or license-check endpoints in its default configuration. "
@@ -268,50 +416,70 @@ msgstr ""
 "しません。"
 
 #: src/Admin/SeoMetaBox.php:56
+#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:56
+#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:56
 msgid "WakaLang — SEO Meta"
 msgstr "WakaLang — SEO メタ"
 
 #: src/Admin/SeoMetaBox.php:77
+#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:77
+#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:77
 msgid "SEO title"
 msgstr "SEO タイトル"
 
 #: src/Admin/SeoMetaBox.php:84
+#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:84
+#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:84
 msgid "Meta description"
 msgstr "メタディスクリプション"
 
 #: src/Admin/SettingsPage.php:69
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:69
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:69
 msgid "WakaLang Settings"
 msgstr "WakaLang 設定"
 
-#: src/Admin/SettingsPage.php:70
-msgid "Settings"
-msgstr "設定"
-
 #: src/Admin/SettingsPage.php:95
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:95
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:95
 msgid "Language & URL behaviour"
 msgstr "言語と URL の挙動"
 
 #: src/Admin/SettingsPage.php:105 src/Admin/SettingsPage.php:226
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:105
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:226
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:105
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:226
 msgid "URL mode"
 msgstr "URL モード"
 
 #: src/Admin/SettingsPage.php:114
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:114
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:114
 msgid "Fallback when no translation exists"
 msgstr "翻訳が存在しない場合のフォールバック"
 
 #: src/Admin/SettingsPage.php:122
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:122
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:122
 msgid "Emit hreflang x-default"
 msgstr "hreflang x-default を出力する"
 
 #: src/Admin/SettingsPage.php:131
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:131
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:131
 msgid "Detect browser language on the site root"
 msgstr "サイトのルートでブラウザの言語を検出する"
 
 #: src/Admin/SettingsPage.php:140
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:140
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:140
 msgid "Switch site language to match the URL"
 msgstr "URL に合わせてサイトの言語を切り替える"
 
 #: src/Admin/SettingsPage.php:146
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:146
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:146
 msgid ""
 "Load theme and plugin translations, dates and numbers in the language of the "
 "current URL prefix (e.g. /en/ uses English)."
@@ -320,10 +488,14 @@ msgstr ""
 "みます（例: /en/ は英語）。"
 
 #: src/Admin/SettingsPage.php:152
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:152
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:152
 msgid "Filter post listings by language"
 msgstr "投稿一覧を言語で絞り込む"
 
 #: src/Admin/SettingsPage.php:158
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:158
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:158
 msgid ""
 "Limit the blog index, archives and search results to posts that belong in "
 "the current URL language (e.g. /en/ shows only English posts)."
@@ -332,18 +504,26 @@ msgstr ""
 "ます（例: /en/ では英語の投稿のみ表示）。"
 
 #: src/Admin/SettingsPage.php:164
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:164
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:164
 msgid "Posts with no language assigned"
 msgstr "言語が未設定の投稿"
 
 #: src/Admin/SettingsPage.php:172
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:172
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:172
 msgid "Remember the visitor's chosen language (cookie)"
 msgstr "訪問者が選んだ言語を記憶する（Cookie）"
 
 #: src/Admin/SettingsPage.php:181
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:181
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:181
 msgid "Show language switcher"
 msgstr "言語スイッチャーを表示する"
 
 #: src/Admin/SettingsPage.php:187
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:187
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:187
 msgid ""
 "Globally show or hide the language switcher (shortcode, block and template "
 "function) without removing where it is placed."
@@ -352,26 +532,38 @@ msgstr ""
 "ト関数）の表示・非表示をまとめて切り替えます。"
 
 #: src/Admin/SettingsPage.php:193
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:193
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:193
 msgid "Language switcher display"
 msgstr "言語スイッチャーの表示形式"
 
 #: src/Admin/SettingsPage.php:201
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:201
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:201
 msgid "Language switcher position"
 msgstr "言語スイッチャーの表示位置"
 
 #: src/Admin/SettingsPage.php:209
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:209
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:209
 msgid "Delete all WakaLang data on uninstall"
 msgstr "アンインストール時に WakaLang のすべてのデータを削除する"
 
 #: src/Admin/SettingsPage.php:219
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:219
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:219
 msgid "Markdown Renderer for GitHub compatibility"
 msgstr "Markdown Renderer for GitHub 互換"
 
 #: src/Admin/SettingsPage.php:245
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:245
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:245
 msgid "WakaLang — Settings"
 msgstr "WakaLang — 設定"
 
 #: src/Admin/SettingsPage.php:269
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:269
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:269
 msgid ""
 "Markdown Renderer for GitHub was detected. Keep these settings aligned so "
 "WakaLang can own routing, hreflang, and the site-wide language switcher "
@@ -382,6 +574,8 @@ msgstr ""
 "の本文を担当できるよう、これらの設定を一致させてください。"
 
 #: src/Admin/SettingsPage.php:270
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:270
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:270
 msgid ""
 "WakaLang suppresses Markdown Renderer's own language switcher output through "
 "its compatibility hook. Switcher placement stays on the General tab and "
@@ -392,46 +586,68 @@ msgstr ""
 "に出力する場合も投稿コンテンツ内に出力する場合も適用されます。"
 
 #: src/Admin/SettingsPage.php:313
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:313
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:313
 msgid "Hide the link"
 msgstr "リンクを非表示にする"
 
 #: src/Admin/SettingsPage.php:314
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:314
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:314
 msgid "Link to the default language"
 msgstr "デフォルト言語へリンクする"
 
 #: src/Admin/SettingsPage.php:315
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:315
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:315
 msgid "Link to the language home"
 msgstr "言語のトップページへリンクする"
 
 #: src/Admin/SettingsPage.php:330
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:330
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:330
 msgid "Prefix all languages"
 msgstr "すべての言語にプレフィックスを付ける"
 
 #: src/Admin/SettingsPage.php:331
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:331
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:331
 msgid "Hide the default language prefix"
 msgstr "デフォルト言語のプレフィックスを隠す"
 
 #: src/Admin/SettingsPage.php:346
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:346
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:346
 msgid "Manual placement (shortcode, block, or template)"
 msgstr "手動配置（ショートコード、ブロック、テンプレート）"
 
 #: src/Admin/SettingsPage.php:347
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:347
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:347
 msgid "Page header"
 msgstr "ページヘッダー"
 
 #: src/Admin/SettingsPage.php:348
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:348
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:348
 msgid "Page footer"
 msgstr "ページフッター"
 
 #: src/Admin/SettingsPage.php:349
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:349
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:349
 msgid "Post content start"
 msgstr "投稿コンテンツの先頭"
 
 #: src/Admin/SettingsPage.php:350
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:350
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:350
 msgid "Post content end"
 msgstr "投稿コンテンツの末尾"
 
 #: src/Admin/SettingsPage.php:353
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:353
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:353
 msgid ""
 "Choose where WakaLang should output the switcher automatically. Manual keeps "
 "the shortcode, block, and template function only; post start/end place the "
@@ -442,18 +658,26 @@ msgstr ""
 "コンテンツの前後にスイッチャーを挿入します。"
 
 #: src/Admin/SettingsPage.php:366
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:366
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:366
 msgid "Show only in the default language"
 msgstr "デフォルト言語でのみ表示する"
 
 #: src/Admin/SettingsPage.php:367
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:367
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:367
 msgid "Show in every language"
 msgstr "すべての言語で表示する"
 
 #: src/Admin/SettingsPage.php:368
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:368
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:368
 msgid "Hide from every language"
 msgstr "すべての言語で非表示にする"
 
 #: src/Admin/SettingsPage.php:371
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:371
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:371
 msgid ""
 "Where posts that have not been assigned a language appear when listings are "
 "filtered by language."
@@ -461,19 +685,29 @@ msgstr ""
 "一覧を言語で絞り込む際に、言語が未設定の投稿をどこに表示するかを指定します。"
 
 #: src/Admin/SettingsPage.php:384
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:384
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:384
 msgid "Language name"
 msgstr "言語名"
 
 #: src/Admin/SettingsPage.php:385
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:385
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:385
 #: assets/blocks/language-switcher/src/edit.js:29
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:29
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:29
 msgid "Flag only"
 msgstr "国旗のみ"
 
 #: src/Admin/SettingsPage.php:386
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:386
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:386
 msgid "Flag and language name"
 msgstr "国旗と言語名"
 
 #: src/Admin/SettingsPage.php:389
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:389
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:389
 msgid ""
 "Choose whether the switcher shows language names, flags, or both. Shortcode, "
 "block, and template arguments can still override this per instance."
@@ -483,32 +717,50 @@ msgstr ""
 "す。"
 
 #: src/Admin/SettingsPage.php:475
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:475
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:475
 msgid "General"
 msgstr "一般"
 
 #: src/Admin/SettingsPage.php:476
+#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:476
+#: wordpress-svn/trunk/src/Admin/SettingsPage.php:476
 msgid "Markdown Renderer"
 msgstr "Markdown Renderer"
 
 #: src/Admin/TermTranslationFields.php:79
 #: src/Admin/TermTranslationFields.php:107
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:79
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:107
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:79
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:107
 msgid "WakaLang language"
 msgstr "WakaLang 言語"
 
 #: src/Admin/TermTranslationFields.php:81
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:81
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:81
 msgid "Select the language for this term."
 msgstr "このタームの言語を選択してください。"
 
 #: src/Admin/TermTranslationFields.php:85
 #: src/Admin/TermTranslationFields.php:124
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:85
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:124
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:85
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:124
 msgid "Link an existing term"
 msgstr "既存のタームを紐づける"
 
 #: src/Admin/TermTranslationFields.php:87
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:87
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:87
 msgid "Enter another term's ID to join its translation group."
 msgstr "別のタームの ID を入力すると、その翻訳グループに参加します。"
 
 #: src/Admin/TermTranslationFields.php:112
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:112
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:112
 msgid ""
 "Each translated term keeps its own WordPress slug; WakaLang uses the "
 "translation group to resolve the correct term URL for the active language."
@@ -517,165 +769,241 @@ msgstr ""
 "グループを使って、現在の言語に対応する正しいターム URL を解決します。"
 
 #: src/Admin/TermTranslationFields.php:119
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:119
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:119
 msgid "Save the term to start a translation group."
 msgstr "翻訳グループを開始するにはタームを保存してください。"
 
 #: src/Admin/TermTranslationFields.php:126
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:126
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:126
 msgid "Enter another term's ID to join its translation group when you save."
 msgstr ""
 "保存時にその翻訳グループへ参加するには、別のタームの ID を入力してください。"
 
 #: src/Admin/TermTranslationFields.php:389
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:389
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:389
 msgid "Translation group taxonomy:"
 msgstr "翻訳グループのタクソノミー:"
 
 #: src/Admin/TermTranslationFields.php:391
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:391
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:391
 msgid "Group ID:"
 msgstr "グループ ID:"
 
 #: src/Admin/TermTranslationFields.php:398
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:398
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:398
 msgid "Grouped term"
 msgstr "グループ化されたターム"
 
 #: src/Admin/TermTranslationFields.php:399
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:399
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:399
 msgid "Slug"
 msgstr "スラッグ"
 
 #: src/Admin/TermTranslationFields.php:400
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:400
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:400
 msgid "Term ID"
 msgstr "ターム ID"
 
 #: src/Admin/TermTranslationFields.php:409
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:409
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:409
 msgid "Current"
 msgstr "現在"
 
 #: src/Admin/TermTranslationFields.php:430
+#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:430
+#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:430
 msgid "Not linked"
 msgstr "未連携"
 
 #: src/Admin/ToolsPage.php:100
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:100
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:100
 msgid "WakaLang Tools"
 msgstr "WakaLang ツール"
 
 #: src/Admin/ToolsPage.php:101
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:101
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:101
 msgid "Tools"
 msgstr "ツール"
 
 #: src/Admin/ToolsPage.php:214
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:214
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:214
 msgid "WakaLang — Tools"
 msgstr "WakaLang — ツール"
 
 #: src/Admin/ToolsPage.php:218
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:218
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:218
 msgid "Rewrite rules"
 msgstr "リライトルール"
 
 #: src/Admin/ToolsPage.php:220
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:220
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:220
 msgid "Rebuild the language URL rules if prefixed URLs stop resolving."
 msgstr ""
 "プレフィックス付き URL が解決できなくなった場合に言語 URL ルールを再構築しま"
 "す。"
 
 #: src/Admin/ToolsPage.php:222
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:222
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:222
 msgid "Flush rewrite rules"
 msgstr "リライトルールを再生成する"
 
 #: src/Admin/ToolsPage.php:224
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:224
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:224
 msgid "Translation records"
 msgstr "翻訳レコード"
 
 #. translators: 1: total link count, 2: orphaned link count.
 #: src/Admin/ToolsPage.php:229
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:229
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:229
 #, php-format
 msgid "Translation links: %1$d total, %2$d orphaned."
 msgstr "翻訳リンク: 合計 %1$d 件、孤立 %2$d 件。"
 
 #: src/Admin/ToolsPage.php:236
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:236
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:236
 msgid ""
 "Orphaned links point at posts that no longer exist. Removing them is safe."
 msgstr "孤立したリンクは存在しない投稿を指しています。削除しても安全です。"
 
 #: src/Admin/ToolsPage.php:238
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:238
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:238
 msgid "Delete orphaned records"
 msgstr "孤立レコードを削除する"
 
 #: src/Admin/ToolsPage.php:244
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:244
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:244
 msgid "Export settings"
 msgstr "設定をエクスポート"
 
 #: src/Admin/ToolsPage.php:246
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:246
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:246
 msgid "Copy this JSON to back up your languages and settings."
 msgstr "この JSON をコピーして言語と設定をバックアップしてください。"
 
 #: src/Admin/ToolsPage.php:250 src/Admin/ToolsPage.php:258
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:250
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:258
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:250
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:258
 msgid "Import settings"
 msgstr "設定をインポート"
 
 #: src/Admin/ToolsPage.php:252
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:252
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:252
 msgid "Paste a previously exported JSON to restore languages and settings."
 msgstr "以前にエクスポートした JSON を貼り付けて言語と設定を復元してください。"
 
 #: src/Admin/ToolsPage.php:278
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:278
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:278
 msgid "Translation coverage"
 msgstr "翻訳カバレッジ"
 
 #: src/Admin/ToolsPage.php:280
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:280
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:280
 msgid ""
 "Published posts and pages in the default language that have no translation "
 "yet. Use this to track manual translation progress."
 msgstr ""
-"デフォルト言語の公開済み投稿・固定ページのうち、まだ翻訳されていないものです。"
-"手動翻訳の進捗確認に利用してください。"
+"デフォルト言語の公開済み投稿・固定ページのうち、まだ翻訳されていないもので"
+"す。手動翻訳の進捗確認に利用してください。"
 
 #: src/Admin/ToolsPage.php:287
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:287
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:287
 msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr ""
 "翻訳カバレッジを表示するには、デフォルト以外の有効な言語を追加してください。"
 
 #: src/Admin/ToolsPage.php:300
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:300
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:300
 msgid "Untranslated"
 msgstr "未翻訳"
 
 #: src/Admin/ToolsPage.php:312
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:312
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:312
 msgid "View untranslated"
 msgstr "未翻訳を表示"
 
 #: src/Admin/ToolsPage.php:314
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:314
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:314
 msgid "All translated"
 msgstr "すべて翻訳済み"
 
 #. translators: %s: language name.
-#: src/Admin/ToolsPage.php:350
+#: src/Admin/ToolsPage.php:357
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:357
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:357
 #, php-format
 msgid "Untranslated into %s"
 msgstr "%s への未翻訳"
 
-#: src/Admin/ToolsPage.php:356
+#: src/Admin/ToolsPage.php:363
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:363
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:363
 msgid "Nothing to translate."
 msgstr "翻訳対象はありません。"
 
-#: src/Admin/ToolsPage.php:367
+#: src/Admin/ToolsPage.php:374
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:374
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:374
 msgid "(no title)"
 msgstr "(タイトルなし)"
 
-#: src/Admin/ToolsPage.php:401
+#: src/Admin/ToolsPage.php:408
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:408
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:408
 msgid "&larr; Previous"
 msgstr "&larr; 前へ"
 
 #. translators: 1: current page number, 2: total page count.
-#: src/Admin/ToolsPage.php:406
+#: src/Admin/ToolsPage.php:413
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:413
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:413
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "%2$d ページ中 %1$d ページ目"
 
-#: src/Admin/ToolsPage.php:415
+#: src/Admin/ToolsPage.php:422
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:422
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:422
 msgid "Next &rarr;"
 msgstr "次へ &rarr;"
 
-#: src/Admin/ToolsPage.php:487
+#: src/Admin/ToolsPage.php:458
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:458
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:458
 msgid "String translations"
 msgstr "文字列翻訳"
 
-#: src/Admin/ToolsPage.php:489
+#: src/Admin/ToolsPage.php:460
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:460
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:460
 msgid ""
 "Translate the site title and tagline for each language. The default language "
 "keeps the values from Settings → General."
@@ -683,50 +1011,70 @@ msgstr ""
 "言語ごとにサイトタイトルとキャッチフレーズを翻訳します。デフォルト言語は設定"
 "→ 一般設定の値をそのまま使用します。"
 
-#: src/Admin/ToolsPage.php:496
+#: src/Admin/ToolsPage.php:467
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:467
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:467
 msgid "Add an enabled, non-default language to translate these strings."
 msgstr ""
 "これらの文字列を翻訳するには、デフォルト以外の有効な言語を追加してください。"
 
-#: src/Admin/ToolsPage.php:521
+#: src/Admin/ToolsPage.php:492
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:492
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:492
 msgid "Site title"
 msgstr "サイトタイトル"
 
-#: src/Admin/ToolsPage.php:530
+#: src/Admin/ToolsPage.php:501
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:501
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:501
 msgid "Tagline"
 msgstr "キャッチフレーズ"
 
-#: src/Admin/ToolsPage.php:543
+#: src/Admin/ToolsPage.php:514
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:514
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:514
 msgid "Save string translations"
 msgstr "文字列翻訳を保存"
 
-#: src/Admin/ToolsPage.php:601
+#: src/Admin/ToolsPage.php:572
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:572
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:572
 msgid "Rewrite rules flushed."
 msgstr "リライトルールを再生成しました。"
 
 #. translators: %d: number of orphaned records removed.
-#: src/Admin/ToolsPage.php:604
+#: src/Admin/ToolsPage.php:575
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:575
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:575
 #, php-format
 msgid "%d orphaned record removed."
 msgid_plural "%d orphaned records removed."
 msgstr[0] "%d 件の孤立レコードを削除しました。"
 
-#: src/Admin/ToolsPage.php:607
+#: src/Admin/ToolsPage.php:578
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:578
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:578
 msgid "Settings imported."
 msgstr "設定をインポートしました。"
 
-#: src/Admin/ToolsPage.php:608
+#: src/Admin/ToolsPage.php:579
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:579
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:579
 msgid "Import failed: the pasted text is not a valid WakaLang export."
 msgstr ""
 "インポートに失敗しました: 貼り付けたテキストは WakaLang の有効なエクスポート"
 "データではありません。"
 
-#: src/Admin/ToolsPage.php:609
+#: src/Admin/ToolsPage.php:580
+#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:580
+#: wordpress-svn/trunk/src/Admin/ToolsPage.php:580
 msgid "String translations saved."
 msgstr "文字列翻訳を保存しました。"
 
 #. translators: %s: comma-separated language URL prefixes.
 #: src/Integrations/MarkdownRendererIntegration.php:218
+#: wordpress-svn/tags/0.1.0/src/Integrations/MarkdownRendererIntegration.php:218
+#: wordpress-svn/trunk/src/Integrations/MarkdownRendererIntegration.php:218
 #, php-format
 msgid ""
 "This post's languages (%s) are managed by Markdown Renderer for GitHub. "
@@ -737,6 +1085,8 @@ msgstr ""
 "ます。"
 
 #: src/Integrations/MarkdownRendererIntegration.php:298
+#: wordpress-svn/tags/0.1.0/src/Integrations/MarkdownRendererIntegration.php:298
+#: wordpress-svn/trunk/src/Integrations/MarkdownRendererIntegration.php:298
 msgid ""
 "WakaLang and Markdown Renderer for GitHub have mismatched language settings, "
 "so per-post language cooperation is paused until they match:"
@@ -745,101 +1095,151 @@ msgstr ""
 "が一致するまで投稿単位の言語連携は一時停止されます:"
 
 #: src/Licensing/LicenseManager.php:67
+#: wordpress-svn/tags/0.1.0/src/Licensing/LicenseManager.php:67
+#: wordpress-svn/trunk/src/Licensing/LicenseManager.php:67
 msgid "License activation requires WakaLang Pro."
 msgstr "ライセンスの有効化には WakaLang Pro が必要です。"
 
 #: src/Licensing/LicenseManager.php:79
+#: wordpress-svn/tags/0.1.0/src/Licensing/LicenseManager.php:79
+#: wordpress-svn/trunk/src/Licensing/LicenseManager.php:79
 msgid "License management requires WakaLang Pro."
 msgstr "ライセンスの管理には WakaLang Pro が必要です。"
 
 #: src/Rest/LanguagesController.php:102
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:102
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:102
 msgid "Language code (e.g. \"ja\", \"en\", \"pt-BR\")."
 msgstr "言語コード（例: \"ja\"、\"en\"、\"pt-BR\"）。"
 
 #: src/Rest/LanguagesController.php:109
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:109
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:109
 msgid "URL prefix segment (e.g. \"ja\", \"en\")."
 msgstr "URL プレフィックスのセグメント（例: \"ja\"、\"en\"）。"
 
 #: src/Rest/LanguagesController.php:115
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:115
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:115
 msgid "WordPress locale (e.g. \"ja\", \"en_US\")."
 msgstr "WordPress のロケール（例: \"ja\"、\"en_US\"）。"
 
 #: src/Rest/LanguagesController.php:120
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:120
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:120
 msgid "English display name."
 msgstr "英語の表示名。"
 
 #: src/Rest/LanguagesController.php:125
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:125
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:125
 msgid "Native display name."
 msgstr "現地語の表示名。"
 
 #: src/Rest/LanguagesController.php:131
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:131
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:131
 msgid "Whether this language becomes the site default."
 msgstr "この言語をサイトのデフォルトにするかどうか。"
 
 #: src/Rest/LanguagesController.php:149
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:149
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:149
 msgid "You are not allowed to manage languages."
 msgstr "言語を管理する権限がありません。"
 
 #: src/Rest/LanguagesController.php:200
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:200
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:200
 msgid "A language with this code already exists."
 msgstr "このコードの言語は既に存在します。"
 
 #: src/Rest/LanguagesController.php:208
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:208
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:208
 msgid "A language with this URL prefix already exists."
 msgstr "この URL プレフィックスの言語は既に存在します。"
 
 #: src/Rest/LanguagesController.php:243
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:243
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:243
 msgid "Language code must look like \"ja\", \"en\", or \"pt-BR\"."
 msgstr "言語コードは \"ja\"、\"en\"、\"pt-BR\" のような形式にしてください。"
 
 #: src/Rest/LanguagesController.php:261
+#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:261
+#: wordpress-svn/trunk/src/Rest/LanguagesController.php:261
 msgid "URL prefix must be a non-empty URL-safe slug."
 msgstr "URL プレフィックスは空でない URL セーフなスラッグにしてください。"
 
 #: assets/blocks/language-switcher/src/edit.js:12
 #: assets/blocks/language-switcher/src/edit.js:42
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:12
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:42
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:12
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:42
 msgid "Language Switcher"
 msgstr "言語スイッチャー"
 
 #: assets/blocks/language-switcher/src/edit.js:14
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:14
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:14
 msgid "Label display"
 msgstr "ラベル表示"
 
 #: assets/blocks/language-switcher/src/edit.js:19
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:19
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:19
 msgid "Language code"
 msgstr "言語コード"
 
 #: assets/blocks/language-switcher/src/edit.js:24
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:24
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:24
 msgid "Flag display"
 msgstr "国旗の表示"
 
 #: assets/blocks/language-switcher/src/edit.js:27
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:27
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:27
 msgid "Use site setting"
 msgstr "サイト設定を使う"
 
 #: assets/blocks/language-switcher/src/edit.js:28
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:28
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:28
 msgid "Language name only"
 msgstr "言語名のみ"
 
 #: assets/blocks/language-switcher/src/edit.js:30
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:30
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:30
 msgid "Flag and name"
 msgstr "国旗と名称"
 
 #: assets/blocks/language-switcher/src/edit.js:35
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:35
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:35
 msgid "Hide current language"
 msgstr "現在の言語を非表示にする"
 
 #: assets/blocks/language-switcher/src/edit.js:43
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:43
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:43
 msgid ""
 "The switcher is rendered on the front end using the current page language."
 msgstr "スイッチャーはフロントエンドで現在のページの言語を使って表示されます。"
 
 #: assets/blocks/language-switcher/src/block.json
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/block.json
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/block.json
 msgctxt "block title"
 msgid "Language Switcher"
 msgstr "言語スイッチャー"
 
 #: assets/blocks/language-switcher/src/block.json
+#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/block.json
+#: wordpress-svn/trunk/assets/blocks/language-switcher/src/block.json
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr "有効な言語を切り替えるためのリンクを表示します。"

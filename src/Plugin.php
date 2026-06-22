@@ -232,6 +232,7 @@ class Plugin {
 
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( Database::class, 'maybe_upgrade' ) );
+			( new Admin\PluginLinks() )->init();
 			( new Admin\LanguagesPage( $this->repository ) )->init();
 			( new SettingsPage( $options ) )->init();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
