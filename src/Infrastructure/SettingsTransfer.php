@@ -44,14 +44,21 @@ class SettingsTransfer {
 	/**
 	 * The exportable configuration as a structured array.
 	 *
+	 * Both settings and languages are reduced to their **canonical WakaLang keys**
+	 * via the same Options chokepoints that sanitise them on save, so the payload
+	 * can never carry foreign keys (e.g. a Pro add-on, or some other plugin, having
+	 * written extra keys into the shared options) into a portable file.
+	 *
 	 * @return array<string,mixed>
 	 */
 	public function export() {
 		return array(
 			'format'    => self::FORMAT,
 			'version'   => defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : '',
-			'settings'  => $this->options->get_settings(),
-			'languages' => $this->options->get_languages(),
+			// Intersect drops foreign setting keys; sanitize_languages() rebuilds each
+			// language from only its known keys — both reuse the persistence contract.
+			'settings'  => array_intersect_key( $this->options->get_settings(), Options::default_settings() ),
+			'languages' => $this->options->sanitize_languages( $this->options->get_languages() ),
 		);
 	}
 
@@ -76,10 +83,20 @@ class SettingsTransfer {
 	public function import_json( $json ) {
 		$data = json_decode( (string) $json, true );
 
-		if ( ! is_array( $data ) ) {
-			return false;
-		}
+		return is_array( $data ) ? $this->import_array( $data ) : false;
+	}
 
+	/**
+	 * Restore settings and languages from a decoded export payload.
+	 *
+	 * Shared by {@see import_json()} and the structured Abilities/CLI surfaces.
+	 * Every value is re-sanitised by Options before it is persisted, so a
+	 * hand-edited or hostile payload can only write the shapes the admin UI could.
+	 *
+	 * @param array<string,mixed> $data Decoded export payload.
+	 * @return bool True when a valid WakaLang export was applied; false otherwise.
+	 */
+	public function import_array( array $data ) {
 		if ( ! isset( $data['format'] ) || self::FORMAT !== $data['format'] ) {
 			return false;
 		}

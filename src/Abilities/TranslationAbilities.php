@@ -1,0 +1,425 @@
+<?php
+/**
+ * Translation-group abilities (link / unlink / list / draft / resolve).
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Abilities;
+
+use WakaLang\Application\TranslationDraftService;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\TranslationLink;
+use WakaLang\Translation\TranslationRepository;
+use WakaLang\Translation\TranslationResolver;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registers the translation-group abilities for the AI-native surface.
+ *
+ * Thin adapters over {@see TranslationRepository}, {@see TranslationResolver} and
+ * the shared {@see TranslationDraftService}. Every write is gated on the per-object
+ * `edit_post` capability and is **never** MCP-public.
+ */
+class TranslationAbilities {
+
+	use AbilitySupport;
+
+	/**
+	 * Translation links repository.
+	 *
+	 * @var TranslationRepository
+	 */
+	private $translations;
+
+	/**
+	 * Translation target resolver.
+	 *
+	 * @var TranslationResolver
+	 */
+	private $resolver;
+
+	/**
+	 * Shared draft-creation logic.
+	 *
+	 * @var TranslationDraftService
+	 */
+	private $drafts;
+
+	/**
+	 * Language registry (for validating language codes).
+	 *
+	 * @var LanguageRepository
+	 */
+	private $languages;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param TranslationRepository   $translations Translation links repository.
+	 * @param TranslationResolver     $resolver     Translation target resolver.
+	 * @param TranslationDraftService $drafts       Shared draft-creation logic.
+	 * @param LanguageRepository      $languages    Language registry.
+	 */
+	public function __construct(
+		TranslationRepository $translations,
+		TranslationResolver $resolver,
+		TranslationDraftService $drafts,
+		LanguageRepository $languages
+	) {
+		$this->translations = $translations;
+		$this->resolver     = $resolver;
+		$this->drafts       = $drafts;
+		$this->languages    = $languages;
+	}
+
+	/**
+	 * Register the translation abilities.
+	 *
+	 * @param callable $register Ability registrar (`wp_register_ability`-compatible).
+	 * @return void
+	 */
+	public function register( callable $register ) {
+		call_user_func( $register, 'wakalang/list-group', $this->list_group_ability() );
+		call_user_func( $register, 'wakalang/link-translation', $this->link_ability() );
+		call_user_func( $register, 'wakalang/unlink-translation', $this->unlink_ability() );
+		call_user_func( $register, 'wakalang/create-translation-draft', $this->create_draft_ability() );
+		call_user_func( $register, 'wakalang/resolve-translation', $this->resolve_ability() );
+	}
+
+	/**
+	 * Definition for `wakalang/list-group` (edit_post, read-only, not public).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function list_group_ability() {
+		$translations = $this->translations;
+
+		return array(
+			'label'               => __( 'List a translation group', 'wakalang' ),
+			'description'         => __( "List every language version linked to an object's translation group.", 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => $this->require_capability_for( 'edit_post', 'object_id' ),
+			'input_schema'        => $this->object_ref_schema(),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'group_id' => array( 'type' => 'string' ),
+					'links'    => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => self::link_schema_properties(),
+						),
+					),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $translations ) {
+				$input       = is_array( $input ) ? $input : array();
+				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+
+				$link = $translations->find_for_object( $object_type, $object_id );
+				if ( null === $link ) {
+					return array(
+						'group_id' => '',
+						'links'    => array(),
+					);
+				}
+
+				$links = array();
+				foreach ( $translations->translations_in_group( $link->group_id() ) as $member ) {
+					$links[] = self::link_fields( $member );
+				}
+
+				return array(
+					'group_id' => $link->group_id(),
+					'links'    => $links,
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => true ),
+			),
+		);
+	}
+
+	/**
+	 * Definition for `wakalang/link-translation` (edit_post, write, not public).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function link_ability() {
+		$translations = $this->translations;
+		$languages    = $this->languages;
+
+		return array(
+			'label'               => __( 'Link a translation', 'wakalang' ),
+			'description'         => __( 'Add an object to a translation group for a language (creating the group when none is given).', 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => $this->require_capability_for( 'edit_post', 'object_id' ),
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'object_type'          => array(
+						'type'    => 'string',
+						'default' => 'post',
+					),
+					'object_id'            => array( 'type' => 'integer' ),
+					'language_code'        => array( 'type' => 'string' ),
+					'group_id'             => array( 'type' => 'string' ),
+					'source_language_code' => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'object_id', 'language_code' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'group_id' => array( 'type' => 'string' ),
+					'links'    => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => self::link_schema_properties(),
+						),
+					),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages ) {
+				$input         = is_array( $input ) ? $input : array();
+				$object_type   = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id     = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+				$language_code = isset( $input['language_code'] ) ? sanitize_key( (string) $input['language_code'] ) : '';
+				$group_id      = isset( $input['group_id'] ) && '' !== $input['group_id'] ? (string) $input['group_id'] : null;
+				$source        = isset( $input['source_language_code'] ) && '' !== $input['source_language_code']
+					? sanitize_key( (string) $input['source_language_code'] )
+					: null;
+
+				if ( ! $languages->is_valid_code( $language_code ) ) {
+					return new WP_Error( 'wakalang_invalid_language', __( 'Unknown language.', 'wakalang' ) );
+				}
+
+				$group = $translations->link( $object_type, $object_id, $language_code, $group_id, $object_type, $source );
+				if ( null === $group ) {
+					return new WP_Error(
+						'wakalang_link_failed',
+						__( 'Could not link the object (the language slot may already be taken).', 'wakalang' )
+					);
+				}
+
+				$links = array();
+				foreach ( $translations->translations_in_group( $group ) as $member ) {
+					$links[] = self::link_fields( $member );
+				}
+
+				return array(
+					'group_id' => $group,
+					'links'    => $links,
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => false ),
+			),
+		);
+	}
+
+	/**
+	 * Definition for `wakalang/unlink-translation` (edit_post, write, not public).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function unlink_ability() {
+		$translations = $this->translations;
+
+		return array(
+			'label'               => __( 'Unlink a translation', 'wakalang' ),
+			'description'         => __( 'Remove an object from its translation group.', 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => $this->require_capability_for( 'edit_post', 'object_id' ),
+			'input_schema'        => $this->object_ref_schema(),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'unlinked' => array( 'type' => 'boolean' ),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $translations ) {
+				$input       = is_array( $input ) ? $input : array();
+				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+
+				return array( 'unlinked' => (bool) $translations->unlink( $object_type, $object_id ) );
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => false ),
+			),
+		);
+	}
+
+	/**
+	 * Definition for `wakalang/create-translation-draft` (edit_post, write, not public).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function create_draft_ability() {
+		$drafts = $this->drafts;
+
+		return array(
+			'label'               => __( 'Create a translation draft', 'wakalang' ),
+			'description'         => __( 'Create a draft post in a target language and link it to the source post\'s translation group.', 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => $this->require_capability_for( 'edit_post', 'source_post_id' ),
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'source_post_id'  => array( 'type' => 'integer' ),
+					'target_language' => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'source_post_id', 'target_language' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'post_id'  => array( 'type' => 'integer' ),
+					'edit_url' => array( 'type' => 'string' ),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $drafts ) {
+				$input  = is_array( $input ) ? $input : array();
+				$source = isset( $input['source_post_id'] ) ? (int) $input['source_post_id'] : 0;
+				$target = isset( $input['target_language'] ) ? sanitize_key( (string) $input['target_language'] ) : '';
+
+				$result = $drafts->create_draft( $source, $target );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+
+				$edit_url = get_edit_post_link( (int) $result, 'raw' );
+
+				return array(
+					'post_id'  => (int) $result,
+					'edit_url' => is_string( $edit_url ) ? $edit_url : '',
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => false ),
+			),
+		);
+	}
+
+	/**
+	 * Definition for `wakalang/resolve-translation` (edit_post, read-only, not public).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function resolve_ability() {
+		$resolver = $this->resolver;
+
+		return array(
+			'label'               => __( 'Resolve a translation', 'wakalang' ),
+			'description'         => __( "Resolve an object's translation in a target language to its post id and URL.", 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => $this->require_capability_for( 'edit_post', 'object_id' ),
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'object_type'     => array(
+						'type'    => 'string',
+						'default' => 'post',
+					),
+					'object_id'       => array( 'type' => 'integer' ),
+					'target_language' => array( 'type' => 'string' ),
+				),
+				'required'             => array( 'object_id', 'target_language' ),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'found'     => array( 'type' => 'boolean' ),
+					'object_id' => array( 'type' => 'integer' ),
+					'url'       => array( 'type' => 'string' ),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $resolver ) {
+				$input       = is_array( $input ) ? $input : array();
+				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+				$target      = isset( $input['target_language'] ) ? sanitize_key( (string) $input['target_language'] ) : '';
+
+				$resolved_id = $resolver->resolve_object_id( $object_type, $object_id, $target );
+				$url         = $resolver->resolve_permalink( $object_type, $object_id, $target );
+
+				return array(
+					'found'     => null !== $resolved_id,
+					'object_id' => null === $resolved_id ? 0 : (int) $resolved_id,
+					'url'       => (string) $url,
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => true ),
+			),
+		);
+	}
+
+	/**
+	 * The shared `{object_type, object_id}` input schema.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function object_ref_schema() {
+		return array(
+			'type'                 => 'object',
+			'properties'           => array(
+				'object_type' => array(
+					'type'    => 'string',
+					'default' => 'post',
+				),
+				'object_id'   => array( 'type' => 'integer' ),
+			),
+			'required'             => array( 'object_id' ),
+			'additionalProperties' => false,
+		);
+	}
+
+	/**
+	 * JSON-schema property map for a translation link.
+	 *
+	 * @return array<string,array<string,string>>
+	 */
+	private static function link_schema_properties() {
+		return array(
+			'object_type'          => array( 'type' => 'string' ),
+			'object_subtype'       => array( 'type' => 'string' ),
+			'object_id'            => array( 'type' => 'integer' ),
+			'language_code'        => array( 'type' => 'string' ),
+			'source_language_code' => array( 'type' => 'string' ),
+			'translation_status'   => array( 'type' => 'string' ),
+		);
+	}
+
+	/**
+	 * Shape a link into its output fields.
+	 *
+	 * @param TranslationLink $link Link.
+	 * @return array<string,mixed>
+	 */
+	private static function link_fields( TranslationLink $link ) {
+		return array(
+			'object_type'          => $link->object_type(),
+			'object_subtype'       => (string) $link->object_subtype(),
+			'object_id'            => $link->object_id(),
+			'language_code'        => $link->language_code(),
+			'source_language_code' => (string) $link->source_language_code(),
+			'translation_status'   => $link->translation_status(),
+		);
+	}
+}

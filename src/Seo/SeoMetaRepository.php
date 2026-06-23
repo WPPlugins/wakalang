@@ -7,6 +7,9 @@
 
 namespace WakaLang\Seo;
 
+use WakaLang\Infrastructure\PostMetaStore;
+use WakaLang\Infrastructure\WordPressPostMetaStore;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -15,11 +18,33 @@ defined( 'ABSPATH' ) || exit;
  * Values are intentionally stored under WakaLang-owned keys. Yoast / Rank Math
  * meta keys remain untouched; front-end integrations read these values and feed
  * them into public SEO-plugin filters.
+ *
+ * Post meta is reached through an injected {@see PostMetaStore} seam (defaulting
+ * to the WordPress-backed implementation) so the repository follows the same
+ * injection style as the other repositories and stays unit-testable without the
+ * global meta functions.
  */
 class SeoMetaRepository {
 
 	const TITLE_KEY       = '_wakalang_seo_title';
 	const DESCRIPTION_KEY = '_wakalang_meta_description';
+
+	/**
+	 * Post-meta storage seam.
+	 *
+	 * @var PostMetaStore
+	 */
+	private $meta;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param PostMetaStore|null $meta Post-meta storage seam; defaults to the
+	 *                                 WordPress-backed implementation.
+	 */
+	public function __construct( PostMetaStore $meta = null ) {
+		$this->meta = null !== $meta ? $meta : new WordPressPostMetaStore();
+	}
 
 	/**
 	 * SEO title for a post.
@@ -28,7 +53,7 @@ class SeoMetaRepository {
 	 * @return string
 	 */
 	public function title( $post_id ) {
-		$value = get_post_meta( (int) $post_id, self::TITLE_KEY, true );
+		$value = $this->meta->get( (int) $post_id, self::TITLE_KEY );
 		$title = is_scalar( $value ) ? (string) $value : '';
 
 		/**
@@ -49,7 +74,7 @@ class SeoMetaRepository {
 	 * @return string
 	 */
 	public function description( $post_id ) {
-		$value       = get_post_meta( (int) $post_id, self::DESCRIPTION_KEY, true );
+		$value       = $this->meta->get( (int) $post_id, self::DESCRIPTION_KEY );
 		$description = is_scalar( $value ) ? (string) $value : '';
 
 		/**
@@ -86,10 +111,10 @@ class SeoMetaRepository {
 	 */
 	private function save_value( $post_id, $key, $value ) {
 		if ( '' === $value ) {
-			delete_post_meta( (int) $post_id, (string) $key );
+			$this->meta->delete( (int) $post_id, (string) $key );
 			return;
 		}
 
-		update_post_meta( (int) $post_id, (string) $key, (string) $value );
+		$this->meta->update( (int) $post_id, (string) $key, (string) $value );
 	}
 }

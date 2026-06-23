@@ -7,6 +7,7 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Application\TranslationDraftService;
 use WakaLang\Language\Flag;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\TranslationRepository;
@@ -24,6 +25,11 @@ defined( 'ABSPATH' ) || exit;
  * inside the editor's form and break in the block editor. Joining an existing
  * post's group rides the normal Save (the `wakalang_link_post` field), so it
  * works identically in the classic and block editors (PRODUCT_SPEC §9.3 / §12).
+ *
+ * This class does not self-register: its visible UI is rendered as a section of
+ * the unified {@see EditorMetaBox}, and its save / admin-post handlers are wired
+ * centrally in {@see \WakaLang\Plugin::boot()} (the single source of truth for
+ * editor-meta-box hook registration).
  */
 class PostTranslationMetaBox {
 
@@ -48,43 +54,26 @@ class PostTranslationMetaBox {
 	private $languages;
 
 	/**
+	 * Shared draft-creation logic (no transport concerns).
+	 *
+	 * @var TranslationDraftService
+	 */
+	private $draft_service;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationRepository $translations Translation links repository.
-	 * @param LanguageRepository    $languages    Language registry.
+	 * @param TranslationRepository        $translations  Translation links repository.
+	 * @param LanguageRepository           $languages     Language registry.
+	 * @param TranslationDraftService|null $draft_service Shared draft-creation logic;
+	 *                                                   defaults to a new instance over
+	 *                                                   the same repositories (injectable
+	 *                                                   for testing / shared wiring).
 	 */
-	public function __construct( TranslationRepository $translations, LanguageRepository $languages ) {
-		$this->translations = $translations;
-		$this->languages    = $languages;
-	}
-
-	/**
-	 * Hook into the post editor.
-	 *
-	 * @return void
-	 */
-	public function register() {
-		add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
-		add_action( 'save_post', array( $this, 'save' ) );
-		add_action( 'admin_post_' . self::CREATE_ACTION, array( $this, 'handle_create_translation' ) );
-		add_action( 'admin_post_' . self::UNLINK_ACTION, array( $this, 'handle_unlink_translation' ) );
-	}
-
-	/**
-	 * Register the meta box on the supported post types.
-	 *
-	 * @return void
-	 */
-	public function add_meta_box() {
-		foreach ( array( 'post', 'page' ) as $post_type ) {
-			add_meta_box(
-				'wakalang-translations',
-				__( 'WakaLang — Translations', 'wakalang' ),
-				array( $this, 'render' ),
-				$post_type,
-				'side'
-			);
-		}
+	public function __construct( TranslationRepository $translations, LanguageRepository $languages, TranslationDraftService $draft_service = null ) {
+		$this->translations  = $translations;
+		$this->languages     = $languages;
+		$this->draft_service = null !== $draft_service ? $draft_service : new TranslationDraftService( $translations, $languages );
 	}
 
 	/**
@@ -391,41 +380,17 @@ class PostTranslationMetaBox {
 		$source_id = isset( $_GET['source_post'] ) ? (int) $_GET['source_post'] : 0;
 		$target    = isset( $_GET['target_language'] ) ? sanitize_key( wp_unslash( $_GET['target_language'] ) ) : '';
 
-		if ( ! current_user_can( 'edit_post', $source_id ) || ! $this->languages->is_valid_code( $target ) ) {
+		if ( ! current_user_can( 'edit_post', $source_id ) ) {
 			wp_die( esc_html__( 'You are not allowed to do that.', 'wakalang' ) );
 		}
 
-		$source_post = get_post( $source_id );
-		if ( ! $source_post ) {
-			wp_die( esc_html__( 'Source post not found.', 'wakalang' ) );
-		}
-
-		$source_link = $this->translations->find_for_object( 'post', $source_id );
-		$source_lang = $source_link ? $source_link->language_code() : $this->languages->default_code();
-		$group_id    = $source_link ? $source_link->group_id() : null;
-		$post_type   = (string) $source_post->post_type;
-
-		// Ensure the source itself is linked so the group exists.
-		if ( null === $group_id ) {
-			$group_id = $this->translations->link( 'post', $source_id, $source_lang, null, $post_type );
-		}
-
-		$new_id = wp_insert_post(
-			array(
-				'post_title'  => $source_post->post_title,
-				'post_type'   => $post_type,
-				'post_status' => 'draft',
-			)
-		);
-
-		// wp_insert_post() returns the new id (>0) or 0; no WP_Error without $wp_error.
-		if ( $new_id > 0 && null !== $group_id ) {
-			$this->translations->link( 'post', (int) $new_id, $target, $group_id, $post_type, $source_lang );
-		}
-
-		$redirect = $new_id > 0
-			? get_edit_post_link( (int) $new_id, 'url' )
-			: get_edit_post_link( $source_id, 'url' );
+		// The shared service owns the draft-and-link logic (validation, group prep,
+		// insert, link); the meta box keeps only the admin boundary. On any failure
+		// we send the editor back to the source post (admin_url() as a last resort).
+		$result   = $this->draft_service->create_draft( $source_id, $target );
+		$redirect = is_wp_error( $result )
+			? get_edit_post_link( $source_id, 'url' )
+			: get_edit_post_link( (int) $result, 'url' );
 
 		wp_safe_redirect( $redirect ? $redirect : admin_url() );
 		exit;

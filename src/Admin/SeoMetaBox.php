@@ -13,6 +13,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Lets editors manually manage WakaLang SEO title / meta description per post.
+ *
+ * This class does not self-register: its visible UI is rendered as a section of
+ * the unified {@see EditorMetaBox}, and its save hook is wired centrally in
+ * {@see \WakaLang\Plugin::boot()}.
  */
 class SeoMetaBox {
 
@@ -32,33 +36,6 @@ class SeoMetaBox {
 	 */
 	public function __construct( SeoMetaRepository $repository ) {
 		$this->repository = $repository;
-	}
-
-	/**
-	 * Hook into the post editor.
-	 *
-	 * @return void
-	 */
-	public function register() {
-		add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
-		add_action( 'save_post', array( $this, 'save' ) );
-	}
-
-	/**
-	 * Register the meta box on supported post types.
-	 *
-	 * @return void
-	 */
-	public function add_meta_box() {
-		foreach ( array( 'post', 'page' ) as $post_type ) {
-			add_meta_box(
-				'wakalang-seo-meta',
-				__( 'WakaLang — SEO Meta', 'wakalang' ),
-				array( $this, 'render' ),
-				$post_type,
-				'side'
-			);
-		}
 	}
 
 	/**

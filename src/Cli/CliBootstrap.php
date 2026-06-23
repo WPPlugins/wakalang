@@ -1,0 +1,190 @@
+<?php
+/**
+ * Registers the `wp wakalang …` WP-CLI commands.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Cli;
+
+use WakaLang\Application\TranslationDraftService;
+use WakaLang\Diagnostics\HealthReport;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\SettingsTransfer;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\MigrationSource;
+use WakaLang\Migration\Migrator;
+use WakaLang\Seo\SeoMetaRepository;
+use WakaLang\Translation\TranslationRepository;
+use WakaLang\Translation\TranslationResolver;
+use WP_CLI;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Wires the config/diagnostic WP-CLI commands (Free).
+ *
+ * Self-guards to a WP-CLI context and does not need the Abilities API, so it
+ * works on the WP 6.4 floor. The commands are thin wrappers over the same
+ * services as the REST/admin/abilities surfaces.
+ */
+class CliBootstrap {
+
+	/**
+	 * Language registry.
+	 *
+	 * @var LanguageRepository
+	 */
+	private $languages;
+
+	/**
+	 * Options gateway.
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
+	 * Health-fact generator (for the doctor command).
+	 *
+	 * @var HealthReport
+	 */
+	private $health;
+
+	/**
+	 * Translation links repository.
+	 *
+	 * @var TranslationRepository
+	 */
+	private $translations;
+
+	/**
+	 * Translation target resolver.
+	 *
+	 * @var TranslationResolver
+	 */
+	private $resolver;
+
+	/**
+	 * Shared draft-creation logic.
+	 *
+	 * @var TranslationDraftService
+	 */
+	private $drafts;
+
+	/**
+	 * SEO meta store.
+	 *
+	 * @var SeoMetaRepository
+	 */
+	private $seo;
+
+	/**
+	 * Settings/languages transfer service.
+	 *
+	 * @var SettingsTransfer
+	 */
+	private $transfer;
+
+	/**
+	 * Migration importer (Polylang / WPML), or null when not wired.
+	 *
+	 * @var Migrator|null
+	 */
+	private $migrator;
+
+	/**
+	 * Candidate migration sources.
+	 *
+	 * @var array<int,MigrationSource>
+	 */
+	private $migration_sources;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LanguageRepository         $languages    Language registry.
+	 * @param Options                    $options      Options gateway.
+	 * @param HealthReport               $health       Health-fact generator.
+	 * @param TranslationRepository      $translations Translation links repository.
+	 * @param TranslationResolver        $resolver     Translation target resolver.
+	 * @param TranslationDraftService    $drafts        Shared draft-creation logic.
+	 * @param SeoMetaRepository          $seo          SEO meta store.
+	 * @param SettingsTransfer           $transfer     Settings/languages transfer service.
+	 * @param Migrator|null              $migrator     Migration importer, or null to omit the command.
+	 * @param array<int,MigrationSource> $migration_sources Candidate migration sources.
+	 */
+	public function __construct(
+		LanguageRepository $languages,
+		Options $options,
+		HealthReport $health,
+		TranslationRepository $translations,
+		TranslationResolver $resolver,
+		TranslationDraftService $drafts,
+		SeoMetaRepository $seo,
+		SettingsTransfer $transfer,
+		Migrator $migrator = null,
+		array $migration_sources = array()
+	) {
+		$this->languages         = $languages;
+		$this->options           = $options;
+		$this->health            = $health;
+		$this->translations      = $translations;
+		$this->resolver          = $resolver;
+		$this->drafts            = $drafts;
+		$this->seo               = $seo;
+		$this->transfer          = $transfer;
+		$this->migrator          = $migrator;
+		$this->migration_sources = $migration_sources;
+	}
+
+	/**
+	 * Register the commands when running under WP-CLI.
+	 *
+	 * @return void
+	 */
+	public function register() {
+		if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) ) {
+			return;
+		}
+
+		$this->add_commands();
+	}
+
+	/**
+	 * Register every `wp wakalang …` subcommand.
+	 *
+	 * @return void
+	 */
+	public function add_commands() {
+		$language = new LanguageCommand( $this->languages );
+		WP_CLI::add_command( 'wakalang language list', array( $language, 'list_items' ) );
+		WP_CLI::add_command( 'wakalang language add', array( $language, 'add' ) );
+
+		$settings = new SettingsCommand( $this->options );
+		WP_CLI::add_command( 'wakalang settings get', array( $settings, 'get' ) );
+		WP_CLI::add_command( 'wakalang settings update', array( $settings, 'update' ) );
+
+		$translation = new TranslationCommand( $this->translations, $this->resolver, $this->drafts, $this->languages );
+		WP_CLI::add_command( 'wakalang translation link', array( $translation, 'link' ) );
+		WP_CLI::add_command( 'wakalang translation unlink', array( $translation, 'unlink' ) );
+		WP_CLI::add_command( 'wakalang translation list-group', array( $translation, 'list_group' ) );
+		WP_CLI::add_command( 'wakalang translation create-draft', array( $translation, 'create_draft' ) );
+		WP_CLI::add_command( 'wakalang translation resolve', array( $translation, 'resolve' ) );
+
+		$seo = new SeoCommand( $this->seo );
+		WP_CLI::add_command( 'wakalang seo get', array( $seo, 'get' ) );
+		WP_CLI::add_command( 'wakalang seo set', array( $seo, 'set' ) );
+
+		$config = new ConfigCommand( $this->transfer );
+		WP_CLI::add_command( 'wakalang config export', array( $config, 'export' ) );
+		WP_CLI::add_command( 'wakalang config import', array( $config, 'import' ) );
+
+		WP_CLI::add_command( 'wakalang doctor', array( new DiagnosticsCommand( $this->health ), 'run' ) );
+
+		if ( null !== $this->migrator ) {
+			$migrate = new MigrateCommand( $this->migrator, $this->migration_sources );
+			WP_CLI::add_command( 'wakalang migrate', array( $migrate, 'run' ) );
+		}
+	}
+}

@@ -1,0 +1,264 @@
+<?php
+/**
+ * `wp wakalang translation` commands.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Cli;
+
+use WakaLang\Application\TranslationDraftService;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\TranslationRepository;
+use WakaLang\Translation\TranslationResolver;
+use WP_CLI;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Links, unlinks, lists, drafts and resolves translations from the command line.
+ *
+ * Thin wrappers over the same services as the REST controllers and the abilities
+ * (DRY across every surface): {@see TranslationRepository}, the shared
+ * {@see TranslationDraftService} and {@see TranslationResolver}.
+ */
+class TranslationCommand {
+
+	/**
+	 * Translation links repository.
+	 *
+	 * @var TranslationRepository
+	 */
+	private $translations;
+
+	/**
+	 * Translation target resolver.
+	 *
+	 * @var TranslationResolver
+	 */
+	private $resolver;
+
+	/**
+	 * Shared draft-creation logic.
+	 *
+	 * @var TranslationDraftService
+	 */
+	private $drafts;
+
+	/**
+	 * Language registry.
+	 *
+	 * @var LanguageRepository
+	 */
+	private $languages;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param TranslationRepository   $translations Translation links repository.
+	 * @param TranslationResolver     $resolver     Translation target resolver.
+	 * @param TranslationDraftService $drafts       Shared draft-creation logic.
+	 * @param LanguageRepository      $languages    Language registry.
+	 */
+	public function __construct(
+		TranslationRepository $translations,
+		TranslationResolver $resolver,
+		TranslationDraftService $drafts,
+		LanguageRepository $languages
+	) {
+		$this->translations = $translations;
+		$this->resolver     = $resolver;
+		$this->drafts       = $drafts;
+		$this->languages    = $languages;
+	}
+
+	/**
+	 * Link an object into a translation group for a language.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --object_id=<id>
+	 * : The object (post) id to link.
+	 *
+	 * --language_code=<code>
+	 * : The language this object represents.
+	 *
+	 * [--object_type=<type>]
+	 * : Object type. Default `post`.
+	 *
+	 * [--group_id=<uuid>]
+	 * : Join this existing translation group instead of creating a new one.
+	 *
+	 * [--source_language_code=<code>]
+	 * : The language this object was translated from.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function link( $args, $assoc_args ) {
+		unset( $args );
+
+		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
+		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
+		$language    = isset( $assoc_args['language_code'] ) ? sanitize_key( (string) $assoc_args['language_code'] ) : '';
+		$group_id    = isset( $assoc_args['group_id'] ) && '' !== $assoc_args['group_id'] ? (string) $assoc_args['group_id'] : null;
+		$source      = isset( $assoc_args['source_language_code'] ) && '' !== $assoc_args['source_language_code']
+			? sanitize_key( (string) $assoc_args['source_language_code'] )
+			: null;
+
+		if ( ! $this->languages->is_valid_code( $language ) ) {
+			WP_CLI::error( sprintf( 'Unknown language "%s".', $language ) );
+		}
+
+		$group = $this->translations->link( $object_type, $object_id, $language, $group_id, $object_type, $source );
+		if ( null === $group ) {
+			WP_CLI::error( 'Could not link the object (the language slot may already be taken).' );
+		}
+
+		WP_CLI::success( sprintf( 'Linked %s #%d as "%s" in group %s.', $object_type, $object_id, $language, $group ) );
+	}
+
+	/**
+	 * Remove an object from its translation group.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --object_id=<id>
+	 * : The object (post) id to unlink.
+	 *
+	 * [--object_type=<type>]
+	 * : Object type. Default `post`.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function unlink( $args, $assoc_args ) {
+		unset( $args );
+
+		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
+		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
+
+		if ( ! $this->translations->unlink( $object_type, $object_id ) ) {
+			WP_CLI::warning( sprintf( '%s #%d was not linked.', $object_type, $object_id ) );
+			return;
+		}
+
+		WP_CLI::success( sprintf( 'Unlinked %s #%d.', $object_type, $object_id ) );
+	}
+
+	/**
+	 * List every language version in an object's translation group.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --object_id=<id>
+	 * : The object (post) id whose group to list.
+	 *
+	 * [--object_type=<type>]
+	 * : Object type. Default `post`.
+	 *
+	 * [--format=<format>]
+	 * : Output format. Accepts `table` (default) or `json`.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function list_group( $args, $assoc_args ) {
+		unset( $args );
+
+		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
+		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
+		$format      = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+
+		$link = $this->translations->find_for_object( $object_type, $object_id );
+		if ( null === $link ) {
+			CliOutput::rows( $format, array() );
+			return;
+		}
+
+		$rows = array();
+		foreach ( $this->translations->translations_in_group( $link->group_id() ) as $member ) {
+			$rows[] = array(
+				'language'    => $member->language_code(),
+				'object_type' => $member->object_type(),
+				'object_id'   => $member->object_id(),
+				'source'      => (string) $member->source_language_code(),
+			);
+		}
+
+		CliOutput::rows( $format, $rows );
+	}
+
+	/**
+	 * Create a draft translation of a post for a target language.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --source_post_id=<id>
+	 * : The post to translate from.
+	 *
+	 * --target_language=<code>
+	 * : The language to create the draft in.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function create_draft( $args, $assoc_args ) {
+		unset( $args );
+
+		$source = isset( $assoc_args['source_post_id'] ) ? (int) $assoc_args['source_post_id'] : 0;
+		$target = isset( $assoc_args['target_language'] ) ? sanitize_key( (string) $assoc_args['target_language'] ) : '';
+
+		$result = $this->drafts->create_draft( $source, $target );
+		if ( is_wp_error( $result ) ) {
+			WP_CLI::error( $result->get_error_message() );
+		}
+
+		WP_CLI::success( sprintf( 'Created draft post #%d (%s) from post #%d.', (int) $result, $target, $source ) );
+	}
+
+	/**
+	 * Resolve an object's translation in a target language.
+	 *
+	 * ## OPTIONS
+	 *
+	 * --object_id=<id>
+	 * : The source object (post) id.
+	 *
+	 * --target_language=<code>
+	 * : The language to resolve to.
+	 *
+	 * [--object_type=<type>]
+	 * : Object type. Default `post`.
+	 *
+	 * [--format=<format>]
+	 * : Output format. Accepts `table` (default) or `json`.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function resolve( $args, $assoc_args ) {
+		unset( $args );
+
+		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
+		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
+		$target      = isset( $assoc_args['target_language'] ) ? sanitize_key( (string) $assoc_args['target_language'] ) : '';
+		$format      = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+
+		$resolved_id = $this->resolver->resolve_object_id( $object_type, $object_id, $target );
+
+		CliOutput::map(
+			$format,
+			array(
+				'found'     => null !== $resolved_id,
+				'object_id' => null === $resolved_id ? 0 : (int) $resolved_id,
+				'url'       => (string) $this->resolver->resolve_permalink( $object_type, $object_id, $target ),
+			)
+		);
+	}
+}

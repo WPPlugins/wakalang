@@ -35,22 +35,7 @@ class Options {
 	 * @return array<string,mixed>
 	 */
 	public static function default_settings() {
-		return array(
-			'default_language'                => 'ja',
-			'url_mode'                        => 'prefix_all',
-			'fallback_mode'                   => 'hide',
-			'enable_x_default'                => true,
-			'x_default_url'                   => '',
-			'detect_browser_language_on_root' => true,
-			'enable_locale_switch'            => true,
-			'store_preferred_language_cookie' => true,
-			'delete_data_on_uninstall'        => false,
-			'show_switcher'                   => true,
-			'switcher_location'               => 'manual',
-			'switcher_display_mode'           => 'name',
-			'query_filter_enabled'            => true,
-			'query_filter_untagged'           => 'show_in_default',
-		);
+		return SettingsSchema::defaults();
 	}
 
 	/**
@@ -195,6 +180,23 @@ class Options {
 	}
 
 	/**
+	 * Apply a partial settings update, preserving every key not supplied.
+	 *
+	 * {@see update_settings()} (via {@see sanitize_settings()}) rebuilds the whole
+	 * settings array from defaults, so handing it a single key would silently reset
+	 * every other setting. Programmatic partial updates — REST, WP-CLI, the
+	 * `wakalang/update-settings` ability — must go through here: it merges the patch
+	 * over the current (already default-merged) settings first, then sanitises and
+	 * persists, so unspecified keys keep their stored values.
+	 *
+	 * @param array<string,mixed> $partial Subset of settings keys to change.
+	 * @return void
+	 */
+	public function patch_settings( array $partial ) {
+		$this->update_settings( array_merge( $this->get_settings(), $partial ) );
+	}
+
+	/**
 	 * Write default settings if none have been stored yet.
 	 *
 	 * @return void
@@ -262,35 +264,7 @@ class Options {
 	 * @return array<string,mixed>
 	 */
 	public function sanitize_settings( array $settings ) {
-		$defaults = self::default_settings();
-		$clean    = $defaults;
-
-		$clean['default_language'] = isset( $settings['default_language'] )
-			? sanitize_key( $settings['default_language'] )
-			: $defaults['default_language'];
-
-		$url_mode               = isset( $settings['url_mode'] ) ? sanitize_key( $settings['url_mode'] ) : $defaults['url_mode'];
-		$clean['url_mode']      = in_array( $url_mode, array( 'prefix_all', 'hide_default_prefix' ), true ) ? $url_mode : 'prefix_all';
-		$fallback               = isset( $settings['fallback_mode'] ) ? sanitize_key( $settings['fallback_mode'] ) : $defaults['fallback_mode'];
-		$clean['fallback_mode'] = in_array( $fallback, array( 'hide', 'default_language', 'language_home' ), true ) ? $fallback : 'hide';
-
-		$clean['enable_x_default']                = ! empty( $settings['enable_x_default'] );
-		$clean['x_default_url']                   = isset( $settings['x_default_url'] ) ? esc_url_raw( $settings['x_default_url'] ) : '';
-		$clean['detect_browser_language_on_root'] = ! empty( $settings['detect_browser_language_on_root'] );
-		$clean['enable_locale_switch']            = ! empty( $settings['enable_locale_switch'] );
-		$clean['store_preferred_language_cookie'] = ! empty( $settings['store_preferred_language_cookie'] );
-		$clean['delete_data_on_uninstall']        = ! empty( $settings['delete_data_on_uninstall'] );
-		$clean['show_switcher']                   = ! empty( $settings['show_switcher'] );
-		$location                                 = isset( $settings['switcher_location'] ) ? sanitize_key( $settings['switcher_location'] ) : $defaults['switcher_location'];
-		$clean['switcher_location']               = in_array( $location, array( 'manual', 'header', 'footer', 'post_start', 'post_end' ), true ) ? $location : 'manual';
-		$display_mode                             = isset( $settings['switcher_display_mode'] ) ? sanitize_key( $settings['switcher_display_mode'] ) : $defaults['switcher_display_mode'];
-		$clean['switcher_display_mode']           = in_array( $display_mode, array( 'name', 'flag', 'flag_and_name' ), true ) ? $display_mode : 'name';
-
-		$clean['query_filter_enabled']  = ! empty( $settings['query_filter_enabled'] );
-		$untagged                       = isset( $settings['query_filter_untagged'] ) ? sanitize_key( $settings['query_filter_untagged'] ) : $defaults['query_filter_untagged'];
-		$clean['query_filter_untagged'] = in_array( $untagged, array( 'show_in_default', 'show_everywhere', 'hide' ), true ) ? $untagged : 'show_in_default';
-
-		return $clean;
+		return SettingsSchema::sanitize( $settings );
 	}
 
 	/**

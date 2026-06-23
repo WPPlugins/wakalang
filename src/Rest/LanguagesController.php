@@ -9,6 +9,7 @@ namespace WakaLang\Rest;
 
 use WakaLang\Language\Language;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageValidator;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -24,6 +25,8 @@ defined( 'ABSPATH' ) || exit;
  */
 class LanguagesController {
 
+	use ManageOptionsPermission;
+
 	/**
 	 * REST namespace.
 	 */
@@ -33,11 +36,6 @@ class LanguagesController {
 	 * REST base (relative to the namespace).
 	 */
 	const REST_BASE = 'languages';
-
-	/**
-	 * RFC-ish language code shape (e.g. "ja", "en", "pt-BR", "fil").
-	 */
-	const CODE_PATTERN = '/^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/';
 
 	/**
 	 * Language registry.
@@ -100,15 +98,15 @@ class LanguagesController {
 				'required'          => true,
 				'type'              => 'string',
 				'description'       => __( 'Language code (e.g. "ja", "en", "pt-BR").', 'wakalang' ),
-				'sanitize_callback' => array( __CLASS__, 'sanitize_language_code' ),
-				'validate_callback' => array( __CLASS__, 'validate_language_code' ),
+				'sanitize_callback' => array( LanguageValidator::class, 'sanitize_code' ),
+				'validate_callback' => array( LanguageValidator::class, 'validate_code' ),
 			),
 			'url_prefix'  => array(
 				'required'          => true,
 				'type'              => 'string',
 				'description'       => __( 'URL prefix segment (e.g. "ja", "en").', 'wakalang' ),
-				'sanitize_callback' => array( __CLASS__, 'sanitize_url_prefix' ),
-				'validate_callback' => array( __CLASS__, 'validate_url_prefix' ),
+				'sanitize_callback' => array( LanguageValidator::class, 'sanitize_prefix' ),
+				'validate_callback' => array( LanguageValidator::class, 'validate_prefix' ),
 			),
 			'locale'      => array(
 				'type'              => 'string',
@@ -143,15 +141,7 @@ class LanguagesController {
 	public function create_item_permissions_check( $request ) {
 		unset( $request );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
-			return new WP_Error(
-				'wakalang_rest_forbidden',
-				__( 'You are not allowed to manage languages.', 'wakalang' ),
-				array( 'status' => rest_authorization_required_code() )
-			);
-		}
-
-		return true;
+		return $this->manage_options_or_error( __( 'You are not allowed to manage languages.', 'wakalang' ) );
 	}
 
 	/**
@@ -181,38 +171,23 @@ class LanguagesController {
 	public function create_item( $request ) {
 		// Sanitize defensively; the route's sanitize_callbacks run first in real
 		// WP, but the controller must not trust that to have happened.
-		$code       = self::sanitize_language_code( $request->get_param( 'code' ) );
-		$url_prefix = self::sanitize_url_prefix( $request->get_param( 'url_prefix' ) );
+		$code       = LanguageValidator::sanitize_code( $request->get_param( 'code' ) );
+		$url_prefix = LanguageValidator::sanitize_prefix( $request->get_param( 'url_prefix' ) );
 
-		$code_valid = self::validate_language_code( $code );
+		$code_valid = LanguageValidator::validate_code( $code );
 		if ( is_wp_error( $code_valid ) ) {
 			return $code_valid;
 		}
 
-		$prefix_valid = self::validate_url_prefix( $url_prefix );
+		$prefix_valid = LanguageValidator::validate_prefix( $url_prefix );
 		if ( is_wp_error( $prefix_valid ) ) {
 			return $prefix_valid;
 		}
 
-		if ( null !== $this->repository->get( $code ) ) {
-			return new WP_Error(
-				'wakalang_language_exists',
-				__( 'A language with this code already exists.', 'wakalang' ),
-				array( 'status' => 409 )
-			);
-		}
-
-		if ( $this->repository->has_prefix( $url_prefix ) ) {
-			return new WP_Error(
-				'wakalang_prefix_exists',
-				__( 'A language with this URL prefix already exists.', 'wakalang' ),
-				array( 'status' => 409 )
-			);
-		}
-
-		// The repository owns the registry invariants (one default, enabled
-		// default, first-language-is-default) shared with the admin write path.
-		$stored = $this->repository->add(
+		// The repository owns conflict detection (duplicate code / prefix) and the
+		// registry invariants (one default, enabled default, first-is-default), so the
+		// abilities and WP-CLI write paths share the exact same checks (DRY).
+		$stored = $this->repository->create(
 			array(
 				'code'        => $code,
 				'locale'      => sanitize_text_field( (string) $request->get_param( 'locale' ) ),
@@ -224,63 +199,11 @@ class LanguagesController {
 			)
 		);
 
+		if ( is_wp_error( $stored ) ) {
+			return $stored;
+		}
+
 		return new WP_REST_Response( $this->prepare_public_item( Language::from_array( $stored ) ), 201 );
-	}
-
-	/**
-	 * Validate a language code (validate_callback).
-	 *
-	 * @param mixed $value Candidate code.
-	 * @return true|WP_Error
-	 */
-	public static function validate_language_code( $value ) {
-		if ( is_string( $value ) && preg_match( self::CODE_PATTERN, $value ) ) {
-			return true;
-		}
-
-		return new WP_Error(
-			'wakalang_invalid_code',
-			__( 'Language code must look like "ja", "en", or "pt-BR".', 'wakalang' ),
-			array( 'status' => 400 )
-		);
-	}
-
-	/**
-	 * Validate a URL prefix (validate_callback).
-	 *
-	 * @param mixed $value Candidate prefix.
-	 * @return true|WP_Error
-	 */
-	public static function validate_url_prefix( $value ) {
-		if ( is_string( $value ) && '' !== self::sanitize_url_prefix( $value ) ) {
-			return true;
-		}
-
-		return new WP_Error(
-			'wakalang_invalid_prefix',
-			__( 'URL prefix must be a non-empty URL-safe slug.', 'wakalang' ),
-			array( 'status' => 400 )
-		);
-	}
-
-	/**
-	 * Sanitize a language code (sanitize_callback).
-	 *
-	 * @param mixed $value Raw value.
-	 * @return string
-	 */
-	public static function sanitize_language_code( $value ) {
-		return sanitize_key( (string) $value );
-	}
-
-	/**
-	 * Sanitize a URL prefix (sanitize_callback).
-	 *
-	 * @param mixed $value Raw value.
-	 * @return string
-	 */
-	public static function sanitize_url_prefix( $value ) {
-		return sanitize_title( (string) $value );
 	}
 
 	/**

@@ -15,10 +15,15 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Shows one category checkbox per WakaLang term translation group and stores the
  * language-specific term that matches the edited post.
+ *
+ * This class does not self-register: its visible UI is rendered as a section of
+ * the unified {@see EditorMetaBox}, and its save / asset hooks are wired centrally
+ * in {@see \WakaLang\Plugin::boot()}.
  */
 class PostCategoryMetaBox {
 
-	const NONCE = 'wakalang_post_categories';
+	const NONCE         = 'wakalang_post_categories';
+	const SCRIPT_HANDLE = 'wakalang-post-category-sync';
 
 	/**
 	 * Translation links repository.
@@ -43,31 +48,6 @@ class PostCategoryMetaBox {
 	public function __construct( TranslationRepository $translations, LanguageRepository $languages ) {
 		$this->translations = $translations;
 		$this->languages    = $languages;
-	}
-
-	/**
-	 * Hook into the post editor.
-	 *
-	 * @return void
-	 */
-	public function register() {
-		add_action( 'add_meta_boxes', array( $this, 'add_meta_box' ) );
-		add_action( 'save_post', array( $this, 'save' ) );
-	}
-
-	/**
-	 * Register the meta box for posts.
-	 *
-	 * @return void
-	 */
-	public function add_meta_box() {
-		add_meta_box(
-			'wakalang-categories',
-			__( 'WakaLang — Categories', 'wakalang' ),
-			array( $this, 'render' ),
-			'post',
-			'side'
-		);
 	}
 
 	/**
@@ -125,7 +105,34 @@ class PostCategoryMetaBox {
 			);
 		}
 		echo '</ul>';
-		$this->render_editor_sync_script( $is_readonly );
+	}
+
+	/**
+	 * Enqueue the editor category-sync script on the post editor screens.
+	 *
+	 * The script (assets/admin/post-category-sync.js) keeps the block editor's
+	 * canonical categories state aligned with the grouped checkboxes and locks
+	 * managed inputs on controlled translations. It is a static asset: the
+	 * read-only state is derived from the rendered `.wakalang-category-sync-notice`
+	 * element, so no per-post data needs to be localized. It self-guards (no-op
+	 * without the WakaLang category box), so gating on the editor hook suffix is
+	 * enough.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( ! in_array( (string) $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			self::SCRIPT_HANDLE,
+			plugins_url( 'assets/admin/post-category-sync.js', WAKALANG_PLUGIN_FILE ),
+			array(),
+			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
+			true
+		);
 	}
 
 	/**
@@ -382,100 +389,6 @@ class PostCategoryMetaBox {
 		}
 
 		return null !== $this->translations->find_in_group_by_language( $link->group_id(), 'term', $this->main_language_code() );
-	}
-
-	/**
-	 * Keep the block editor's canonical categories state in sync.
-	 *
-	 * @param bool $is_readonly Whether the current post is controlled by the main-language post.
-	 * @return void
-	 */
-	private function render_editor_sync_script( $is_readonly ) {
-		static $printed = false;
-		if ( $printed ) {
-			return;
-		}
-		$printed = true;
-		?>
-<script>
-( function () {
-	var readOnly = <?php echo $is_readonly ? 'true' : 'false'; ?>;
-
-	function uniqueNumbers( values ) {
-		return Array.from( new Set( values.map( function ( value ) {
-			return parseInt( value, 10 );
-		} ).filter( function ( value ) {
-			return value > 0;
-		} ) ) );
-	}
-
-	function syncCategory( input ) {
-		if ( readOnly ) {
-			return;
-		}
-
-		var target = parseInt( input.getAttribute( 'data-wakalang-target-term' ) || '0', 10 );
-		var groupTerms = uniqueNumbers( ( input.getAttribute( 'data-wakalang-group-terms' ) || '' ).split( ',' ) );
-		var wpData = window.wp && window.wp.data;
-		var editor = wpData && wpData.select && wpData.select( 'core/editor' );
-		var dispatcher = wpData && wpData.dispatch && wpData.dispatch( 'core/editor' );
-
-		if ( ! target || ! editor || ! dispatcher || ! editor.getEditedPostAttribute || ! dispatcher.editPost ) {
-			return;
-		}
-
-		var current = uniqueNumbers( editor.getEditedPostAttribute( 'categories' ) || [] ).filter( function ( termId ) {
-			return groupTerms.indexOf( termId ) === -1;
-		} );
-
-		if ( input.checked ) {
-			current.push( target );
-		}
-
-		dispatcher.editPost( { categories: uniqueNumbers( current ) } );
-	}
-
-	function disableCategoryInputs() {
-		if ( ! readOnly ) {
-			return;
-		}
-
-		var lockedTerms = [];
-		document.querySelectorAll( '#wakalang-categories input[name="wakalang_category_terms[]"][data-wakalang-managed="1"]' ).forEach( function ( input ) {
-			lockedTerms = lockedTerms.concat( uniqueNumbers( ( input.getAttribute( 'data-wakalang-group-terms' ) || '' ).split( ',' ) ) );
-			input.disabled = true;
-			input.setAttribute( 'aria-disabled', 'true' );
-		} );
-		lockedTerms = uniqueNumbers( lockedTerms );
-
-		document.querySelectorAll( '.editor-post-taxonomies__hierarchical-terms-list input[type="checkbox"]' ).forEach( function ( input ) {
-			var value = parseInt( input.value || input.getAttribute( 'value' ) || '0', 10 );
-			if ( lockedTerms.indexOf( value ) === -1 ) {
-				return;
-			}
-
-			input.disabled = true;
-			input.setAttribute( 'aria-disabled', 'true' );
-		} );
-	}
-
-	document.addEventListener( 'change', function ( event ) {
-		var input = event.target;
-		if ( input && input.matches && input.matches( '#wakalang-categories input[name="wakalang_category_terms[]"]' ) ) {
-			syncCategory( input );
-		}
-	} );
-
-	disableCategoryInputs();
-	if ( readOnly && window.MutationObserver ) {
-		new window.MutationObserver( disableCategoryInputs ).observe( document.body, {
-			childList: true,
-			subtree: true
-		} );
-	}
-}() );
-</script>
-		<?php
 	}
 
 	/**

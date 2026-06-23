@@ -1,0 +1,179 @@
+<?php
+/**
+ * Single source of truth for the WakaLang settings shape.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Infrastructure;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Declares every setting once (type, choices, default) and derives the three
+ * representations that previously duplicated it: the defaults, the sanitiser, and
+ * the Abilities JSON Schema. Adding/changing a setting is now a one-line edit here.
+ */
+class SettingsSchema {
+
+	const TYPE_BOOL   = 'boolean';
+	const TYPE_STRING = 'string';
+	const TYPE_ENUM   = 'enum';
+	const TYPE_URL    = 'url';
+
+	/**
+	 * The setting descriptors, in canonical order.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function definitions() {
+		return array(
+			'default_language'                => array(
+				'type'    => self::TYPE_STRING,
+				'default' => 'ja',
+			),
+			'url_mode'                        => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'prefix_all', 'hide_default_prefix' ),
+				'default' => 'prefix_all',
+			),
+			'fallback_mode'                   => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'hide', 'default_language', 'language_home' ),
+				'default' => 'hide',
+			),
+			'enable_x_default'                => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'x_default_url'                   => array(
+				'type'    => self::TYPE_URL,
+				'default' => '',
+			),
+			'detect_browser_language_on_root' => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'enable_locale_switch'            => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'store_preferred_language_cookie' => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'delete_data_on_uninstall'        => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
+			),
+			'show_switcher'                   => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'switcher_location'               => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'manual', 'header', 'footer', 'post_start', 'post_end' ),
+				'default' => 'manual',
+			),
+			'switcher_display_mode'           => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'name', 'flag', 'flag_and_name' ),
+				'default' => 'name',
+			),
+			'query_filter_enabled'            => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
+			'query_filter_untagged'           => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'show_in_default', 'show_everywhere', 'hide' ),
+				'default' => 'show_in_default',
+			),
+		);
+	}
+
+	/**
+	 * The default value for every setting.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function defaults() {
+		$defaults = array();
+		foreach ( self::definitions() as $key => $def ) {
+			$defaults[ $key ] = $def['default'];
+		}
+
+		return $defaults;
+	}
+
+	/**
+	 * Sanitise a (partial or full) settings array, dropping unknown keys.
+	 *
+	 * Reproduces the historical per-type rules: booleans via emptiness, enums fall
+	 * back to their default on an invalid value, strings via `sanitize_key`, URLs
+	 * via `esc_url_raw`; a missing key takes its default.
+	 *
+	 * @param array<string,mixed> $settings Raw settings.
+	 * @return array<string,mixed>
+	 */
+	public static function sanitize( array $settings ) {
+		$clean = array();
+		foreach ( self::definitions() as $key => $def ) {
+			$clean[ $key ] = self::sanitize_value( $def, $settings, $key );
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * The Abilities/REST JSON Schema `properties` map for the settings object.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function json_schema_properties() {
+		$properties = array();
+		foreach ( self::definitions() as $key => $def ) {
+			if ( self::TYPE_BOOL === $def['type'] ) {
+				$properties[ $key ] = array( 'type' => 'boolean' );
+			} elseif ( self::TYPE_ENUM === $def['type'] ) {
+				$properties[ $key ] = array(
+					'type' => 'string',
+					'enum' => $def['choices'],
+				);
+			} else {
+				$properties[ $key ] = array( 'type' => 'string' );
+			}
+		}
+
+		return $properties;
+	}
+
+	/**
+	 * Sanitise a single setting per its descriptor.
+	 *
+	 * @param array<string,mixed> $def      Setting descriptor.
+	 * @param array<string,mixed> $settings Raw settings.
+	 * @param string              $key      Setting key.
+	 * @return mixed
+	 */
+	private static function sanitize_value( array $def, array $settings, $key ) {
+		$has = isset( $settings[ $key ] );
+
+		switch ( $def['type'] ) {
+			case self::TYPE_BOOL:
+				return ! empty( $settings[ $key ] );
+
+			case self::TYPE_URL:
+				return $has ? esc_url_raw( (string) $settings[ $key ] ) : $def['default'];
+
+			case self::TYPE_ENUM:
+				$value = $has ? sanitize_key( (string) $settings[ $key ] ) : $def['default'];
+
+				return in_array( $value, $def['choices'], true ) ? $value : $def['default'];
+
+			case self::TYPE_STRING:
+			default:
+				return $has ? sanitize_key( (string) $settings[ $key ] ) : $def['default'];
+		}
+	}
+}

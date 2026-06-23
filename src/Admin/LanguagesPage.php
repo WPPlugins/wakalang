@@ -8,6 +8,7 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageValidator;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -90,23 +91,44 @@ class LanguagesPage {
 
 		check_admin_referer( self::NONCE );
 
-		$action    = sanitize_key( wp_unslash( $_POST['wakalang_action'] ) );
-		$languages = $this->current_rows();
+		$action = sanitize_key( wp_unslash( $_POST['wakalang_action'] ) );
 
 		if ( 'add' === $action ) {
-			$languages = $this->apply_add( $languages );
+			// Add goes through the shared LanguageRepository::create() so it enforces
+			// the same code AND url_prefix uniqueness as the REST/CLI/ability paths
+			// (the old hand-rolled add only checked the code, letting a duplicate URL
+			// prefix through). create() persists on its own, so the add branch must
+			// not also replace_all() below.
+			$error = $this->apply_add();
+			if ( '' !== $error ) {
+				$this->redirect_error( $error );
+			}
 		} elseif ( 'remove' === $action ) {
-			$languages = $this->apply_remove( $languages );
+			$this->repository->replace_all( $this->apply_remove( $this->current_rows() ) );
 		} elseif ( 'set_default' === $action ) {
-			$languages = $this->apply_set_default( $languages );
+			$this->repository->replace_all( $this->apply_set_default( $this->current_rows() ) );
 		}
-
-		$this->repository->replace_all( $languages );
 
 		// Language prefixes changed — refresh rewrite rules.
 		flush_rewrite_rules();
 
 		wp_safe_redirect( add_query_arg( 'updated', '1', menu_page_url( self::MENU_SLUG, false ) ) );
+		exit;
+	}
+
+	/**
+	 * Redirect back to the Languages screen with an error code (and exit).
+	 *
+	 * Only the stable error code travels in the URL; {@see render()} maps it to a
+	 * localized message, so no untrusted text is reflected.
+	 *
+	 * @param string $code Error code from {@see LanguageRepository::create()}.
+	 * @return void
+	 */
+	private function redirect_error( $code ) {
+		wp_safe_redirect(
+			add_query_arg( 'wakalang_error', rawurlencode( $code ), menu_page_url( self::MENU_SLUG, false ) )
+		);
 		exit;
 	}
 
@@ -128,6 +150,17 @@ class LanguagesPage {
 			<?php if ( isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 				<div class="notice notice-success is-dismissible">
 					<p><?php esc_html_e( 'Languages updated.', 'wakalang' ); ?></p>
+				</div>
+			<?php endif; ?>
+
+			<?php
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only error code (GET), mapped to a fixed message below.
+			$error_code = isset( $_GET['wakalang_error'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_error'] ) ) : '';
+			$error_text = $this->error_message( $error_code );
+			?>
+			<?php if ( '' !== $error_text ) : ?>
+				<div class="notice notice-error is-dismissible">
+					<p><?php echo esc_html( $error_text ); ?></p>
 				</div>
 			<?php endif; ?>
 
@@ -225,37 +258,53 @@ class LanguagesPage {
 	}
 
 	/**
-	 * Add a language from the submitted form.
+	 * Add a language from the submitted form via the shared create() path.
 	 *
-	 * @param array<int,array<string,mixed>> $languages Current rows.
-	 * @return array<int,array<string,mixed>>
+	 * Routes through {@see LanguageRepository::create()} (which persists on its own)
+	 * so the admin screen enforces the same code + URL-prefix uniqueness as the
+	 * REST / CLI / ability surfaces. Returns the conflict error code, or '' on
+	 * success. An empty code stays a silent no-op (the form marks it required).
+	 *
+	 * @return string Error code from create(), or '' when added (or a no-op).
 	 */
-	private function apply_add( array $languages ) {
-		$code = isset( $_POST['code'] ) ? sanitize_key( wp_unslash( $_POST['code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatching here.
+	private function apply_add() {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatching here.
+		$code = isset( $_POST['code'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['code'] ) ) : '';
 
 		if ( '' === $code ) {
-			return $languages;
+			return '';
 		}
 
-		foreach ( $languages as $row ) {
-			if ( isset( $row['code'] ) && $row['code'] === $code ) {
-				return $languages;
-			}
-		}
+		$prefix = isset( $_POST['url_prefix'] ) ? LanguageValidator::sanitize_prefix( wp_unslash( $_POST['url_prefix'] ) ) : '';
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatching here.
-		$languages[] = array(
-			'code'        => $code,
-			'locale'      => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
-			'name'        => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-			'native_name' => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
-			'url_prefix'  => isset( $_POST['url_prefix'] ) ? sanitize_title( wp_unslash( $_POST['url_prefix'] ) ) : $code,
-			'enabled'     => true,
-			'is_default'  => empty( $languages ),
+		$result = $this->repository->create(
+			array(
+				'code'        => $code,
+				'locale'      => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
+				'name'        => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'native_name' => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
+				'url_prefix'  => '' !== $prefix ? $prefix : $code,
+				'enabled'     => true,
+			)
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		return $languages;
+		return is_wp_error( $result ) ? $result->get_error_code() : '';
+	}
+
+	/**
+	 * Map a create() conflict error code to a localized admin-notice message.
+	 *
+	 * @param string $code Error code (empty for no error).
+	 * @return string Localized message, or '' when there is nothing to show.
+	 */
+	private function error_message( $code ) {
+		$messages = array(
+			'wakalang_language_exists' => __( 'A language with this code already exists.', 'wakalang' ),
+			'wakalang_prefix_exists'   => __( 'A language with this URL prefix already exists.', 'wakalang' ),
+		);
+
+		return isset( $messages[ $code ] ) ? $messages[ $code ] : '';
 	}
 
 	/**

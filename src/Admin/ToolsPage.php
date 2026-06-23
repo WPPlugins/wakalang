@@ -10,6 +10,8 @@ namespace WakaLang\Admin;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\MigrationSource;
+use WakaLang\Migration\Migrator;
 use WakaLang\Translation\CoverageReport;
 use WakaLang\Translation\OrphanScanner;
 
@@ -56,27 +58,45 @@ class ToolsPage {
 	private $strings;
 
 	/**
-	 * Untranslated-content coverage report.
+	 * "Translation coverage" panel.
 	 *
-	 * @var CoverageReport
+	 * @var ToolsCoveragePanel
 	 */
-	private $coverage;
+	private $coverage_panel;
+
+	/**
+	 * Migration importer (Polylang / WPML), or null when unavailable.
+	 *
+	 * @var Migrator|null
+	 */
+	private $migrator;
+
+	/**
+	 * Candidate migration sources.
+	 *
+	 * @var array<int,MigrationSource>
+	 */
+	private $sources;
 
 	/**
 	 * Constructor.
 	 *
-	 * @param OrphanScanner      $scanner    Orphaned-record scanner.
-	 * @param SettingsTransfer   $transfer   Settings export/import service.
-	 * @param LanguageRepository $repository Language registry.
-	 * @param StringTranslations $strings    Site title / tagline translation store.
-	 * @param CoverageReport     $coverage   Untranslated-content coverage report.
+	 * @param OrphanScanner              $scanner    Orphaned-record scanner.
+	 * @param SettingsTransfer           $transfer   Settings export/import service.
+	 * @param LanguageRepository         $repository Language registry.
+	 * @param StringTranslations         $strings    Site title / tagline translation store.
+	 * @param CoverageReport             $coverage   Untranslated-content coverage report.
+	 * @param Migrator|null              $migrator   Migration importer, or null to hide the section.
+	 * @param array<int,MigrationSource> $sources    Candidate migration sources.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage ) {
-		$this->scanner    = $scanner;
-		$this->transfer   = $transfer;
-		$this->repository = $repository;
-		$this->strings    = $strings;
-		$this->coverage   = $coverage;
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, Migrator $migrator = null, array $sources = array() ) {
+		$this->scanner        = $scanner;
+		$this->transfer       = $transfer;
+		$this->repository     = $repository;
+		$this->strings        = $strings;
+		$this->coverage_panel = new ToolsCoveragePanel( $coverage );
+		$this->migrator       = $migrator;
+		$this->sources        = $sources;
 	}
 
 	/**
@@ -132,7 +152,32 @@ class ToolsPage {
 			$this->handle_import();
 		} elseif ( 'save_string_translations' === $action ) {
 			$this->handle_string_translations();
+		} elseif ( 0 === strpos( $action, 'migrate_' ) ) {
+			$this->handle_migrate( substr( $action, strlen( 'migrate_' ) ) );
 		}
+	}
+
+	/**
+	 * Import translation relationships from a detected source plugin.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching here.
+	 * Imported languages may add URL prefixes, so rewrite rules are refreshed.
+	 *
+	 * @param string $source_id Source id (e.g. `polylang`).
+	 * @return void
+	 */
+	private function handle_migrate( $source_id ) {
+		$source = $this->available_source( (string) $source_id );
+
+		if ( null === $this->migrator || null === $source ) {
+			$this->redirect( 'migrate_failed' );
+		}
+
+		$result = $this->migrator->migrate( $source );
+
+		// Newly registered languages introduce URL prefixes — refresh rewrite rules.
+		flush_rewrite_rules();
+		$this->redirect( 'migrated', (int) $result['links']['imported'] );
 	}
 
 	/**
@@ -237,9 +282,11 @@ class ToolsPage {
 			</p>
 			<?php $this->render_action_form( 'purge_orphans', __( 'Delete orphaned records', 'wakalang' ), 'delete' ); ?>
 
-			<?php $this->render_coverage(); ?>
+			<?php $this->coverage_panel->render(); ?>
 
 			<?php $this->render_string_translations(); ?>
+
+			<?php $this->render_migration(); ?>
 
 			<h2><?php esc_html_e( 'Export settings', 'wakalang' ); ?></h2>
 			<p class="description">
@@ -259,187 +306,6 @@ class ToolsPage {
 			</form>
 		</div>
 		<?php
-	}
-
-	/**
-	 * Render the "Translation coverage" section (PRODUCT_SPEC §9.6 / §2.2).
-	 *
-	 * A per-language summary of how many published, default-language posts still
-	 * lack a translation into each language, each with a drill-down link. The
-	 * summary runs only cheap COUNT queries; the bounded, paged row enumeration
-	 * runs only when an admin drills into a single language.
-	 *
-	 * @return void
-	 */
-	private function render_coverage() {
-		$summary = $this->coverage->summary();
-
-		?>
-		<h2><?php esc_html_e( 'Translation coverage', 'wakalang' ); ?></h2>
-		<p class="description">
-			<?php esc_html_e( 'Published posts and pages in the default language that have no translation yet. Use this to track manual translation progress.', 'wakalang' ); ?>
-		</p>
-		<?php
-
-		if ( empty( $summary ) ) {
-			?>
-			<p class="description">
-				<?php esc_html_e( 'Add an enabled, non-default language to see its translation coverage.', 'wakalang' ); ?>
-			</p>
-			<?php
-			return;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only report filter (GET).
-		$selected = isset( $_GET['wakalang_coverage'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_coverage'] ) ) : '';
-		?>
-		<table class="widefat striped" style="max-width:40em;">
-			<thead>
-				<tr>
-					<th scope="col"><?php esc_html_e( 'Language', 'wakalang' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'Untranslated', 'wakalang' ); ?></th>
-					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'wakalang' ); ?></span></th>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ( $summary as $row ) : ?>
-					<?php $code = $row['language']->code(); ?>
-					<tr>
-						<th scope="row"><?php echo esc_html( $row['language']->display_name() ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( (int) $row['count'] ) ); ?></td>
-						<td>
-							<?php if ( (int) $row['count'] > 0 ) : ?>
-								<a href="<?php echo esc_url( $this->coverage_url( $code ) ); ?>"><?php esc_html_e( 'View untranslated', 'wakalang' ); ?></a>
-							<?php else : ?>
-								<span class="description"><?php esc_html_e( 'All translated', 'wakalang' ); ?></span>
-							<?php endif; ?>
-						</td>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
-		<?php
-
-		// Drive the drill-down off the summary already in hand: it carries each
-		// reportable Language and its count, so the detail view re-derives neither
-		// (no second COUNT query, no re-scan of the language registry). An unknown
-		// or default-language $selected simply matches no row.
-		foreach ( $summary as $row ) {
-			if ( '' !== $selected && $row['language']->code() === $selected ) {
-				$this->render_coverage_detail( $row['language'], (int) $row['count'] );
-				break;
-			}
-		}
-	}
-
-	/**
-	 * Render the paged list of untranslated posts for one language.
-	 *
-	 * @param \WakaLang\Language\Language $language Reportable target language (from the summary).
-	 * @param int                         $total    Untranslated count (already computed by the summary).
-	 * @return void
-	 */
-	private function render_coverage_detail( $language, $total ) {
-		$code  = $language->code();
-		$pages = (int) max( 1, (int) ceil( $total / CoverageReport::PER_PAGE ) );
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only paging value (GET); coerced to a bounded integer.
-		$current = isset( $_GET['coverage_paged'] ) ? max( 1, (int) $_GET['coverage_paged'] ) : 1;
-		$current = min( $current, $pages );
-		$offset  = ( $current - 1 ) * CoverageReport::PER_PAGE;
-
-		$rows = $this->coverage->list_for( $code, CoverageReport::PER_PAGE, $offset );
-		?>
-		<h3>
-			<?php
-			printf(
-				/* translators: %s: language name. */
-				esc_html__( 'Untranslated into %s', 'wakalang' ),
-				esc_html( $language->display_name() )
-			);
-			?>
-		</h3>
-		<?php if ( empty( $rows ) ) : ?>
-			<p class="description"><?php esc_html_e( 'Nothing to translate.', 'wakalang' ); ?></p>
-			<?php
-			return;
-		endif;
-		?>
-		<ul class="ul-disc">
-			<?php foreach ( $rows as $row ) : ?>
-				<?php
-				$post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
-				$title   = isset( $row['post_title'] ) && '' !== $row['post_title']
-					? (string) $row['post_title']
-					: __( '(no title)', 'wakalang' );
-				$edit    = get_edit_post_link( $post_id );
-				?>
-				<li>
-					<?php if ( $edit ) : ?>
-						<a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( $title ); ?></a>
-					<?php else : ?>
-						<?php echo esc_html( $title ); ?>
-					<?php endif; ?>
-				</li>
-			<?php endforeach; ?>
-		</ul>
-		<?php
-		$this->render_coverage_pagination( $code, $current, $pages );
-	}
-
-	/**
-	 * Render simple Prev/Next pagination for the drill-down list.
-	 *
-	 * @param string $code    Target language code.
-	 * @param int    $current Current page (1-based).
-	 * @param int    $pages   Total page count.
-	 * @return void
-	 */
-	private function render_coverage_pagination( $code, $current, $pages ) {
-		if ( $pages < 2 ) {
-			return;
-		}
-
-		echo '<p>';
-		if ( $current > 1 ) {
-			printf(
-				'<a class="button" href="%s">%s</a> ',
-				esc_url( $this->coverage_url( $code, $current - 1 ) ),
-				esc_html__( '&larr; Previous', 'wakalang' )
-			);
-		}
-		printf(
-			/* translators: 1: current page number, 2: total page count. */
-			esc_html__( 'Page %1$d of %2$d', 'wakalang' ),
-			(int) $current,
-			(int) $pages
-		);
-		echo ' ';
-		if ( $current < $pages ) {
-			printf(
-				'<a class="button" href="%s">%s</a>',
-				esc_url( $this->coverage_url( $code, $current + 1 ) ),
-				esc_html__( 'Next &rarr;', 'wakalang' )
-			);
-		}
-		echo '</p>';
-	}
-
-	/**
-	 * The Tools-screen URL for a language's coverage drill-down (and page).
-	 *
-	 * @param string $code Target language code.
-	 * @param int    $page Page number (omitted when 1).
-	 * @return string
-	 */
-	private function coverage_url( $code, $page = 1 ) {
-		$args = array( 'wakalang_coverage' => $code );
-
-		if ( $page > 1 ) {
-			$args['coverage_paged'] = (int) $page;
-		}
-
-		return add_query_arg( $args, menu_page_url( self::PAGE_SLUG, false ) );
 	}
 
 	/**
@@ -535,6 +401,126 @@ class ToolsPage {
 	}
 
 	/**
+	 * Render the "Migrate from another plugin" section.
+	 *
+	 * For each detected source (Polylang / WPML) it shows an import button and a
+	 * "Preview" link. The dry-run plan — which walks the whole source translation
+	 * graph — runs only for the source the admin explicitly previews
+	 * (`?wakalang_migrate=<id>`), so opening the Tools page never triggers it. The
+	 * section is hidden entirely when no migrator is wired or no source is present.
+	 *
+	 * @return void
+	 */
+	private function render_migration() {
+		$sources = $this->available_sources();
+
+		if ( null === $this->migrator || empty( $sources ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview selector (GET).
+		$selected = isset( $_GET['wakalang_migrate'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_migrate'] ) ) : '';
+		?>
+		<h2><?php esc_html_e( 'Migrate from another plugin', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Import existing language assignments and translation groups into WakaLang. Post content and slugs are never moved, and nothing is sent anywhere.', 'wakalang' ); ?>
+		</p>
+		<?php
+		foreach ( $sources as $source ) {
+			?>
+			<h3><?php echo esc_html( $source->label() ); ?></h3>
+			<?php
+			if ( $source->id() === $selected ) {
+				$this->render_migration_preview( $source );
+			} else {
+				printf(
+					'<p><a href="%s">%s</a></p>',
+					esc_url( add_query_arg( 'wakalang_migrate', $source->id(), menu_page_url( self::PAGE_SLUG, false ) ) ),
+					esc_html__( 'Preview import', 'wakalang' )
+				);
+			}
+
+			$this->render_action_form(
+				'migrate_' . $source->id(),
+				sprintf(
+					/* translators: %s: source plugin name (e.g. Polylang). */
+					__( 'Import from %s', 'wakalang' ),
+					$source->label()
+				),
+				'primary'
+			);
+		}
+	}
+
+	/**
+	 * Render the dry-run preview counts for one migration source.
+	 *
+	 * @param MigrationSource $source Source to preview.
+	 * @return void
+	 */
+	private function render_migration_preview( MigrationSource $source ) {
+		$plan = $this->migrator->plan( $source );
+		?>
+		<p>
+			<?php
+			printf(
+				/* translators: 1: translation group count, 2: importable link count, 3: new language count. */
+				esc_html__( 'Detected %1$d translation group(s), %2$d importable link(s), and %3$d new language(s).', 'wakalang' ),
+				(int) $plan['groups']['total'],
+				(int) $plan['links']['imported'],
+				count( $plan['languages']['imported'] )
+			);
+			?>
+		</p>
+		<?php if ( (int) $plan['links']['already_linked'] > 0 || (int) $plan['links']['unknown_language'] > 0 ) : ?>
+			<p class="description">
+				<?php
+				printf(
+					/* translators: 1: already-linked link count, 2: unmapped-language link count. */
+					esc_html__( '%1$d already linked in WakaLang, %2$d in a language not registered here.', 'wakalang' ),
+					(int) $plan['links']['already_linked'],
+					(int) $plan['links']['unknown_language']
+				);
+				?>
+			</p>
+			<?php
+		endif;
+	}
+
+	/**
+	 * The detected (available) migration sources.
+	 *
+	 * @return array<int,MigrationSource>
+	 */
+	private function available_sources() {
+		$available = array();
+
+		foreach ( $this->sources as $source ) {
+			if ( $source->is_available() ) {
+				$available[] = $source;
+			}
+		}
+
+		return $available;
+	}
+
+	/**
+	 * The available migration source with a given id, or null.
+	 *
+	 * @param string $source_id Source id.
+	 * @return MigrationSource|null
+	 */
+	private function available_source( $source_id ) {
+		foreach ( $this->available_sources() as $source ) {
+			if ( $source->id() === (string) $source_id ) {
+				return $source;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Render a single nonce-protected action form with a submit button.
 	 *
 	 * @param string $action Action slug.
@@ -569,22 +555,28 @@ class ToolsPage {
 		$count = isset( $_GET['count'] ) ? (int) $_GET['count'] : 0;
 
 		$messages = array(
-			'flushed'       => __( 'Rewrite rules flushed.', 'wakalang' ),
-			'purged'        => sprintf(
+			'flushed'        => __( 'Rewrite rules flushed.', 'wakalang' ),
+			'purged'         => sprintf(
 				/* translators: %d: number of orphaned records removed. */
 				_n( '%d orphaned record removed.', '%d orphaned records removed.', $count, 'wakalang' ),
 				$count
 			),
-			'imported'      => __( 'Settings imported.', 'wakalang' ),
-			'import_failed' => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
-			'strings_saved' => __( 'String translations saved.', 'wakalang' ),
+			'imported'       => __( 'Settings imported.', 'wakalang' ),
+			'import_failed'  => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
+			'strings_saved'  => __( 'String translations saved.', 'wakalang' ),
+			'migrated'       => sprintf(
+				/* translators: %d: number of translation links imported. */
+				_n( 'Imported %d translation link.', 'Imported %d translation links.', $count, 'wakalang' ),
+				$count
+			),
+			'migrate_failed' => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
 		);
 
 		if ( ! isset( $messages[ $status ] ) ) {
 			return;
 		}
 
-		$class = 'import_failed' === $status ? 'notice-error' : 'notice-success';
+		$class = in_array( $status, array( 'import_failed', 'migrate_failed' ), true ) ? 'notice-error' : 'notice-success';
 		printf(
 			'<div class="notice %s is-dismissible"><p>%s</p></div>',
 			esc_attr( $class ),

@@ -47,12 +47,14 @@ use WakaLang\Routing\UrlPrefixParser;
 use WakaLang\Routing\UrlResolver;
 use WakaLang\Seo\SeoMetaRenderer;
 use WakaLang\Seo\SeoMetaRepository;
+use WakaLang\Translation\CategoryPickerFilter;
 use WakaLang\Translation\CoverageReport;
 use WakaLang\Translation\OrphanScanner;
 use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\PostDeletionHandler;
 use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\PostTermSync;
+use WakaLang\Translation\RestCategorySync;
 use WakaLang\Translation\TermDeletionHandler;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
@@ -133,7 +135,15 @@ class Plugin {
 		$this->translations = new TranslationRepository( $wpdb, Database::table( $wpdb ) );
 		add_action( 'init', array( new PostDeletionHandler( $this->translations ), 'register' ) );
 		add_action( 'init', array( new TermDeletionHandler( $this->translations ), 'register' ) );
-		( new PostTermSync( $this->translations, $this->repository ) )->register();
+
+		// Category mirroring across translations, split by concern. The REST adapter
+		// and the picker filter both delegate back to the same PostTermSync instance
+		// so its recursion guard is shared (do not re-instantiate the core).
+		$post_term_sync  = new PostTermSync( $this->translations, $this->repository );
+		$category_picker = new CategoryPickerFilter( $this->translations, $this->repository );
+		$post_term_sync->register();
+		$category_picker->register();
+		( new RestCategorySync( $post_term_sync, $category_picker ) )->register();
 
 		// Invalidate the WP posts query cache when a translation group changes, so
 		// a persistent object cache never serves a stale language-filtered listing.
@@ -224,8 +234,51 @@ class Plugin {
 			0
 		);
 
-		// REST API (namespace wakalang/v1). Self-registers on rest_api_init.
+		// Diagnostics services, shared by the AI-native surface, the WP-CLI doctor
+		// command and the Tools screen.
+		$coverage = new CoverageReport( $wpdb, Database::table( $wpdb ), $this->repository );
+		$orphans  = new OrphanScanner( $this->translations );
+		$health   = new Diagnostics\HealthReport( $coverage, $orphans, $this->repository );
+
+		// REST API (namespace wakalang/v1). Self-register on rest_api_init. Only the
+		// theme-facing language registry stays a custom controller; the agent
+		// surface's read/write REST parity is the core Abilities REST projection of
+		// the abilities below (`meta.show_in_rest`), so no custom settings/coverage
+		// controllers are needed (docs/AI_NATIVE.md §9 REST unification).
 		( new LanguagesController( $this->repository ) )->register();
+
+		// Shared services for the agent-operable surfaces (abilities + WP-CLI).
+		$draft_service     = new Application\TranslationDraftService( $this->translations, $this->repository );
+		$settings_transfer = new SettingsTransfer( $options );
+
+		// Migration importers (Polylang / WPML → WakaLang). Local only, no external
+		// communication; each source self-detects, so the abilities/CLI/Tools
+		// surfaces only appear when that plugin's data is actually present.
+		$migrator          = new Migration\Migrator( $this->repository, $this->translations );
+		$migration_sources = array(
+			new Migration\PolylangReader(),
+			new Migration\WpmlReader( $wpdb ),
+		);
+
+		// AI-native surface: register WordPress Abilities (WP 6.9+; a no-op on older
+		// core). Thin adapters over the same services as the REST/admin paths; the
+		// optional, never-bundled wordpress/mcp-adapter bridges them to MCP. See
+		// docs/AI_NATIVE.md.
+		( new Abilities\AbilityRegistrar(
+			array(
+				array( new Abilities\LanguageAbilities( $this->repository ), 'register' ),
+				array( new Abilities\SettingsAbilities( $options ), 'register' ),
+				array( new Abilities\DiagnosticsAbilities( $health ), 'register' ),
+				array( new Abilities\TranslationAbilities( $this->translations, $translation_resolver, $draft_service, $this->repository ), 'register' ),
+				array( new Abilities\SeoMetaAbilities( $seo_meta ), 'register' ),
+				array( new Abilities\ConfigTransferAbilities( $settings_transfer ), 'register' ),
+				array( new Abilities\MigrationAbilities( $migrator, $migration_sources ), 'register' ),
+			)
+		) )->register();
+
+		// WP-CLI: config/diagnostic + write commands (`wp wakalang …`). Self-guards to
+		// a WP-CLI context; works on the WP 6.4 floor (no Abilities API needed).
+		( new Cli\CliBootstrap( $this->repository, $options, $health, $this->translations, $translation_resolver, $draft_service, $seo_meta, $settings_transfer, $migrator, $migration_sources ) )->register();
 
 		// Advertise core feature flags.
 		add_filter( 'wakalang_available_features', array( $this, 'register_core_features' ) );
@@ -237,10 +290,18 @@ class Plugin {
 			( new SettingsPage( $options ) )->init();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
 			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses ) )->register();
+
+			// Editor meta-box wiring lives here as the single source of truth: the
+			// three feature meta boxes do not self-register. EditorMetaBox owns the
+			// one visible `add_meta_boxes` box (rendering each as a section), while
+			// their save / admin-post / asset handlers are registered individually
+			// below — so there is no duplicate standalone box and no split
+			// registration path to drift out of sync.
 			$post_categories   = new PostCategoryMetaBox( $this->translations, $this->repository );
-			$post_translations = new PostTranslationMetaBox( $this->translations, $this->repository );
+			$post_translations = new PostTranslationMetaBox( $this->translations, $this->repository, $draft_service );
 			$post_seo          = new SeoMetaBox( $seo_meta );
 			add_action( 'save_post', array( $post_categories, 'save' ) );
+			add_action( 'admin_enqueue_scripts', array( $post_categories, 'enqueue_assets' ) );
 			add_action( 'save_post', array( $post_translations, 'save' ) );
 			add_action( 'admin_post_' . PostTranslationMetaBox::CREATE_ACTION, array( $post_translations, 'handle_create_translation' ) );
 			add_action( 'admin_post_' . PostTranslationMetaBox::UNLINK_ACTION, array( $post_translations, 'handle_unlink_translation' ) );
@@ -248,11 +309,13 @@ class Plugin {
 			( new Admin\EditorMetaBox( $post_translations, $post_categories, $post_seo ) )->register();
 			( new TermTranslationFields( $this->translations, $this->repository ) )->register();
 			( new ToolsPage(
-				new OrphanScanner( $this->translations ),
-				new SettingsTransfer( $options ),
+				$orphans,
+				$settings_transfer,
 				$this->repository,
 				new StringTranslations(),
-				new CoverageReport( $wpdb, Database::table( $wpdb ), $this->repository )
+				$coverage,
+				$migrator,
+				$migration_sources
 			) )->init();
 		}
 	}

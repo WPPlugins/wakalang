@@ -8,6 +8,7 @@
 namespace WakaLang\Language;
 
 use WakaLang\Infrastructure\Options;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -313,6 +314,42 @@ class LanguageRepository {
 		$this->replace_all( $rows );
 
 		return $row;
+	}
+
+	/**
+	 * Create a language after enforcing registry uniqueness, then persist.
+	 *
+	 * The shared write entry point for every surface (REST, the `wakalang/add-language`
+	 * ability, the `wp wakalang language add` command): it rejects a duplicate code or
+	 * URL prefix with a `WP_Error` (carrying an HTTP 409 for REST callers; other callers
+	 * ignore the status) and otherwise delegates to {@see add()} for the one-default /
+	 * enabled-default / first-is-default invariants. Callers pass an already-sanitised
+	 * `code` and `url_prefix`.
+	 *
+	 * @param array<string,mixed> $row Sanitised language row (needs code, url_prefix).
+	 * @return array<string,mixed>|WP_Error The stored row, or an error on conflict.
+	 */
+	public function create( array $row ) {
+		$code   = isset( $row['code'] ) ? (string) $row['code'] : '';
+		$prefix = isset( $row['url_prefix'] ) ? (string) $row['url_prefix'] : '';
+
+		if ( null !== $this->get( $code ) ) {
+			return new WP_Error(
+				'wakalang_language_exists',
+				__( 'A language with this code already exists.', 'wakalang' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		if ( $this->has_prefix( $prefix ) ) {
+			return new WP_Error(
+				'wakalang_prefix_exists',
+				__( 'A language with this URL prefix already exists.', 'wakalang' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		return $this->add( $row );
 	}
 
 	/**

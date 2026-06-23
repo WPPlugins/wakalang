@@ -13,6 +13,11 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Mirrors grouped taxonomy terms from the main-language post to its translations.
+ *
+ * This is the term-mirroring domain core, driven by the `set_object_terms` hook.
+ * The REST transport stages live in {@see RestCategorySync} and the category
+ * picker hiding in {@see CategoryPickerFilter}; both delegate back to this shared
+ * instance, so the recursion guard ({@see $syncing}) is held in one place.
  */
 class PostTermSync {
 
@@ -55,14 +60,6 @@ class PostTermSync {
 	 */
 	public function register() {
 		add_action( 'set_object_terms', array( $this, 'sync' ), 10, 6 );
-		add_action( 'rest_after_insert_post', array( $this, 'sync_post_categories_after_rest_save' ), 10, 3 );
-		add_filter( 'rest_pre_insert_post', array( $this, 'sync_post_categories_from_rest_request' ), 10, 2 );
-		add_filter( 'rest_request_before_callbacks', array( $this, 'schedule_rest_post_category_sync' ), 10, 3 );
-		add_filter( 'rest_prepare_post', array( $this, 'prepare_rest_post_categories' ), 10, 3 );
-		add_filter( 'get_terms_args', array( $this, 'filter_category_terms_args' ), 10, 2 );
-		add_filter( 'rest_category_query', array( $this, 'filter_rest_category_query' ), 10, 2 );
-		add_filter( 'rest_categories_query', array( $this, 'filter_rest_category_query' ), 10, 2 );
-		add_filter( 'rest_post_dispatch', array( $this, 'filter_rest_category_response' ), 10, 3 );
 	}
 
 	/**
@@ -99,12 +96,14 @@ class PostTermSync {
 	/**
 	 * Synchronize the supplied category ids for a source post.
 	 *
+	 * @internal Entry point for {@see RestCategorySync}; not a public extension point.
+	 *
 	 * @param int    $post_id      Source post id.
 	 * @param string $taxonomy     Taxonomy name.
 	 * @param int[]  $source_terms Source term ids.
 	 * @return void
 	 */
-	private function sync_category_ids( $post_id, $taxonomy, array $source_terms ) {
+	public function sync_category_ids( $post_id, $taxonomy, array $source_terms ) {
 		$source = $this->translations->find_for_object( 'post', (int) $post_id );
 		if ( null === $source ) {
 			return;
@@ -135,158 +134,14 @@ class PostTermSync {
 	}
 
 	/**
-	 * Synchronize categories after REST post saves have applied taxonomy input.
-	 *
-	 * @param mixed $post     Saved post object.
-	 * @param mixed $request  REST request.
-	 * @param bool  $creating Whether the post was created.
-	 * @return void
-	 */
-	public function sync_post_categories_after_rest_save( $post, $request, $creating ) {
-		unset( $request, $creating );
-
-		$post_id = is_object( $post ) && isset( $post->ID ) ? (int) $post->ID : 0;
-		if ( $post_id <= 0 ) {
-			return;
-		}
-
-		$this->sync( $post_id, array(), array(), 'category', false, array() );
-	}
-
-	/**
-	 * Synchronize category request input while REST is saving the post.
-	 *
-	 * @param mixed $prepared_post Prepared post object.
-	 * @param mixed $request       REST request.
-	 * @return mixed
-	 */
-	public function sync_post_categories_from_rest_request( $prepared_post, $request ) {
-		if ( ! is_object( $request ) || ! method_exists( $request, 'get_param' ) ) {
-			return $prepared_post;
-		}
-
-		$categories = $request->get_param( 'categories' );
-		if ( ! is_array( $categories ) ) {
-			return $prepared_post;
-		}
-
-		$post_id = isset( $request['id'] ) ? (int) $request['id'] : 0;
-		if ( $post_id <= 0 && is_object( $prepared_post ) && isset( $prepared_post->ID ) ) {
-			$post_id = (int) $prepared_post->ID;
-		}
-
-		if ( $post_id > 0 ) {
-			$this->sync_category_ids( $post_id, 'category', array_map( 'intval', $categories ) );
-		}
-
-		return $prepared_post;
-	}
-
-	/**
-	 * Schedule category synchronization for generic REST post update requests.
-	 *
-	 * @param mixed $response Current response.
-	 * @param mixed $handler  Route handler.
-	 * @param mixed $request  REST request.
-	 * @return mixed
-	 */
-	public function schedule_rest_post_category_sync( $response, $handler, $request ) {
-		unset( $handler );
-
-		if ( ! is_object( $request ) || ! method_exists( $request, 'get_route' ) || ! method_exists( $request, 'get_param' ) ) {
-			return $response;
-		}
-
-		$post_id = $this->rest_post_id_from_request( $request );
-		if ( $post_id <= 0 ) {
-			return $response;
-		}
-
-		if ( method_exists( $request, 'get_method' ) && in_array( (string) $request->get_method(), array( 'GET', 'HEAD' ), true ) ) {
-			if ( 'GET' === (string) $request->get_method() ) {
-				$this->sync_group_categories_for_post( $post_id );
-			}
-			return $response;
-		}
-
-		$categories = $request->get_param( 'categories' );
-		if ( ! is_array( $categories ) ) {
-			return $response;
-		}
-
-		$terms = array_map( 'intval', $categories );
-
-		add_action(
-			'shutdown',
-			function () use ( $post_id, $terms ) {
-				$this->sync_category_ids( $post_id, 'category', $terms );
-			}
-		);
-
-		return $response;
-	}
-
-	/**
-	 * Ensure REST post responses expose the language-specific grouped categories.
-	 *
-	 * @param mixed $response REST response.
-	 * @param mixed $post     Post object.
-	 * @param mixed $request  REST request.
-	 * @return mixed
-	 */
-	public function prepare_rest_post_categories( $response, $post, $request ) {
-		unset( $request );
-
-		if ( ! $response instanceof \WP_REST_Response || ! is_object( $post ) || empty( $post->ID ) ) {
-			return $response;
-		}
-
-		$this->sync_group_categories_for_post( (int) $post->ID );
-
-		$terms = $this->assigned_term_ids( (int) $post->ID, 'category' );
-		if ( null === $terms ) {
-			return $response;
-		}
-
-		$data = $response->get_data();
-		if ( is_array( $data ) && array_key_exists( 'categories', $data ) ) {
-			$data['categories'] = $terms;
-			$response->set_data( $data );
-		}
-
-		return $response;
-	}
-
-	/**
-	 * Extract a post id from a REST posts request.
-	 *
-	 * @param mixed $request REST request.
-	 * @return int
-	 */
-	private function rest_post_id_from_request( $request ) {
-		if ( ! is_object( $request ) || ! method_exists( $request, 'get_route' ) ) {
-			return 0;
-		}
-
-		$route = (string) $request->get_route();
-		if ( preg_match( '#^/wp/v2/posts/(?P<id>\d+)$#', $route, $matches ) ) {
-			return (int) $matches['id'];
-		}
-
-		if ( 0 !== strpos( $route, '/wp/v2/posts' ) || ! method_exists( $request, 'get_param' ) ) {
-			return 0;
-		}
-
-		return (int) $request->get_param( 'id' );
-	}
-
-	/**
 	 * Backfill grouped categories from the main-language member in the group.
+	 *
+	 * @internal Entry point for {@see RestCategorySync}; not a public extension point.
 	 *
 	 * @param int $post_id Post id.
 	 * @return void
 	 */
-	private function sync_group_categories_for_post( $post_id ) {
+	public function sync_group_categories_for_post( $post_id ) {
 		$link = $this->translations->find_for_object( 'post', (int) $post_id );
 		if ( null === $link ) {
 			return;
@@ -301,99 +156,6 @@ class PostTermSync {
 		if ( null !== $terms ) {
 			$this->sync_category_ids( (int) $post_id, 'category', $terms );
 		}
-	}
-
-	/**
-	 * Hide translated category rows from post-editor category selectors.
-	 *
-	 * @param array<string,mixed> $args       Terms query args.
-	 * @param string|string[]     $taxonomies Taxonomy names.
-	 * @return array<string,mixed>
-	 */
-	public function filter_category_terms_args( array $args, $taxonomies ) {
-		if ( ! $this->should_filter_category_picker() || ! in_array( 'category', array_map( 'strval', (array) $taxonomies ), true ) ) {
-			return $args;
-		}
-
-		return $this->with_non_main_category_excluded( $args );
-	}
-
-	/**
-	 * Hide translated category rows from the block editor's REST category query.
-	 *
-	 * @param array<string,mixed> $args    Terms query args.
-	 * @param mixed               $request REST request.
-	 * @return array<string,mixed>
-	 */
-	public function filter_rest_category_query( array $args, $request ) {
-		unset( $request );
-
-		return $this->with_non_main_category_excluded( $args );
-	}
-
-	/**
-	 * Hide translated category rows from REST category collection responses.
-	 *
-	 * @param mixed $response REST response.
-	 * @param mixed $server   REST server.
-	 * @param mixed $request  REST request.
-	 * @return mixed
-	 */
-	public function filter_rest_category_response( $response, $server, $request ) {
-		unset( $server );
-
-		if ( ! $response instanceof \WP_REST_Response ) {
-			return $response;
-		}
-
-		if ( ! is_object( $request ) || ! method_exists( $request, 'get_route' ) ) {
-			return $response;
-		}
-
-		$route  = (string) $request->get_route();
-		$method = method_exists( $request, 'get_method' ) ? (string) $request->get_method() : '';
-
-		$post_id = $this->rest_post_id_from_request( $request );
-		if ( $post_id > 0 && ! in_array( $method, array( 'GET', 'HEAD' ), true ) ) {
-			$data = $response->get_data();
-			if ( is_array( $data ) && isset( $data['categories'] ) && is_array( $data['categories'] ) ) {
-				$this->sync_category_ids( $post_id, 'category', array_map( 'intval', $data['categories'] ) );
-			} else {
-				$this->sync( $post_id, array(), array(), 'category', false, array() );
-			}
-			return $response;
-		}
-
-		if ( '/wp/v2/categories' !== $route ) {
-			return $response;
-		}
-
-		if ( ! in_array( $method, array( '', 'GET', 'HEAD' ), true ) ) {
-			return $response;
-		}
-
-		$exclude = $this->non_main_language_term_ids( 'category' );
-		if ( empty( $exclude ) ) {
-			return $response;
-		}
-
-		$data = $response->get_data();
-		if ( ! is_array( $data ) ) {
-			return $response;
-		}
-
-		$filtered = array();
-		foreach ( $data as $item ) {
-			if ( is_array( $item ) && isset( $item['id'] ) && in_array( (int) $item['id'], $exclude, true ) ) {
-				continue;
-			}
-
-			$filtered[] = $item;
-		}
-
-		$response->set_data( $filtered );
-
-		return $response;
 	}
 
 	/**
@@ -547,11 +309,13 @@ class PostTermSync {
 	/**
 	 * Assigned term ids, or null when WordPress reports an error.
 	 *
+	 * @internal Shared with {@see RestCategorySync}; not a public extension point.
+	 *
 	 * @param int    $post_id  Post id.
 	 * @param string $taxonomy Taxonomy name.
 	 * @return int[]|null
 	 */
-	private function assigned_term_ids( $post_id, $taxonomy ) {
+	public function assigned_term_ids( $post_id, $taxonomy ) {
 		$terms = wp_get_object_terms(
 			(int) $post_id,
 			(string) $taxonomy,
@@ -565,76 +329,6 @@ class PostTermSync {
 		}
 
 		return array_values( array_unique( array_filter( array_map( 'intval', (array) $terms ) ) ) );
-	}
-
-	/**
-	 * Non-main term ids that should be hidden from category pickers.
-	 *
-	 * @param string $taxonomy Taxonomy name.
-	 * @return int[]
-	 */
-	private function non_main_language_term_ids( $taxonomy ) {
-		$main_code = $this->main_language_code();
-		$groups    = array();
-
-		foreach ( $this->translations->all_links() as $link ) {
-			if ( 'term' !== $link->object_type() || $link->object_subtype() !== (string) $taxonomy ) {
-				continue;
-			}
-
-			$groups[ $link->group_id() ][ $link->language_code() ] = $link->object_id();
-		}
-
-		$exclude = array();
-		foreach ( $groups as $members ) {
-			if ( ! isset( $members[ $main_code ] ) ) {
-				continue;
-			}
-
-			foreach ( $members as $language_code => $object_id ) {
-				if ( $language_code !== $main_code ) {
-					$exclude[] = (int) $object_id;
-				}
-			}
-		}
-
-		return array_values( array_unique( $exclude ) );
-	}
-
-	/**
-	 * Add non-main grouped categories to a term query exclude list.
-	 *
-	 * @param array<string,mixed> $args Terms query args.
-	 * @return array<string,mixed>
-	 */
-	private function with_non_main_category_excluded( array $args ) {
-		$exclude = isset( $args['exclude'] ) ? array_map( 'intval', (array) $args['exclude'] ) : array();
-		$exclude = array_merge( $exclude, $this->non_main_language_term_ids( 'category' ) );
-		$exclude = array_values( array_unique( array_filter( $exclude ) ) );
-
-		if ( ! empty( $exclude ) ) {
-			$args['exclude'] = $exclude;
-		}
-
-		return $args;
-	}
-
-	/**
-	 * Whether a category query belongs to an editor category picker.
-	 *
-	 * @return bool
-	 */
-	private function should_filter_category_picker() {
-		$pagenow = isset( $GLOBALS['pagenow'] ) ? (string) $GLOBALS['pagenow'] : '';
-		if ( is_admin() && in_array( $pagenow, array( 'post.php', 'post-new.php' ), true ) ) {
-			return true;
-		}
-
-		if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
-			return true;
-		}
-
-		return function_exists( 'wp_is_json_request' ) && wp_is_json_request();
 	}
 
 	/**

@@ -6,6 +6,24 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-06-23
+### Added
+- Agent-assisted migration from Polylang and WPML: import existing language
+  assignments and translation groups into WakaLang locally (no external
+  requests), via the WakaLang → Tools screen, the `wp wakalang migrate
+  polylang|wpml` command, or the `import-from-polylang` / `import-from-wpml`
+  abilities. Post content and slugs are never moved; imports default to a dry-run
+  preview and are bounded per run.
+- Expose WakaLang's agent abilities on the core WordPress Abilities REST API
+  (WP 6.9+) via `meta.show_in_rest`. Read-safe abilities (list languages, get
+  settings, diagnose, …) are reachable over REST; writes stay behind
+  authentication and capability checks.
+### Fixed
+- Languages screen: reject adding a language whose URL prefix is already used by
+  another language (previously only a duplicate code was caught, so two languages
+  could share a URL prefix). Code and URL-prefix conflicts now show an error
+  notice, matching the REST/CLI behavior.
+
 ## [0.2.0] - 2026-06-23
 ### Added
 - Exclude pro scope commits from the free changelog.

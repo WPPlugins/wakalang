@@ -1,0 +1,220 @@
+<?php
+/**
+ * "Translation coverage" panel for the Tools screen.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Admin;
+
+use WakaLang\Translation\CoverageReport;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Renders the untranslated-content coverage report on the Tools screen
+ * (PRODUCT_SPEC §9.6 / §2.2). Split out of {@see ToolsPage}: this is a
+ * self-contained, read-only (GET-driven) view over {@see CoverageReport}, with no
+ * POST handling, so extracting it shrinks the Tools screen without touching its
+ * action dispatch. The drill-down URL keeps using {@see ToolsPage::PAGE_SLUG} so
+ * the screen address is unchanged.
+ */
+class ToolsCoveragePanel {
+
+	/**
+	 * Untranslated-content coverage report.
+	 *
+	 * @var CoverageReport
+	 */
+	private $coverage;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param CoverageReport $coverage Untranslated-content coverage report.
+	 */
+	public function __construct( CoverageReport $coverage ) {
+		$this->coverage = $coverage;
+	}
+
+	/**
+	 * Render the "Translation coverage" section (PRODUCT_SPEC §9.6 / §2.2).
+	 *
+	 * A per-language summary of how many published, default-language posts still
+	 * lack a translation into each language, each with a drill-down link. The
+	 * summary runs only cheap COUNT queries; the bounded, paged row enumeration
+	 * runs only when an admin drills into a single language.
+	 *
+	 * @return void
+	 */
+	public function render() {
+		$summary = $this->coverage->summary();
+
+		?>
+		<h2><?php esc_html_e( 'Translation coverage', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Published posts and pages in the default language that have no translation yet. Use this to track manual translation progress.', 'wakalang' ); ?>
+		</p>
+		<?php
+
+		if ( empty( $summary ) ) {
+			?>
+			<p class="description">
+				<?php esc_html_e( 'Add an enabled, non-default language to see its translation coverage.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only report filter (GET).
+		$selected = isset( $_GET['wakalang_coverage'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_coverage'] ) ) : '';
+		?>
+		<table class="widefat striped" style="max-width:40em;">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Language', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Untranslated', 'wakalang' ); ?></th>
+					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'wakalang' ); ?></span></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $summary as $row ) : ?>
+					<?php $code = $row['language']->code(); ?>
+					<tr>
+						<th scope="row"><?php echo esc_html( $row['language']->display_name() ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( (int) $row['count'] ) ); ?></td>
+						<td>
+							<?php if ( (int) $row['count'] > 0 ) : ?>
+								<a href="<?php echo esc_url( $this->url( $code ) ); ?>"><?php esc_html_e( 'View untranslated', 'wakalang' ); ?></a>
+							<?php else : ?>
+								<span class="description"><?php esc_html_e( 'All translated', 'wakalang' ); ?></span>
+							<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+
+		// Drive the drill-down off the summary already in hand: it carries each
+		// reportable Language and its count, so the detail view re-derives neither
+		// (no second COUNT query, no re-scan of the language registry). An unknown
+		// or default-language $selected simply matches no row.
+		foreach ( $summary as $row ) {
+			if ( '' !== $selected && $row['language']->code() === $selected ) {
+				$this->render_detail( $row['language'], (int) $row['count'] );
+				break;
+			}
+		}
+	}
+
+	/**
+	 * Render the paged list of untranslated posts for one language.
+	 *
+	 * @param \WakaLang\Language\Language $language Reportable target language (from the summary).
+	 * @param int                         $total    Untranslated count (already computed by the summary).
+	 * @return void
+	 */
+	private function render_detail( $language, $total ) {
+		$code  = $language->code();
+		$pages = (int) max( 1, (int) ceil( $total / CoverageReport::PER_PAGE ) );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only paging value (GET); coerced to a bounded integer.
+		$current = isset( $_GET['coverage_paged'] ) ? max( 1, (int) $_GET['coverage_paged'] ) : 1;
+		$current = min( $current, $pages );
+		$offset  = ( $current - 1 ) * CoverageReport::PER_PAGE;
+
+		$rows = $this->coverage->list_for( $code, CoverageReport::PER_PAGE, $offset );
+		?>
+		<h3>
+			<?php
+			printf(
+				/* translators: %s: language name. */
+				esc_html__( 'Untranslated into %s', 'wakalang' ),
+				esc_html( $language->display_name() )
+			);
+			?>
+		</h3>
+		<?php if ( empty( $rows ) ) : ?>
+			<p class="description"><?php esc_html_e( 'Nothing to translate.', 'wakalang' ); ?></p>
+			<?php
+			return;
+		endif;
+		?>
+		<ul class="ul-disc">
+			<?php foreach ( $rows as $row ) : ?>
+				<?php
+				$post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
+				$title   = isset( $row['post_title'] ) && '' !== $row['post_title']
+					? (string) $row['post_title']
+					: __( '(no title)', 'wakalang' );
+				$edit    = get_edit_post_link( $post_id );
+				?>
+				<li>
+					<?php if ( $edit ) : ?>
+						<a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( $title ); ?></a>
+					<?php else : ?>
+						<?php echo esc_html( $title ); ?>
+					<?php endif; ?>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+		$this->render_pagination( $code, $current, $pages );
+	}
+
+	/**
+	 * Render simple Prev/Next pagination for the drill-down list.
+	 *
+	 * @param string $code    Target language code.
+	 * @param int    $current Current page (1-based).
+	 * @param int    $pages   Total page count.
+	 * @return void
+	 */
+	private function render_pagination( $code, $current, $pages ) {
+		if ( $pages < 2 ) {
+			return;
+		}
+
+		echo '<p>';
+		if ( $current > 1 ) {
+			printf(
+				'<a class="button" href="%s">%s</a> ',
+				esc_url( $this->url( $code, $current - 1 ) ),
+				esc_html__( '&larr; Previous', 'wakalang' )
+			);
+		}
+		printf(
+			/* translators: 1: current page number, 2: total page count. */
+			esc_html__( 'Page %1$d of %2$d', 'wakalang' ),
+			(int) $current,
+			(int) $pages
+		);
+		echo ' ';
+		if ( $current < $pages ) {
+			printf(
+				'<a class="button" href="%s">%s</a>',
+				esc_url( $this->url( $code, $current + 1 ) ),
+				esc_html__( 'Next &rarr;', 'wakalang' )
+			);
+		}
+		echo '</p>';
+	}
+
+	/**
+	 * The Tools-screen URL for a language's coverage drill-down (and page).
+	 *
+	 * @param string $code Target language code.
+	 * @param int    $page Page number (omitted when 1).
+	 * @return string
+	 */
+	private function url( $code, $page = 1 ) {
+		$args = array( 'wakalang_coverage' => $code );
+
+		if ( $page > 1 ) {
+			$args['coverage_paged'] = (int) $page;
+		}
+
+		return add_query_arg( $args, menu_page_url( ToolsPage::PAGE_SLUG, false ) );
+	}
+}
