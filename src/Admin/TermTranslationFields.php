@@ -139,12 +139,26 @@ class TermTranslationFields {
 	/**
 	 * Replace translated term names in the list table with the main-language name.
 	 *
-	 * @param string   $name Term name as prepared by WordPress.
-	 * @param \WP_Term $term Term object.
+	 * The `term_name` filter is overloaded by WordPress core: the taxonomy list
+	 * table passes a WP_Term object, while sanitize_term_field()'s display path
+	 * passes the term id as an int. This method only acts on the WP_Term case.
+	 *
+	 * @param string       $name Term name as prepared by WordPress.
+	 * @param \WP_Term|int $term Term object (list table) or term id (sanitize path).
 	 * @return string
 	 */
 	public function filter_term_name( $name, $term ) {
 		if ( ! is_admin() ) {
+			return $name;
+		}
+
+		// The `term_name` filter is fired with the term id (int) instead of a
+		// WP_Term in some contexts, e.g. sanitize_term_field()'s display path
+		// (wp-includes/taxonomy.php: apply_filters( "term_{$field}", $value, $term_id, ... ))
+		// which backs the category/tag columns of the posts list table. This
+		// feature targets the taxonomy list table (where WP_Term is passed), so
+		// non-object input (int / null / string) is left untouched.
+		if ( ! is_object( $term ) ) {
 			return $name;
 		}
 
