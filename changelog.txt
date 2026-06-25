@@ -6,6 +6,15 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-06-25
+### Added
+- Assign a different navigation menu per language to each theme menu location:
+  on a non-default-language page (e.g. /en/) the menu you assigned for that
+  language is shown in place of the theme's default, so labels, items and order
+  can differ per language. Configure it under WakaLang → Settings → Navigation
+  menus; the default language keeps the theme's own assignment. Only menus shown
+  through a theme menu location are affected, and the feature can be turned off.
+
 ## [0.2.3] - 2026-06-25
 
 ## [0.2.2] - 2026-06-24

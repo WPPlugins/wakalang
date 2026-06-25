@@ -1840,6 +1840,81 @@ msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr "有効な言語を切り替えるためのリンクを表示します。"
 
+#: src/Admin/SettingsPage.php:252
+msgid "Navigation menus"
+msgstr "ナビゲーションメニュー"
+
+#: src/Admin/SettingsPage.php:259
+msgid "Assign a menu per language"
+msgstr "言語ごとにメニューを割り当てる"
+
+#: src/Admin/SettingsPage.php:265
+msgid ""
+"Show the menu you assign for each language at its theme location (e.g. /en/ "
+"shows the English menu). Only menus placed through a theme menu location are "
+"affected."
+msgstr ""
+"各言語に割り当てたメニューを、そのテーマのメニュー位置に表示します（例: /en/ "
+"では英語メニュー）。テーマのメニュー位置を通じて表示されるメニューのみが対象で"
+"す。"
+
+#: src/Admin/SettingsPage.php:271
+msgid "Menu by location and language"
+msgstr "メニュー位置・言語別の割り当て"
+
+#: src/Admin/SettingsPage.php:487
+msgid ""
+"Create one menu per language under Appearance → Menus, then choose which "
+"menu appears at each theme location for each language. The default language "
+"always uses the theme's own assignment."
+msgstr ""
+"「外観 → メニュー」で言語ごとにメニューを作成し、各テーマのメニュー位置に言語"
+"ごとのメニューを割り当てます。デフォルト言語は常にテーマ本来の割り当てを使用し"
+"ます。"
+
+#: src/Admin/SettingsPage.php:502
+msgid ""
+"The active theme registers no classic menu locations, so there is nothing to "
+"assign here. (Block theme / Navigation block support is tracked separately.)"
+msgstr ""
+"有効なテーマはクラシックメニュー位置を登録していないため、ここで割り当てるもの"
+"はありません。（ブロックテーマ / ナビゲーションブロック対応は別途対応予定で"
+"す。）"
+
+#: src/Admin/SettingsPage.php:512
+msgid ""
+"Per-language menu assignment is currently disabled above. Assignments below "
+"are saved but not applied until you enable it."
+msgstr ""
+"言語別メニュー割り当ては上で現在無効になっています。以下の割り当ては保存されま"
+"すが、有効にするまで適用されません。"
+
+#: src/Admin/SettingsPage.php:525
+msgid "Location"
+msgstr "メニュー位置"
+
+#: src/Admin/SettingsPage.php:548
+msgid ""
+"Only menus shown through a theme menu location are affected. Menus placed by "
+"a fixed menu id are left untouched."
+msgstr ""
+"テーマのメニュー位置を通じて表示されるメニューのみが対象です。固定のメニュー "
+"ID で配置されたメニューはそのままです。"
+
+#. translators: %s: menu name currently assigned by the theme.
+#: src/Admin/SettingsPage.php:575
+#, php-format
+msgid "Theme default (%s)"
+msgstr "テーマ既定（%s）"
+
+#: src/Admin/SettingsPage.php:576
+msgid "Theme default"
+msgstr "テーマ既定"
+
+#: src/Admin/SettingsPage.php:604
+msgid "— Theme default —"
+msgstr "— テーマ既定 —"
+
 #~ msgid "https://wakalab.dev/wakalang"
 #~ msgstr "https://wakalab.dev/wakalang"
 

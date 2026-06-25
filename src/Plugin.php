@@ -26,11 +26,13 @@ use WakaLang\Frontend\LanguageSwitcher;
 use WakaLang\Frontend\LinkFilter;
 use WakaLang\Frontend\LocaleSwitcher;
 use WakaLang\Frontend\MenuFilter;
+use WakaLang\Frontend\MenuLocationFilter;
 use WakaLang\Frontend\QueryLanguageFilter;
 use WakaLang\Frontend\RedirectController;
 use WakaLang\Frontend\SitemapLanguageFilter;
 use WakaLang\Frontend\StringTranslationFilter;
 use WakaLang\Infrastructure\Database;
+use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Infrastructure\SettingsTransfer;
@@ -222,6 +224,16 @@ class Plugin {
 		add_action( 'init', array( new BlockLinkFilter( $localizer, $this->context ), 'register' ) );
 		add_action( 'init', array( new HomeUrlFilter( $localizer, $this->context ), 'register' ) );
 
+		// Show the language's own nav menu at each theme location on non-default
+		// requests (Issue #185). Runs at priority 20 (after MenuFilter's URL
+		// localization at 10) and self-guards to front-end requests in register().
+		$menu_locations = new MenuLocations();
+		add_action( 'init', array( new MenuLocationFilter( $this->context, $this->repository, $menu_locations, $options ), 'register' ) );
+
+		// Prune assignments to a menu when it is deleted so the option never points
+		// at a term that no longer exists (admin and front alike).
+		add_action( 'wp_delete_nav_menu', array( $menu_locations, 'forget_menu' ) );
+
 		// Markdown Renderer for GitHub cooperation. Registered on init:0 (not the
 		// default priority used above) so its filters are in place before GFMR
 		// evaluates its own multilingual layer on init:5 / wp.
@@ -287,7 +299,7 @@ class Plugin {
 			add_action( 'admin_init', array( Database::class, 'maybe_upgrade' ) );
 			( new Admin\PluginLinks() )->init();
 			( new Admin\LanguagesPage( $this->repository ) )->init();
-			( new SettingsPage( $options ) )->init();
+			( new SettingsPage( $options, $this->repository, $menu_locations ) )->init();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
 			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses ) )->register();
 

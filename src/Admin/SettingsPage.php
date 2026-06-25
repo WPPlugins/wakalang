@@ -7,7 +7,9 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\Options;
+use WakaLang\Language\LanguageRepository;
 use WakaLang\Support\ProFeatureGate;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,13 +25,14 @@ class SettingsPage {
 
 	use ProFeatureGate;
 
-	const PAGE_SLUG    = 'wakalang-settings';
-	const OPTION_GROUP = 'wakalang_settings_group';
-	const SECTION      = 'wakalang_settings_section';
-	const GFMR_PAGE    = 'wakalang-settings-markdown-renderer';
-	const GFMR_SECTION = 'wakalang_markdown_renderer_section';
-	const TAB_GENERAL  = 'general';
-	const TAB_GFMR     = 'markdown-renderer';
+	const PAGE_SLUG     = 'wakalang-settings';
+	const OPTION_GROUP  = 'wakalang_settings_group';
+	const SECTION       = 'wakalang_settings_section';
+	const GFMR_PAGE     = 'wakalang-settings-markdown-renderer';
+	const GFMR_SECTION  = 'wakalang_markdown_renderer_section';
+	const TAB_GENERAL   = 'general';
+	const TAB_GFMR      = 'markdown-renderer';
+	const MENUS_SECTION = 'wakalang_menus_section';
 
 	/**
 	 * Options gateway.
@@ -39,12 +42,30 @@ class SettingsPage {
 	private $options;
 
 	/**
+	 * Language registry (for the per-language menu assignment table).
+	 *
+	 * @var LanguageRepository
+	 */
+	private $repository;
+
+	/**
+	 * Per-language menu-location assignment store.
+	 *
+	 * @var MenuLocations
+	 */
+	private $menu_locations;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Options $options Options gateway.
+	 * @param Options                 $options        Options gateway.
+	 * @param LanguageRepository|null $repository     Language registry (defaults to one over $options).
+	 * @param MenuLocations|null      $menu_locations Menu-location assignment store.
 	 */
-	public function __construct( Options $options ) {
-		$this->options = $options;
+	public function __construct( Options $options, LanguageRepository $repository = null, MenuLocations $menu_locations = null ) {
+		$this->options        = $options;
+		$this->repository     = $repository ? $repository : new LanguageRepository( $options );
+		$this->menu_locations = $menu_locations ? $menu_locations : new MenuLocations();
 	}
 
 	/**
@@ -87,6 +108,19 @@ class SettingsPage {
 				'type'              => 'array',
 				'sanitize_callback' => array( $this->options, 'sanitize_settings' ),
 				'default'           => Options::default_settings(),
+			)
+		);
+
+		// Per-language nav-menu assignments live in their own option but are saved
+		// by the same options.php form. The sanitiser preserves the stored value when
+		// the section is absent from the submitted tab (see sanitize_menu_locations()).
+		register_setting(
+			self::OPTION_GROUP,
+			MenuLocations::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_menu_locations' ),
+				'default'           => array(),
 			)
 		);
 
@@ -211,6 +245,33 @@ class SettingsPage {
 			self::PAGE_SLUG,
 			self::SECTION,
 			array( 'key' => 'delete_data_on_uninstall' )
+		);
+
+		add_settings_section(
+			self::MENUS_SECTION,
+			__( 'Navigation menus', 'wakalang' ),
+			array( $this, 'render_menus_section_intro' ),
+			self::PAGE_SLUG
+		);
+
+		add_settings_field(
+			'menu_assignment_enabled',
+			__( 'Assign a menu per language', 'wakalang' ),
+			array( $this, 'render_checkbox_field' ),
+			self::PAGE_SLUG,
+			self::MENUS_SECTION,
+			array(
+				'key'         => 'menu_assignment_enabled',
+				'description' => __( 'Show the menu you assign for each language at its theme location (e.g. /en/ shows the English menu). Only menus placed through a theme menu location are affected.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'wakalang_menu_locations',
+			__( 'Menu by location and language', 'wakalang' ),
+			array( $this, 'render_menu_assignments_field' ),
+			self::PAGE_SLUG,
+			self::MENUS_SECTION
 		);
 
 		if ( $markdown_renderer ) {
@@ -417,6 +478,168 @@ class SettingsPage {
 	}
 
 	/**
+	 * Short description above the Navigation menus section.
+	 *
+	 * @return void
+	 */
+	public function render_menus_section_intro() {
+		?>
+		<p><?php esc_html_e( 'Create one menu per language under Appearance → Menus, then choose which menu appears at each theme location for each language. The default language always uses the theme\'s own assignment.', 'wakalang' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Render the per-location, per-language menu assignment table.
+	 *
+	 * @return void
+	 */
+	public function render_menu_assignments_field() {
+		$locations = get_registered_nav_menus();
+
+		if ( empty( $locations ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'The active theme registers no classic menu locations, so there is nothing to assign here. (Block theme / Navigation block support is tracked separately.)', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$settings = $this->options->get_settings();
+		if ( empty( $settings['menu_assignment_enabled'] ) ) {
+			?>
+			<div class="notice notice-warning inline">
+				<p><?php esc_html_e( 'Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it.', 'wakalang' ); ?></p>
+			</div>
+			<?php
+		}
+
+		$languages  = $this->repository->enabled();
+		$menus      = wp_get_nav_menus();
+		$menu_names = wp_list_pluck( $menus, 'name', 'term_id' );
+		$theme_map  = get_nav_menu_locations();
+		$assigned   = $this->menu_locations->get_all();
+		?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Location', 'wakalang' ); ?></th>
+					<?php foreach ( $languages as $language ) : ?>
+						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
+					<?php endforeach; ?>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $locations as $location => $description ) : ?>
+					<tr>
+						<th scope="row"><?php echo esc_html( $description ); ?></th>
+						<?php
+						foreach ( $languages as $language ) {
+							if ( $language->is_default() ) {
+								$this->render_default_menu_cell( $location, $description, $language, $theme_map, $menu_names );
+							} else {
+								$this->render_menu_select_cell( $location, $description, $language, $menus, $assigned );
+							}
+						}
+						?>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'Only menus shown through a theme menu location are affected. Menus placed by a fixed menu id are left untouched.', 'wakalang' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Render the read-only "Theme default" cell for the default language.
+	 *
+	 * @param string                      $location    Location slug.
+	 * @param string                      $description Human location label.
+	 * @param \WakaLang\Language\Language $language    Default language.
+	 * @param array<string,int>           $theme_map   Theme's own location => menu id map.
+	 * @param array<int,string>           $menu_names  menu id => menu name lookup.
+	 * @return void
+	 */
+	private function render_default_menu_cell( $location, $description, $language, array $theme_map, array $menu_names ) {
+		$menu_id   = isset( $theme_map[ $location ] ) ? (int) $theme_map[ $location ] : 0;
+		$menu_name = isset( $menu_names[ $menu_id ] ) ? (string) $menu_names[ $menu_id ] : '';
+
+		$label = '' !== $menu_name
+			/* translators: %s: menu name currently assigned by the theme. */
+			? sprintf( __( 'Theme default (%s)', 'wakalang' ), $menu_name )
+			: __( 'Theme default', 'wakalang' );
+		?>
+		<td>
+			<span aria-label="<?php echo esc_attr( $description . ' – ' . $language->display_name() ); ?>"><?php echo esc_html( $label ); ?></span>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Render a menu-picker cell for a non-default language.
+	 *
+	 * @param string                          $location    Location slug.
+	 * @param string                          $description Human location label.
+	 * @param \WakaLang\Language\Language     $language    Non-default language.
+	 * @param array<int,object>               $menus       Available menus.
+	 * @param array<string,array<string,int>> $assigned Stored assignments.
+	 * @return void
+	 */
+	private function render_menu_select_cell( $location, $description, $language, array $menus, array $assigned ) {
+		$code    = $language->code();
+		$current = isset( $assigned[ $location ][ $code ] ) ? (int) $assigned[ $location ][ $code ] : 0;
+		$name    = MenuLocations::OPTION . '[' . $location . '][' . $code . ']';
+		?>
+		<td>
+			<select
+				name="<?php echo esc_attr( $name ); ?>"
+				aria-label="<?php echo esc_attr( $description . ' – ' . $language->display_name() ); ?>"
+			>
+				<option value="0" <?php selected( $current, 0 ); ?>><?php esc_html_e( '— Theme default —', 'wakalang' ); ?></option>
+				<?php foreach ( $menus as $menu ) : ?>
+					<?php if ( isset( $menu->term_id, $menu->name ) ) : ?>
+						<option value="<?php echo esc_attr( (string) $menu->term_id ); ?>" <?php selected( $current, (int) $menu->term_id ); ?>>
+							<?php echo esc_html( (string) $menu->name ); ?>
+						</option>
+					<?php endif; ?>
+				<?php endforeach; ?>
+			</select>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Sanitise the submitted per-language menu assignments.
+	 *
+	 * Registered to the same option group as the main settings, so options.php calls
+	 * it on save. When the Navigation menus section is not on the submitted tab the
+	 * option is absent from POST (value is null) — the stored map is preserved rather
+	 * than wiped. A submitted (possibly empty) array is sanitised against the
+	 * registered locations and the enabled, non-default languages.
+	 *
+	 * @param mixed $value Raw submitted value (array), or null when not submitted.
+	 * @return array<string,array<string,int>>
+	 */
+	public function sanitize_menu_locations( $value ) {
+		if ( ! is_array( $value ) ) {
+			$existing = get_option( MenuLocations::OPTION, array() );
+
+			return is_array( $existing ) ? $existing : array();
+		}
+
+		$allowed_locations = array_keys( get_registered_nav_menus() );
+
+		$allowed_codes = array();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( ! $language->is_default() ) {
+				$allowed_codes[] = $language->code();
+			}
+		}
+
+		return $this->menu_locations->sanitize( $value, $allowed_locations, $allowed_codes );
+	}
+
+	/**
 	 * Flush rewrite rules when the URL mode changes.
 	 *
 	 * @param mixed  $old_value Previous settings.
@@ -427,8 +650,9 @@ class SettingsPage {
 	public function maybe_flush_rewrite_rules( $old_value, $value, $option ) {
 		unset( $option );
 
-		$old_mode = is_array( $old_value ) && isset( $old_value['url_mode'] ) ? (string) $old_value['url_mode'] : 'prefix_all';
-		$new_mode = is_array( $value ) && isset( $value['url_mode'] ) ? (string) $value['url_mode'] : 'prefix_all';
+		$url_mode_default = defined( 'GFMR_VERSION' ) ? 'hide_default_prefix' : 'prefix_all';
+		$old_mode         = is_array( $old_value ) && isset( $old_value['url_mode'] ) ? (string) $old_value['url_mode'] : $url_mode_default;
+		$new_mode         = is_array( $value ) && isset( $value['url_mode'] ) ? (string) $value['url_mode'] : $url_mode_default;
 
 		if ( $old_mode !== $new_mode ) {
 			flush_rewrite_rules();
@@ -524,6 +748,7 @@ class SettingsPage {
 			'switcher_display_mode',
 			'switcher_location',
 			'delete_data_on_uninstall',
+			'menu_assignment_enabled',
 		);
 
 		if ( ! $this->markdown_renderer_active() ) {

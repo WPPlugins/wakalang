@@ -32,10 +32,18 @@ class Options {
 	/**
 	 * Default plugin settings.
 	 *
+	 * When Markdown Renderer for GitHub is active, url_mode defaults to
+	 * hide_default_prefix so the two plugins' path-based URL conventions align
+	 * without requiring manual configuration.
+	 *
 	 * @return array<string,mixed>
 	 */
 	public static function default_settings() {
-		return SettingsSchema::defaults();
+		$defaults = SettingsSchema::defaults();
+		if ( defined( 'GFMR_VERSION' ) ) {
+			$defaults['url_mode'] = 'hide_default_prefix';
+		}
+		return $defaults;
 	}
 
 	/**
