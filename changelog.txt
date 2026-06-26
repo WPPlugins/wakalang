@@ -6,6 +6,10 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-06-26
+### Fixed
+- Avoid duplicating the plugin "View details" link.
+
 ## [0.2.4] - 2026-06-25
 ### Added
 - Assign a different navigation menu per language to each theme menu location:
