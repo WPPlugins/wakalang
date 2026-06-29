@@ -37,11 +37,18 @@ defined( 'ABSPATH' ) || exit;
  * through `prepare()` a second time would double-escape any `%`.
  *
  * ## Main vs secondary queries
- * Only the main query is filtered by default. Secondary queries
- * (`new WP_Query`, `get_posts()`) are opt-in via the
- * `wakalang_filter_secondary_queries` filter; a secondary query built with
- * `suppress_filters => true` never reaches `posts_clauses` and so cannot be
- * filtered regardless (documented in HOOKS.md).
+ * The main query is always filtered (subject to the `query_filter_enabled`
+ * setting). Secondary queries (`new WP_Query`, `get_posts()`) follow the
+ * `secondary_query_filter_enabled` setting (default off): when it is on they are
+ * scoped too — Recent Posts widgets, Latest Posts blocks and theme/shortcode
+ * `WP_Query` runs all execute through `new WP_Query` (`suppress_filters => false`)
+ * and so reach `posts_clauses`. The `wakalang_filter_secondary_queries` filter
+ * lets a theme override that per query (return false to opt one out). A secondary
+ * query built with `suppress_filters => true` (e.g. the `get_posts()` function)
+ * never reaches `posts_clauses` and so cannot be filtered regardless; the clause
+ * injector is not even attached for it (see {@see maybe_filter()}). Secondary
+ * scoping is subordinate to `query_filter_enabled`: with the main filter off,
+ * nothing is filtered. (Documented in HOOKS.md.)
  */
 class QueryLanguageFilter {
 
@@ -137,6 +144,14 @@ class QueryLanguageFilter {
 			return;
 		}
 
+		// A query that suppresses filters (e.g. the get_posts() function, default
+		// suppress_filters => true) never fires posts_clauses, so the one-shot
+		// injector would leak onto a later query. Skip it before the scope check —
+		// it cannot be language-scoped here anyway (see the class docblock).
+		if ( $query->get( 'suppress_filters' ) ) {
+			return;
+		}
+
 		if ( ! $this->applies( $query ) ) {
 			return;
 		}
@@ -154,7 +169,9 @@ class QueryLanguageFilter {
 	 * Uses the query's *own* conditional methods (not the global is_*() tags,
 	 * which only reflect the main query) so secondary queries are judged on their
 	 * own terms. Singular views are excluded — a single post is served on its own
-	 * URL regardless of language. Secondary queries require explicit opt-in.
+	 * URL regardless of language. Secondary queries default to the
+	 * `secondary_query_filter_enabled` setting and can be overridden per query via
+	 * the `wakalang_filter_secondary_queries` filter.
 	 *
 	 * ## Feeds (Issue #124)
 	 * `is_feed()` is part of the scope set so RSS/Atom feeds are language-scoped
@@ -180,17 +197,19 @@ class QueryLanguageFilter {
 			/**
 			 * Whether WakaLang should also language-scope secondary queries.
 			 *
-			 * Off by default; a secondary query built with
-			 * `suppress_filters => true` cannot be filtered even when this returns
-			 * true, because it bypasses `posts_clauses`. (Provisional — the
-			 * signature may change before 1.0.)
+			 * The default follows the `secondary_query_filter_enabled` setting
+			 * (off by default). When on, return false here to opt a specific
+			 * secondary query out; when off, return true to opt one in. A secondary
+			 * query built with `suppress_filters => true` cannot be filtered even
+			 * when this returns true, because it bypasses `posts_clauses`.
+			 * (Provisional — the signature may change before 1.0.)
 			 *
 			 * @since 0.1.0
 			 *
 			 * @param bool     $enabled Whether to filter secondary queries.
 			 * @param WP_Query $query   The secondary query.
 			 */
-			if ( ! apply_filters( 'wakalang_filter_secondary_queries', false, $query ) ) {
+			if ( ! apply_filters( 'wakalang_filter_secondary_queries', $this->options->secondary_query_filter_enabled(), $query ) ) {
 				return false;
 			}
 		}

@@ -162,6 +162,24 @@ class Options {
 	}
 
 	/**
+	 * Whether secondary post queries should also be scoped to the current language.
+	 *
+	 * Opt-in (default off). When enabled, {@see \WakaLang\Frontend\QueryLanguageFilter}
+	 * extends the current-language scope to secondary listing queries — Recent Posts
+	 * widgets, Latest Posts blocks and theme/shortcode `WP_Query` runs — not just the
+	 * main query. This is subordinate to {@see query_filter_enabled()}: it has no
+	 * effect while the main listing filter is off. A theme can still opt a specific
+	 * query out via the `wakalang_filter_secondary_queries` filter.
+	 *
+	 * @return bool
+	 */
+	public function secondary_query_filter_enabled() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['secondary_query_filter_enabled'] );
+	}
+
+	/**
 	 * How posts with no language assignment surface in language listings.
 	 *
 	 * Maps directly onto the {@see \WakaLang\Translation\LanguageQueryClauses}

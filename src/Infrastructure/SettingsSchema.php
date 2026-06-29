@@ -89,6 +89,10 @@ class SettingsSchema {
 				'choices' => array( 'show_in_default', 'show_everywhere', 'hide' ),
 				'default' => 'show_in_default',
 			),
+			'secondary_query_filter_enabled'  => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
+			),
 			'menu_assignment_enabled'         => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,

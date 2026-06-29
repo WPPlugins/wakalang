@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WakaLang 0.2.0\n"
+"Project-Id-Version: WakaLang 0.2.5\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wakalang\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-23T05:21:27+00:00\n"
+"POT-Creation-Date: 2026-06-29T00:36:50+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wakalang\n"
@@ -18,20 +18,8 @@ msgstr ""
 #: wakalang.php
 #: src/Abilities/AbilityRegistrar.php:117
 #: src/Admin/EditorMetaBox.php:73
-#: src/Admin/LanguagesPage.php:58
 #: src/Admin/LanguagesPage.php:59
-#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:73
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:58
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:59
-#: wordpress-svn/tags/0.1.1/src/Admin/EditorMetaBox.php:73
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:58
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:59
-#: wordpress-svn/tags/0.2.0/src/Admin/EditorMetaBox.php:73
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:58
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:59
-#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:73
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:58
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:59
+#: src/Admin/LanguagesPage.php:60
 msgid "WakaLang"
 msgstr ""
 
@@ -62,23 +50,23 @@ msgstr ""
 msgid "Export the WakaLang settings and language registry as a portable configuration."
 msgstr ""
 
-#: src/Abilities/ConfigTransferAbilities.php:96
+#: src/Abilities/ConfigTransferAbilities.php:97
 msgid "Import configuration"
 msgstr ""
 
-#: src/Abilities/ConfigTransferAbilities.php:97
+#: src/Abilities/ConfigTransferAbilities.php:98
 msgid "Restore WakaLang settings and languages from a previously exported configuration."
 msgstr ""
 
-#: src/Abilities/ConfigTransferAbilities.php:105
+#: src/Abilities/ConfigTransferAbilities.php:106
 msgid "A configuration previously returned by export-config."
 msgstr ""
 
-#: src/Abilities/ConfigTransferAbilities.php:122
+#: src/Abilities/ConfigTransferAbilities.php:123
 msgid "No configuration was provided."
 msgstr ""
 
-#: src/Abilities/ConfigTransferAbilities.php:127
+#: src/Abilities/ConfigTransferAbilities.php:128
 msgid "The configuration was not a valid WakaLang export."
 msgstr ""
 
@@ -98,30 +86,46 @@ msgstr ""
 msgid "List the site's enabled languages (code, locale, names, URL prefix, default)."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:110
+#: src/Abilities/LanguageAbilities.php:111
 msgid "Add a language"
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:111
+#: src/Abilities/LanguageAbilities.php:112
 msgid "Register a new language with its URL prefix, locale and display names."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:119
-#: src/Rest/LanguagesController.php:98
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:102
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:102
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:102
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:102
+#: src/Abilities/LanguageAbilities.php:120
+#: src/Rest/LanguagesController.php:100
 msgid "Language code (e.g. \"ja\", \"en\", \"pt-BR\")."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:123
-#: src/Rest/LanguagesController.php:105
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:109
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:109
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:109
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:109
+#: src/Abilities/LanguageAbilities.php:124
+#: src/Rest/LanguagesController.php:107
 msgid "URL prefix segment (e.g. \"ja\", \"en\")."
+msgstr ""
+
+#. translators: %s: source plugin name (e.g. Polylang).
+#: src/Abilities/MigrationAbilities.php:83
+#, php-format
+msgid "Import translations from %s"
+msgstr ""
+
+#. translators: %s: source plugin name (e.g. Polylang).
+#: src/Abilities/MigrationAbilities.php:88
+#, php-format
+msgid "Import language assignments and translation groups from %s into WakaLang. Defaults to a dry run that previews the plan without writing; pass dry_run=false to perform the import. Post content and slugs are never moved."
+msgstr ""
+
+#: src/Abilities/MigrationAbilities.php:99
+msgid "Preview the import without writing (default true)."
+msgstr ""
+
+#: src/Abilities/MigrationAbilities.php:104
+msgid "Also register the source plugin's languages (default true)."
+msgstr ""
+
+#: src/Abilities/MigrationAbilities.php:108
+msgid "Maximum translation links to import in this run."
 msgstr ""
 
 #: src/Abilities/SeoMetaAbilities.php:61
@@ -132,11 +136,11 @@ msgstr ""
 msgid "Read a post's WakaLang SEO title and meta description."
 msgstr ""
 
-#: src/Abilities/SeoMetaAbilities.php:101
+#: src/Abilities/SeoMetaAbilities.php:102
 msgid "Set SEO meta"
 msgstr ""
 
-#: src/Abilities/SeoMetaAbilities.php:102
+#: src/Abilities/SeoMetaAbilities.php:103
 msgid "Set a post's WakaLang SEO title and meta description."
 msgstr ""
 
@@ -148,11 +152,11 @@ msgstr ""
 msgid "Read the current WakaLang multilingual settings."
 msgstr ""
 
-#: src/Abilities/SettingsAbilities.php:95
+#: src/Abilities/SettingsAbilities.php:96
 msgid "Update settings"
 msgstr ""
 
-#: src/Abilities/SettingsAbilities.php:96
+#: src/Abilities/SettingsAbilities.php:97
 msgid "Change one or more WakaLang settings. Keys you omit keep their current values."
 msgstr ""
 
@@ -164,1326 +168,1168 @@ msgstr ""
 msgid "List every language version linked to an object's translation group."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:158
+#: src/Abilities/TranslationAbilities.php:159
 msgid "Link a translation"
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:159
+#: src/Abilities/TranslationAbilities.php:160
 msgid "Add an object to a translation group for a language (creating the group when none is given)."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:201
+#: src/Abilities/TranslationAbilities.php:202
 msgid "Unknown language."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:208
+#: src/Abilities/TranslationAbilities.php:209
 msgid "Could not link the object (the language slot may already be taken)."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:237
+#: src/Abilities/TranslationAbilities.php:239
 msgid "Unlink a translation"
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:238
+#: src/Abilities/TranslationAbilities.php:240
 msgid "Remove an object from its translation group."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:270
+#: src/Abilities/TranslationAbilities.php:273
 msgid "Create a translation draft"
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:271
+#: src/Abilities/TranslationAbilities.php:274
 msgid "Create a draft post in a target language and link it to the source post's translation group."
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:322
+#: src/Abilities/TranslationAbilities.php:326
 msgid "Resolve a translation"
 msgstr ""
 
-#: src/Abilities/TranslationAbilities.php:323
+#: src/Abilities/TranslationAbilities.php:327
 msgid "Resolve an object's translation in a target language to its post id and URL."
 msgstr ""
 
 #: src/Admin/EditorMetaBox.php:90
 #: src/Admin/PostListLanguageFlags.php:145
 #: src/Admin/PostListLanguageFlags.php:150
-#: src/Admin/TermTranslationFields.php:149
-#: src/Admin/TermTranslationFields.php:154
-#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:90
-#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:145
-#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:150
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:149
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:154
-#: wordpress-svn/tags/0.1.1/src/Admin/EditorMetaBox.php:90
-#: wordpress-svn/tags/0.1.1/src/Admin/PostListLanguageFlags.php:145
-#: wordpress-svn/tags/0.1.1/src/Admin/PostListLanguageFlags.php:150
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:149
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:154
-#: wordpress-svn/tags/0.2.0/src/Admin/EditorMetaBox.php:90
-#: wordpress-svn/tags/0.2.0/src/Admin/PostListLanguageFlags.php:145
-#: wordpress-svn/tags/0.2.0/src/Admin/PostListLanguageFlags.php:150
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:149
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:154
-#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:90
-#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:145
-#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:150
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:149
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:154
+#: src/Admin/TermTranslationFields.php:116
+#: src/Admin/TermTranslationFields.php:121
 msgid "Translations"
 msgstr ""
 
 #: src/Admin/EditorMetaBox.php:97
-#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:97
-#: wordpress-svn/tags/0.1.1/src/Admin/EditorMetaBox.php:97
-#: wordpress-svn/tags/0.2.0/src/Admin/EditorMetaBox.php:97
-#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:97
 msgid "SEO"
 msgstr ""
 
 #: src/Admin/EditorMetaBox.php:105
-#: wordpress-svn/tags/0.1.0/src/Admin/EditorMetaBox.php:105
-#: wordpress-svn/tags/0.1.1/src/Admin/EditorMetaBox.php:105
-#: wordpress-svn/tags/0.2.0/src/Admin/EditorMetaBox.php:105
-#: wordpress-svn/trunk/src/Admin/EditorMetaBox.php:105
 msgid "Categories"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:69
-#: src/Admin/LanguagesPage.php:70
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:69
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:70
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:69
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:70
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:69
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:70
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:69
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:70
-msgid "Languages"
+#: src/Admin/GuidePage.php:62
+msgid "WakaLang Guide"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:126
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:126
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:126
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:126
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:126
-msgid "WakaLang — Languages"
+#: src/Admin/GuidePage.php:63
+msgid "Guide"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:130
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:130
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:130
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:130
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:130
-msgid "Languages updated."
+#: src/Admin/GuidePage.php:85
+msgid "WakaLang — Guide"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:137
-#: src/Admin/LanguagesPage.php:173
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:137
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:173
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:137
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:173
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:137
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:173
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:137
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:173
-msgid "Code"
+#: src/Admin/GuidePage.php:86
+msgid "The user manual, FAQ, troubleshooting checklist, and support information live here inside WordPress."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:138
-#: src/Admin/LanguagesPage.php:177
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:138
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:177
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:138
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:177
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:138
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:177
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:138
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:177
-msgid "Locale"
+#: src/Admin/GuidePage.php:114
+#: src/Admin/HelpTabs.php:65
+msgid "Getting Started"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:139
-#: src/Admin/LanguagesPage.php:181
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:139
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:181
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:139
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:181
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:139
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:181
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:139
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:181
-#: assets/blocks/language-switcher/src/edit.js:18
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:18
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:18
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:18
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:18
-msgid "Name"
+#: src/Admin/GuidePage.php:115
+msgid "Usage"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:140
-#: src/Admin/LanguagesPage.php:189
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:140
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:189
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:140
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:189
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:140
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:189
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:140
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:189
-msgid "URL prefix"
+#: src/Admin/GuidePage.php:116
+msgid "FAQ"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:141
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:141
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:141
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:141
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:141
-msgid "Default"
+#: src/Admin/GuidePage.php:117
+#: src/Admin/HelpTabs.php:70
+msgid "Troubleshooting"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:142
-#: src/Admin/ToolsPage.php:301
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:142
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:301
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:142
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:301
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:142
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:301
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:142
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:301
-msgid "Actions"
+#: src/Admin/GuidePage.php:118
+#: src/Admin/HelpTabs.php:75
+msgid "Support"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:147
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:147
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:147
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:147
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:147
-msgid "No languages configured yet."
+#: src/Admin/GuidePage.php:119
+msgid "Pro"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:155
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:155
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:155
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:155
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:155
+#: src/Admin/GuidePage.php:120
+#: src/Admin/GuidePage.php:354
+msgid "System Information"
+msgstr ""
+
+#: src/Admin/GuidePage.php:178
+msgid "Start with the smallest working setup"
+msgstr ""
+
+#: src/Admin/GuidePage.php:180
+msgid "Open WakaLang → Languages and add every language your site will publish."
+msgstr ""
+
+#: src/Admin/GuidePage.php:181
+msgid "Set the default language and confirm each URL prefix, such as /en/ or /ja/."
+msgstr ""
+
+#: src/Admin/GuidePage.php:182
+msgid "Open WakaLang → Settings and choose whether the switcher appears in the header, footer, block, shortcode, or theme template."
+msgstr ""
+
+#: src/Admin/GuidePage.php:183
+msgid "Edit each post, page, or term and assign its language in the WakaLang editor panel."
+msgstr ""
+
+#: src/Admin/GuidePage.php:184
+msgid "Link translated versions into a translation group, then check the front end under each language prefix."
+msgstr ""
+
+#: src/Admin/GuidePage.php:198
+msgid "Languages and URLs"
+msgstr ""
+
+#: src/Admin/GuidePage.php:200
+msgid "The URL prefix is the source of truth for the current language."
+msgstr ""
+
+#: src/Admin/GuidePage.php:201
+msgid "Changing language prefixes can require flushing rewrite rules and clearing caches."
+msgstr ""
+
+#: src/Admin/GuidePage.php:202
+msgid "The default language keeps the behavior selected in URL mode settings."
+msgstr ""
+
+#: src/Admin/GuidePage.php:206
+#: src/Admin/GuidePage.php:471
+msgid "Switcher placement"
+msgstr ""
+
+#: src/Admin/GuidePage.php:208
+msgid "Use the automatic header or footer placement for site-wide navigation."
+msgstr ""
+
+#: src/Admin/GuidePage.php:209
+msgid "Use the Language Switcher block, shortcode, or template function when a theme-specific position is better."
+msgstr ""
+
+#: src/Admin/GuidePage.php:210
+msgid "The global switcher toggle hides the switcher without removing blocks or shortcodes from content."
+msgstr ""
+
+#: src/Admin/GuidePage.php:214
+msgid "Translations and checks"
+msgstr ""
+
+#: src/Admin/GuidePage.php:216
+msgid "Use the editor panel to assign a language and connect translated versions."
+msgstr ""
+
+#: src/Admin/GuidePage.php:217
+msgid "Use WakaLang → Tools to check translation coverage and maintenance status."
+msgstr ""
+
+#: src/Admin/GuidePage.php:218
+msgid "Verify public pages, menus, archives, search results, feeds, and sitemaps under each language prefix."
+msgstr ""
+
+#: src/Admin/GuidePage.php:234
+msgid "What should I do first after installing WakaLang?"
+msgstr ""
+
+#: src/Admin/GuidePage.php:235
+msgid "Add your languages, set the default language, choose switcher placement, then assign languages to your existing posts and pages."
+msgstr ""
+
+#: src/Admin/GuidePage.php:238
+msgid "Why are my settings not reflected on the front end?"
+msgstr ""
+
+#: src/Admin/GuidePage.php:239
+msgid "Flush rewrite rules from WakaLang → Tools, clear page and object caches, and confirm that you are viewing a URL with the expected language prefix."
+msgstr ""
+
+#: src/Admin/GuidePage.php:242
+msgid "Can WakaLang work with my theme or cache plugin?"
+msgstr ""
+
+#: src/Admin/GuidePage.php:243
+msgid "Yes in normal setups. Clear caches after changing URL, menu, or switcher settings, and temporarily disable optimization plugins when isolating a conflict."
+msgstr ""
+
+#: src/Admin/GuidePage.php:246
+msgid "What is the difference between Free and Pro?"
+msgstr ""
+
+#: src/Admin/GuidePage.php:247
+msgid "WakaLang Free handles manual multilingual publishing. WakaLang Pro is a separate add-on for licensed AI-assisted translation workflows and is not bundled in the free plugin."
+msgstr ""
+
+#: src/Admin/GuidePage.php:250
+msgid "Where can I get support?"
+msgstr ""
+
+#: src/Admin/GuidePage.php:251
+msgid "Use the WordPress.org support forum for the free plugin. Use the Pro support route for license, billing, refund, account, or paid add-on questions."
+msgstr ""
+
+#: src/Admin/GuidePage.php:264
+msgid "Troubleshooting checklist"
+msgstr ""
+
+#: src/Admin/GuidePage.php:266
+msgid "Confirm the page URL includes the intended language prefix."
+msgstr ""
+
+#: src/Admin/GuidePage.php:267
+msgid "Flush rewrite rules from WakaLang → Tools after changing prefixes or URL behavior."
+msgstr ""
+
+#: src/Admin/GuidePage.php:268
+msgid "Clear page cache, object cache, CDN cache, and browser cache."
+msgstr ""
+
+#: src/Admin/GuidePage.php:269
+msgid "Temporarily switch to a default theme or disable optimization plugins to isolate conflicts."
+msgstr ""
+
+#: src/Admin/GuidePage.php:270
+msgid "Confirm your account can manage options when changing plugin settings."
+msgstr ""
+
+#: src/Admin/GuidePage.php:271
+msgid "Copy the System Information summary before opening a support request."
+msgstr ""
+
+#: src/Admin/GuidePage.php:284
+msgid "Support routes"
+msgstr ""
+
+#: src/Admin/GuidePage.php:285
+msgid "Free support and Pro support are intentionally separated so public forums do not receive private account, payment, or license details."
+msgstr ""
+
+#: src/Admin/GuidePage.php:289
+msgid "Free plugin support"
+msgstr ""
+
+#: src/Admin/GuidePage.php:292
+msgid "WordPress.org support forum"
+msgstr ""
+
+#: src/Admin/GuidePage.php:294
+msgid "Use the WordPress.org support forum for WakaLang Free."
+msgstr ""
+
+#: src/Admin/GuidePage.php:299
+msgid "Pro, license, billing, refund, and account support"
+msgstr ""
+
+#: src/Admin/GuidePage.php:302
+msgid "Open Pro support"
+msgstr ""
+
+#: src/Admin/GuidePage.php:304
+msgid "No external Pro support URL is configured yet. Do not post license keys, API keys, account details, or payment information in the public forum."
+msgstr ""
+
+#: src/Admin/GuidePage.php:322
+msgid "What Free includes"
+msgstr ""
+
+#: src/Admin/GuidePage.php:324
+msgid "Language registration, URL-prefix routing, language switcher output, hreflang, link preservation, translation groups, term translation, SEO metadata, and coverage tools."
+msgstr ""
+
+#: src/Admin/GuidePage.php:325
+msgid "No telemetry, no license checks, and no external translation service calls."
+msgstr ""
+
+#: src/Admin/GuidePage.php:329
+msgid "What Pro adds"
+msgstr ""
+
+#: src/Admin/GuidePage.php:331
+msgid "WakaLang Pro is a separate add-on for licensed AI-assisted translation workflows."
+msgstr ""
+
+#: src/Admin/GuidePage.php:332
+msgid "The free WordPress.org plugin does not bundle Pro code or locked Pro-only controls."
+msgstr ""
+
+#: src/Admin/GuidePage.php:333
+msgid "When Pro is installed, license keys are entered on the Pro license screen, not on this free-plugin guide page."
+msgstr ""
+
+#: src/Admin/GuidePage.php:337
+msgid "License troubleshooting"
+msgstr ""
+
+#: src/Admin/GuidePage.php:339
+msgid "Confirm the key was copied exactly and that the site can reach the license provider only when an administrator explicitly activates Pro."
+msgstr ""
+
+#: src/Admin/GuidePage.php:340
+msgid "Do not share license keys, API keys, or payment details in the public WordPress.org forum."
+msgstr ""
+
+#: src/Admin/GuidePage.php:355
+msgid "Share this summary when asking for support. It intentionally excludes API keys, license keys, tokens, and other secrets."
+msgstr ""
+
+#: src/Admin/GuidePage.php:462
+msgid "WordPress version"
+msgstr ""
+
+#: src/Admin/GuidePage.php:463
+msgid "PHP version"
+msgstr ""
+
+#: src/Admin/GuidePage.php:464
+msgid "WakaLang version"
+msgstr ""
+
+#: src/Admin/GuidePage.php:465
+msgid "Theme"
+msgstr ""
+
+#: src/Admin/GuidePage.php:466
+msgid "Multisite"
+msgstr ""
+
+#: src/Admin/GuidePage.php:466
+#: src/Admin/LanguagesPage.php:190
 msgid "Yes"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:158
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:158
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:158
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:158
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:158
+#: src/Admin/GuidePage.php:466
+msgid "No"
+msgstr ""
+
+#: src/Admin/GuidePage.php:467
+msgid "Debug mode"
+msgstr ""
+
+#: src/Admin/GuidePage.php:467
+#: src/Admin/GuidePage.php:470
+#: src/Admin/GuidePage.php:472
+msgid "Enabled"
+msgstr ""
+
+#: src/Admin/GuidePage.php:467
+#: src/Admin/GuidePage.php:470
+#: src/Admin/GuidePage.php:472
+msgid "Disabled"
+msgstr ""
+
+#: src/Admin/GuidePage.php:468
+#: src/Admin/SettingsPage.php:182
+#: src/Admin/SettingsPage.php:350
+msgid "URL mode"
+msgstr ""
+
+#: src/Admin/GuidePage.php:469
+msgid "Fallback mode"
+msgstr ""
+
+#: src/Admin/GuidePage.php:470
+msgid "Switcher"
+msgstr ""
+
+#: src/Admin/GuidePage.php:472
+msgid "Query filtering"
+msgstr ""
+
+#: src/Admin/GuidePage.php:473
+msgid "Pro add-on"
+msgstr ""
+
+#: src/Admin/GuidePage.php:473
+msgid "Active"
+msgstr ""
+
+#: src/Admin/GuidePage.php:473
+msgid "Inactive"
+msgstr ""
+
+#: src/Admin/GuidePage.php:474
+msgid "License secret display"
+msgstr ""
+
+#: src/Admin/GuidePage.php:474
+msgid "Hidden"
+msgstr ""
+
+#: src/Admin/HelpTabs.php:60
+msgid "Overview"
+msgstr ""
+
+#: src/Admin/HelpTabs.php:61
+msgid "WakaLang keeps each visitor in the language shown by the URL prefix and provides manual multilingual tools inside WordPress."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:66
+msgid "Start by adding languages, setting the default language, choosing switcher placement, and linking translated posts or terms."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:71
+msgid "If changes do not appear, flush rewrite rules, clear caches, confirm the URL prefix, and check whether the theme or another plugin is changing links."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:76
+msgid "Use the Guide screen for full instructions. Free support belongs in the WordPress.org forum; Pro, billing, license, and account questions use the Pro support route shown in the plugin."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:72
+#: src/Admin/LanguagesPage.php:73
+msgid "Languages"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:150
+msgid "WakaLang — Languages"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:154
+msgid "Languages updated."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:172
+#: src/Admin/LanguagesPage.php:208
+msgid "Code"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:173
+#: src/Admin/LanguagesPage.php:212
+msgid "Locale"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:174
+#: src/Admin/LanguagesPage.php:216
+#: assets/blocks/language-switcher/src/edit.js:18
+msgid "Name"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:175
+#: src/Admin/LanguagesPage.php:224
+msgid "URL prefix"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:176
+msgid "Default"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:177
+#: src/Admin/ToolsCoveragePanel.php:77
+msgid "Actions"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:182
+msgid "No languages configured yet."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:193
 msgid "Make default"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:159
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:159
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:159
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:159
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:159
+#: src/Admin/LanguagesPage.php:194
 msgid "Remove"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:167
-#: src/Admin/LanguagesPage.php:193
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:167
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:193
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:167
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:193
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:167
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:193
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:167
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:193
+#: src/Admin/LanguagesPage.php:202
+#: src/Admin/LanguagesPage.php:228
 msgid "Add language"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:185
-#: wordpress-svn/tags/0.1.0/src/Admin/LanguagesPage.php:185
-#: wordpress-svn/tags/0.1.1/src/Admin/LanguagesPage.php:185
-#: wordpress-svn/tags/0.2.0/src/Admin/LanguagesPage.php:185
-#: wordpress-svn/trunk/src/Admin/LanguagesPage.php:185
+#: src/Admin/LanguagesPage.php:220
 #: assets/blocks/language-switcher/src/edit.js:17
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:17
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:17
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:17
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:17
 msgid "Native name"
 msgstr ""
 
-#: src/Admin/PluginLinks.php:46
-#: src/Admin/SettingsPage.php:70
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:70
-#: wordpress-svn/tags/0.1.1/src/Admin/PluginLinks.php:46
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:70
-#: wordpress-svn/tags/0.2.0/src/Admin/PluginLinks.php:46
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:70
-#: wordpress-svn/trunk/src/Admin/PluginLinks.php:46
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:70
+#: src/Admin/LanguagesPage.php:305
+#: src/Language/LanguageRepository.php:339
+msgid "A language with this code already exists."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:306
+#: src/Language/LanguageRepository.php:347
+msgid "A language with this URL prefix already exists."
+msgstr ""
+
+#: src/Admin/MenuAssignmentNotice.php:77
+msgid "Want a different navigation menu per language? Assign one in"
+msgstr ""
+
+#: src/Admin/MenuAssignmentNotice.php:79
+msgid "WakaLang → Settings → Navigation menus"
+msgstr ""
+
+#: src/Admin/PluginLinks.php:49
+#: src/Admin/SettingsPage.php:120
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/PluginLinks.php:74
-#: wordpress-svn/tags/0.1.1/src/Admin/PluginLinks.php:74
-#: wordpress-svn/tags/0.2.0/src/Admin/PluginLinks.php:74
-#: wordpress-svn/trunk/src/Admin/PluginLinks.php:74
+#: src/Admin/PluginLinks.php:96
 msgid "View WakaLang details"
 msgstr ""
 
-#: src/Admin/PluginLinks.php:75
-#: wordpress-svn/tags/0.1.1/src/Admin/PluginLinks.php:75
-#: wordpress-svn/tags/0.2.0/src/Admin/PluginLinks.php:75
-#: wordpress-svn/trunk/src/Admin/PluginLinks.php:75
+#: src/Admin/PluginLinks.php:97
 msgid "View details"
 msgstr ""
 
-#: src/Admin/PostCategoryMetaBox.php:66
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:66
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:66
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:66
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:66
-msgid "WakaLang — Categories"
-msgstr ""
-
-#: src/Admin/PostCategoryMetaBox.php:91
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:91
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:91
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:91
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:91
+#: src/Admin/PostCategoryMetaBox.php:71
 msgid "No categories are available."
 msgstr ""
 
 #. translators: %s: post language code.
-#: src/Admin/PostCategoryMetaBox.php:103
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:103
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:103
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:103
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:103
+#: src/Admin/PostCategoryMetaBox.php:83
 #, php-format
 msgid "Select the shared WakaLang category group. The saved post receives the matching %s category when that translation exists."
 msgstr ""
 
-#: src/Admin/PostCategoryMetaBox.php:300
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:300
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:300
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:300
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:300
+#: src/Admin/PostCategoryMetaBox.php:307
 msgid "Categories are synced from the main-language post. Edit categories on the main-language post to change this translation."
 msgstr ""
 
-#: src/Admin/PostCategoryMetaBox.php:302
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:302
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:302
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:302
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:302
+#: src/Admin/PostCategoryMetaBox.php:309
 msgid "Synced from the main-language post."
 msgstr ""
 
-#: src/Admin/PostCategoryMetaBox.php:310
-#: wordpress-svn/tags/0.1.0/src/Admin/PostCategoryMetaBox.php:310
-#: wordpress-svn/tags/0.1.1/src/Admin/PostCategoryMetaBox.php:310
-#: wordpress-svn/tags/0.2.0/src/Admin/PostCategoryMetaBox.php:310
-#: wordpress-svn/trunk/src/Admin/PostCategoryMetaBox.php:310
+#: src/Admin/PostCategoryMetaBox.php:317
 msgid "Edit main-language post"
 msgstr ""
 
 #: src/Admin/PostListLanguageFlags.php:179
-#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:179
-#: wordpress-svn/tags/0.1.1/src/Admin/PostListLanguageFlags.php:179
-#: wordpress-svn/tags/0.2.0/src/Admin/PostListLanguageFlags.php:179
-#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:179
 msgid "Filter by language"
 msgstr ""
 
 #: src/Admin/PostListLanguageFlags.php:181
-#: wordpress-svn/tags/0.1.0/src/Admin/PostListLanguageFlags.php:181
-#: wordpress-svn/tags/0.1.1/src/Admin/PostListLanguageFlags.php:181
-#: wordpress-svn/tags/0.2.0/src/Admin/PostListLanguageFlags.php:181
-#: wordpress-svn/trunk/src/Admin/PostListLanguageFlags.php:181
 msgid "All languages"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:91
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:82
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:82
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:82
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:82
-msgid "WakaLang — Translations"
-msgstr ""
-
-#: src/Admin/PostTranslationMetaBox.php:148
-#: src/Admin/TermTranslationFields.php:397
-#: src/Admin/ToolsPage.php:299
+#: src/Admin/PostTranslationMetaBox.php:128
+#: src/Admin/TermTranslationFieldsRenderer.php:186
+#: src/Admin/ToolsCoveragePanel.php:75
 #: src/Frontend/LanguageSwitcher.php:331
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:139
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:397
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:299
-#: wordpress-svn/tags/0.1.0/src/Frontend/LanguageSwitcher.php:331
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:139
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:397
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:299
-#: wordpress-svn/tags/0.1.1/src/Frontend/LanguageSwitcher.php:331
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:139
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:397
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:299
-#: wordpress-svn/tags/0.2.0/src/Frontend/LanguageSwitcher.php:331
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:139
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:397
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:299
-#: wordpress-svn/trunk/src/Frontend/LanguageSwitcher.php:331
 msgid "Language"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:166
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:157
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:157
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:157
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:157
+#: src/Admin/PostTranslationMetaBox.php:146
 msgid "Save the post to start a translation group."
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:169
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:160
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:160
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:160
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:160
+#: src/Admin/PostTranslationMetaBox.php:149
 msgid "Each translated post keeps its own WordPress slug; WakaLang resolves switcher, hreflang and internal links to that translated permalink."
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:187
-#: src/Admin/TermTranslationFields.php:115
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:178
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:115
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:178
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:115
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:178
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:115
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:178
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:115
+#: src/Admin/PostTranslationMetaBox.php:167
+#: src/Admin/TermTranslationFieldsRenderer.php:98
 msgid "Other languages"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:277
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:268
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:268
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:268
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:268
+#: src/Admin/PostTranslationMetaBox.php:257
 msgid "Create translation"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:299
-#: src/Admin/TermTranslationFields.php:128
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:290
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:128
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:290
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:128
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:290
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:128
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:290
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:128
+#: src/Admin/PostTranslationMetaBox.php:279
+#: src/Admin/TermTranslationFieldsRenderer.php:111
 msgid "Unlink from translation group"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:308
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:299
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:299
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:299
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:299
+#: src/Admin/PostTranslationMetaBox.php:288
 msgid "Advanced: link an existing post"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:309
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:300
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:300
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:300
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:300
+#: src/Admin/PostTranslationMetaBox.php:289
 msgid "Existing post ID"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:311
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:302
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:302
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:302
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:302
+#: src/Admin/PostTranslationMetaBox.php:291
 msgid "Enter another post's ID to join its translation group when you save."
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:404
-#: src/Admin/PostTranslationMetaBox.php:430
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:395
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:445
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:395
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:445
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:395
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:445
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:395
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:445
+#: src/Admin/PostTranslationMetaBox.php:384
+#: src/Admin/PostTranslationMetaBox.php:410
 msgid "You are not allowed to do that."
 msgstr ""
 
 #. translators: %s is the privacy-policy cookie name wrapped in <code> tags.
 #: src/Admin/PrivacyPolicy.php:43
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:43
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:43
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:43
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:43
 #, php-format
 msgid "WakaLang uses a first-party cookie named %s when a visitor explicitly chooses a language."
 msgstr ""
 
 #. translators: %s is the privacy-policy cookie name wrapped in <code> tags.
 #: src/Admin/PrivacyPolicy.php:48
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:48
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:48
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:48
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:48
 #, php-format
 msgid "Cookie name: %s"
 msgstr ""
 
 #: src/Admin/PrivacyPolicy.php:51
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:51
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:51
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:51
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:51
 msgid "The cookie stores the selected language code so the site can remember that choice on later visits. By default, the cookie expires after one year."
 msgstr ""
 
 #: src/Admin/PrivacyPolicy.php:53
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:53
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:53
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:53
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:53
 msgid "Cookie purpose: remember the visitor's language preference."
 msgstr ""
 
 #: src/Admin/PrivacyPolicy.php:55
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:55
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:55
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:55
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:55
 msgid "Cookie data: the selected language code only."
 msgstr ""
 
 #: src/Admin/PrivacyPolicy.php:56
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:56
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:56
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:56
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:56
 msgid "Cookie lifetime: up to one year."
 msgstr ""
 
 #: src/Admin/PrivacyPolicy.php:58
-#: wordpress-svn/tags/0.1.0/src/Admin/PrivacyPolicy.php:58
-#: wordpress-svn/tags/0.1.1/src/Admin/PrivacyPolicy.php:58
-#: wordpress-svn/tags/0.2.0/src/Admin/PrivacyPolicy.php:58
-#: wordpress-svn/trunk/src/Admin/PrivacyPolicy.php:58
 msgid "WakaLang does not send personal data to external services, telemetry, tracking systems, or license-check endpoints in its default configuration. No external communication happens unless an administrator explicitly enables an optional feature that requires it."
 msgstr ""
 
-#: src/Admin/SeoMetaBox.php:56
-#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:56
-#: wordpress-svn/tags/0.1.1/src/Admin/SeoMetaBox.php:56
-#: wordpress-svn/tags/0.2.0/src/Admin/SeoMetaBox.php:56
-#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:56
-msgid "WakaLang — SEO Meta"
-msgstr ""
-
-#: src/Admin/SeoMetaBox.php:77
-#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:77
-#: wordpress-svn/tags/0.1.1/src/Admin/SeoMetaBox.php:77
-#: wordpress-svn/tags/0.2.0/src/Admin/SeoMetaBox.php:77
-#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:77
+#: src/Admin/SeoMetaBox.php:54
 msgid "SEO title"
 msgstr ""
 
-#: src/Admin/SeoMetaBox.php:84
-#: wordpress-svn/tags/0.1.0/src/Admin/SeoMetaBox.php:84
-#: wordpress-svn/tags/0.1.1/src/Admin/SeoMetaBox.php:84
-#: wordpress-svn/tags/0.2.0/src/Admin/SeoMetaBox.php:84
-#: wordpress-svn/trunk/src/Admin/SeoMetaBox.php:84
+#: src/Admin/SeoMetaBox.php:61
 msgid "Meta description"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:69
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:69
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:69
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:69
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:69
+#: src/Admin/SettingsPage.php:119
 msgid "WakaLang Settings"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:95
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:95
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:95
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:95
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:95
+#: src/Admin/SettingsPage.php:172
 msgid "Language & URL behaviour"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:105
-#: src/Admin/SettingsPage.php:226
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:105
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:226
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:105
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:226
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:105
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:226
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:105
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:226
-msgid "URL mode"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:114
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:114
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:114
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:114
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:114
+#: src/Admin/SettingsPage.php:191
 msgid "Fallback when no translation exists"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:122
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:122
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:122
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:122
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:122
+#: src/Admin/SettingsPage.php:199
 msgid "Emit hreflang x-default"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:131
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:131
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:131
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:131
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:131
+#: src/Admin/SettingsPage.php:208
 msgid "Detect browser language on the site root"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:140
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:140
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:140
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:140
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:140
+#: src/Admin/SettingsPage.php:217
 msgid "Switch site language to match the URL"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:146
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:146
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:146
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:146
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:146
+#: src/Admin/SettingsPage.php:223
 msgid "Load theme and plugin translations, dates and numbers in the language of the current URL prefix (e.g. /en/ uses English)."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:152
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:152
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:152
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:152
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:152
+#: src/Admin/SettingsPage.php:229
 msgid "Filter post listings by language"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:158
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:158
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:158
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:158
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:158
+#: src/Admin/SettingsPage.php:235
 msgid "Limit the blog index, archives and search results to posts that belong in the current URL language (e.g. /en/ shows only English posts)."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:164
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:164
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:164
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:164
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:164
+#: src/Admin/SettingsPage.php:241
 msgid "Posts with no language assigned"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:172
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:172
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:172
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:172
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:172
+#: src/Admin/SettingsPage.php:249
+msgid "Also filter widgets, blocks and other secondary queries"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:255
+msgid "Extend the language scope to secondary post queries such as Recent Posts widgets and Latest Posts blocks, not just the main listing. Requires the option above to be enabled. A theme can keep a specific query showing every language with the wakalang_filter_secondary_queries filter."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:261
 msgid "Remember the visitor's chosen language (cookie)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:181
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:181
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:181
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:181
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:181
+#: src/Admin/SettingsPage.php:270
 msgid "Show language switcher"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:187
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:187
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:187
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:187
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:187
+#: src/Admin/SettingsPage.php:276
 msgid "Globally show or hide the language switcher (shortcode, block and template function) without removing where it is placed."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:193
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:193
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:193
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:193
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:193
+#: src/Admin/SettingsPage.php:282
 msgid "Language switcher display"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:201
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:201
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:201
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:201
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:201
+#: src/Admin/SettingsPage.php:290
 msgid "Language switcher position"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:209
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:209
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:209
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:209
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:209
+#: src/Admin/SettingsPage.php:298
 msgid "Delete all WakaLang data on uninstall"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:219
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:219
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:219
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:219
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:219
-msgid "Markdown Renderer for GitHub compatibility"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:245
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:245
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:245
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:245
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:245
-msgid "WakaLang — Settings"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:269
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:269
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:269
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:269
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:269
-msgid "Markdown Renderer for GitHub was detected. Keep these settings aligned so WakaLang can own routing, hreflang, and the site-wide language switcher while Markdown Renderer owns per-post content."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:270
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:270
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:270
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:270
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:270
-msgid "WakaLang suppresses Markdown Renderer's own language switcher output through its compatibility hook. Switcher placement stays on the General tab and applies whether WakaLang renders in theme chrome or inside post content."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:313
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:313
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:313
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:313
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:313
-msgid "Hide the link"
+#: src/Admin/SettingsPage.php:307
+#: src/Admin/SettingsPage.php:1011
+msgid "Navigation menus"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:314
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:314
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:314
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:314
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:314
+msgid "Assign a menu per language"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:320
+msgid "Show the menu you assign for each language at its theme location (e.g. /en/ shows the English menu). Only menus placed through a theme menu location are affected."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:326
+msgid "Menu by location and language"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:334
+msgid "Block navigation by language"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:343
+msgid "Markdown Renderer for GitHub compatibility"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:369
+msgid "WakaLang — Settings"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:372
+msgid "Open the WakaLang Guide for setup steps, FAQ, troubleshooting, and support information."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:398
+msgid "Markdown Renderer for GitHub was detected. Keep these settings aligned so WakaLang can own routing, hreflang, and the site-wide language switcher while Markdown Renderer owns per-post content."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:399
+msgid "WakaLang suppresses Markdown Renderer's own language switcher output through its compatibility hook. Switcher placement stays on the General tab and applies whether WakaLang renders in theme chrome or inside post content."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:442
+msgid "Hide the link"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:443
 msgid "Link to the default language"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:315
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:315
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:315
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:315
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:315
+#: src/Admin/SettingsPage.php:444
 msgid "Link to the language home"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:330
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:330
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:330
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:330
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:330
+#: src/Admin/SettingsPage.php:459
 msgid "Prefix all languages"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:331
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:331
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:331
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:331
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:331
+#: src/Admin/SettingsPage.php:460
 msgid "Hide the default language prefix"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:346
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:346
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:346
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:346
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:346
+#: src/Admin/SettingsPage.php:475
 msgid "Manual placement (shortcode, block, or template)"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:347
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:347
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:347
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:347
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:347
+#: src/Admin/SettingsPage.php:476
 msgid "Page header"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:348
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:348
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:348
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:348
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:348
+#: src/Admin/SettingsPage.php:477
 msgid "Page footer"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:349
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:349
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:349
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:349
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:349
+#: src/Admin/SettingsPage.php:478
 msgid "Post content start"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:350
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:350
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:350
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:350
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:350
+#: src/Admin/SettingsPage.php:479
 msgid "Post content end"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:353
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:353
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:353
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:353
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:353
+#: src/Admin/SettingsPage.php:482
 msgid "Choose where WakaLang should output the switcher automatically. Manual keeps the shortcode, block, and template function only; post start/end place the switcher before or after the post content."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:366
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:366
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:366
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:366
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:366
+#: src/Admin/SettingsPage.php:495
 msgid "Show only in the default language"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:367
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:367
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:367
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:367
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:367
+#: src/Admin/SettingsPage.php:496
 msgid "Show in every language"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:368
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:368
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:368
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:368
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:368
+#: src/Admin/SettingsPage.php:497
 msgid "Hide from every language"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:371
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:371
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:371
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:371
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:371
+#: src/Admin/SettingsPage.php:500
 msgid "Where posts that have not been assigned a language appear when listings are filtered by language."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:384
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:384
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:384
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:384
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:384
+#: src/Admin/SettingsPage.php:513
 msgid "Language name"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:385
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:385
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:385
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:385
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:385
+#: src/Admin/SettingsPage.php:514
 #: assets/blocks/language-switcher/src/edit.js:29
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:29
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:29
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:29
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:29
 msgid "Flag only"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:386
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:386
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:386
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:386
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:386
+#: src/Admin/SettingsPage.php:515
 msgid "Flag and language name"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:389
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:389
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:389
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:389
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:389
+#: src/Admin/SettingsPage.php:518
 msgid "Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:475
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:475
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:475
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:475
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:475
+#: src/Admin/SettingsPage.php:558
+msgid "Create one menu per language under Appearance → Menus, then choose which menu appears at each theme location for each language. The default language always uses the theme's own assignment."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:559
+msgid "Block themes render their menus with Navigation blocks instead of theme locations. If your theme uses them, assign a Navigation block per language in the block table below."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:574
+msgid "The active theme registers no classic menu locations, so there is nothing to assign here. For block themes, use the Navigation block table below."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:584
+#: src/Admin/SettingsPage.php:758
+msgid "Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:598
+msgid "Location"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:621
+msgid "Only menus shown through a theme menu location are affected. Menus placed by a fixed menu id are left untouched."
+msgstr ""
+
+#. translators: %s: menu name currently assigned by the theme.
+#: src/Admin/SettingsPage.php:641
+#, php-format
+msgid "Theme default (%s)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:642
+msgid "Theme default"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:670
+msgid "— Theme default —"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:744
+msgid "This site has no Navigation blocks yet. Add a Navigation block (Editor → Navigation), then return here to choose one per language."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:769
+msgid "No Navigation block on this site references a saved menu yet. In the Site Editor, select a menu on your Navigation block (header, footer, …); each one then appears below to map per language."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:794
+msgid "Base navigation"
+msgstr ""
+
+#. translators: marks the default-language (base) navigation.
+#: src/Admin/SettingsPage.php:808
+msgid "(default)"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:819
+msgid "Each row is a navigation your site uses (set the menu on the Navigation block in the Site Editor). The default language keeps that menu; for each other language, choose the menu to show in its place — or leave it the same as the default."
+msgstr ""
+
+#. translators: %d: wp_navigation post id.
+#: src/Admin/SettingsPage.php:857
+#: src/Admin/SettingsPage.php:908
+#, php-format
+msgid "Navigation #%d"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:877
+msgid "— Same as default —"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:1007
 msgid "General"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:476
-#: wordpress-svn/tags/0.1.0/src/Admin/SettingsPage.php:476
-#: wordpress-svn/tags/0.1.1/src/Admin/SettingsPage.php:476
-#: wordpress-svn/tags/0.2.0/src/Admin/SettingsPage.php:476
-#: wordpress-svn/trunk/src/Admin/SettingsPage.php:476
+#: src/Admin/SettingsPage.php:1018
 msgid "Markdown Renderer"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:79
-#: src/Admin/TermTranslationFields.php:107
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:79
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:107
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:79
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:107
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:79
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:107
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:79
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:107
+#: src/Admin/TermTranslationFieldsRenderer.php:62
+#: src/Admin/TermTranslationFieldsRenderer.php:90
 msgid "WakaLang language"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:81
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:81
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:81
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:81
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:81
+#: src/Admin/TermTranslationFieldsRenderer.php:64
 msgid "Select the language for this term."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:85
-#: src/Admin/TermTranslationFields.php:124
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:85
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:124
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:85
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:124
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:85
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:124
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:85
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:124
+#: src/Admin/TermTranslationFieldsRenderer.php:68
+#: src/Admin/TermTranslationFieldsRenderer.php:107
 msgid "Link an existing term"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:87
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:87
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:87
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:87
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:87
+#: src/Admin/TermTranslationFieldsRenderer.php:70
 msgid "Enter another term's ID to join its translation group."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:112
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:112
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:112
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:112
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:112
+#: src/Admin/TermTranslationFieldsRenderer.php:95
 msgid "Each translated term keeps its own WordPress slug; WakaLang uses the translation group to resolve the correct term URL for the active language."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:119
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:119
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:119
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:119
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:119
+#: src/Admin/TermTranslationFieldsRenderer.php:102
 msgid "Save the term to start a translation group."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:126
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:126
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:126
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:126
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:126
+#: src/Admin/TermTranslationFieldsRenderer.php:109
 msgid "Enter another term's ID to join its translation group when you save."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:389
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:389
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:389
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:389
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:389
+#: src/Admin/TermTranslationFieldsRenderer.php:178
 msgid "Translation group taxonomy:"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:391
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:391
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:391
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:391
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:391
+#: src/Admin/TermTranslationFieldsRenderer.php:180
 msgid "Group ID:"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:398
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:398
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:398
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:398
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:398
+#: src/Admin/TermTranslationFieldsRenderer.php:187
 msgid "Grouped term"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:399
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:399
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:399
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:399
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:399
+#: src/Admin/TermTranslationFieldsRenderer.php:188
 msgid "Slug"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:400
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:400
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:400
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:400
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:400
+#: src/Admin/TermTranslationFieldsRenderer.php:189
 msgid "Term ID"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:409
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:409
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:409
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:409
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:409
+#: src/Admin/TermTranslationFieldsRenderer.php:198
 msgid "Current"
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:430
-#: wordpress-svn/tags/0.1.0/src/Admin/TermTranslationFields.php:430
-#: wordpress-svn/tags/0.1.1/src/Admin/TermTranslationFields.php:430
-#: wordpress-svn/tags/0.2.0/src/Admin/TermTranslationFields.php:430
-#: wordpress-svn/trunk/src/Admin/TermTranslationFields.php:430
+#: src/Admin/TermTranslationFieldsRenderer.php:219
 msgid "Not linked"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:100
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:100
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:100
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:100
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:100
-msgid "WakaLang Tools"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:101
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:101
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:101
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:101
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:101
-msgid "Tools"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:214
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:214
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:214
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:214
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:214
-msgid "WakaLang — Tools"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:218
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:218
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:218
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:218
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:218
-msgid "Rewrite rules"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:220
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:220
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:220
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:220
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:220
-msgid "Rebuild the language URL rules if prefixed URLs stop resolving."
-msgstr ""
-
-#: src/Admin/ToolsPage.php:222
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:222
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:222
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:222
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:222
-msgid "Flush rewrite rules"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:224
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:224
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:224
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:224
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:224
-msgid "Translation records"
-msgstr ""
-
-#. translators: 1: total link count, 2: orphaned link count.
-#: src/Admin/ToolsPage.php:229
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:229
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:229
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:229
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:229
-#, php-format
-msgid "Translation links: %1$d total, %2$d orphaned."
-msgstr ""
-
-#: src/Admin/ToolsPage.php:236
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:236
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:236
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:236
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:236
-msgid "Orphaned links point at posts that no longer exist. Removing them is safe."
-msgstr ""
-
-#: src/Admin/ToolsPage.php:238
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:238
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:238
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:238
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:238
-msgid "Delete orphaned records"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:244
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:244
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:244
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:244
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:244
-msgid "Export settings"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:246
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:246
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:246
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:246
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:246
-msgid "Copy this JSON to back up your languages and settings."
-msgstr ""
-
-#: src/Admin/ToolsPage.php:250
-#: src/Admin/ToolsPage.php:258
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:250
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:258
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:250
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:258
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:250
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:258
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:250
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:258
-msgid "Import settings"
-msgstr ""
-
-#: src/Admin/ToolsPage.php:252
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:252
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:252
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:252
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:252
-msgid "Paste a previously exported JSON to restore languages and settings."
-msgstr ""
-
-#: src/Admin/ToolsPage.php:278
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:278
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:278
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:278
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:278
+#: src/Admin/ToolsCoveragePanel.php:54
 msgid "Translation coverage"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:280
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:280
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:280
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:280
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:280
+#: src/Admin/ToolsCoveragePanel.php:56
 msgid "Published posts and pages in the default language that have no translation yet. Use this to track manual translation progress."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:287
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:287
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:287
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:287
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:287
+#: src/Admin/ToolsCoveragePanel.php:63
 msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:300
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:300
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:300
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:300
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:300
+#: src/Admin/ToolsCoveragePanel.php:76
 msgid "Untranslated"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:312
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:312
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:312
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:312
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:312
+#: src/Admin/ToolsCoveragePanel.php:88
 msgid "View untranslated"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:314
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:314
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:314
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:314
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:314
+#: src/Admin/ToolsCoveragePanel.php:90
 msgid "All translated"
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Admin/ToolsPage.php:357
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:357
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:357
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:357
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:357
+#: src/Admin/ToolsCoveragePanel.php:133
 #, php-format
 msgid "Untranslated into %s"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:363
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:363
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:363
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:363
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:363
+#: src/Admin/ToolsCoveragePanel.php:139
 msgid "Nothing to translate."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:374
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:374
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:374
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:374
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:374
+#: src/Admin/ToolsCoveragePanel.php:150
 msgid "(no title)"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:408
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:408
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:408
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:408
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:408
+#: src/Admin/ToolsCoveragePanel.php:184
 msgid "&larr; Previous"
 msgstr ""
 
 #. translators: 1: current page number, 2: total page count.
-#: src/Admin/ToolsPage.php:413
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:413
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:413
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:413
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:413
+#: src/Admin/ToolsCoveragePanel.php:189
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:422
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:422
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:422
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:422
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:422
+#: src/Admin/ToolsCoveragePanel.php:198
 msgid "Next &rarr;"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:458
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:458
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:458
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:458
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:458
+#: src/Admin/ToolsPage.php:120
+msgid "WakaLang Tools"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:121
+msgid "Tools"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:261
+msgid "WakaLang — Tools"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:265
+msgid "Rewrite rules"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:267
+msgid "Rebuild the language URL rules if prefixed URLs stop resolving."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:269
+msgid "Flush rewrite rules"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:271
+msgid "Translation records"
+msgstr ""
+
+#. translators: 1: total link count, 2: orphaned link count.
+#: src/Admin/ToolsPage.php:276
+#, php-format
+msgid "Translation links: %1$d total, %2$d orphaned."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:283
+msgid "Orphaned links point at posts that no longer exist. Removing them is safe."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:285
+msgid "Delete orphaned records"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:293
+msgid "Export settings"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:295
+msgid "Copy this JSON to back up your languages and settings."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:299
+#: src/Admin/ToolsPage.php:307
+msgid "Import settings"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:301
+msgid "Paste a previously exported JSON to restore languages and settings."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:326
 msgid "String translations"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:460
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:460
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:460
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:460
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:460
+#: src/Admin/ToolsPage.php:328
 msgid "Translate the site title and tagline for each language. The default language keeps the values from Settings → General."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:467
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:467
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:467
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:467
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:467
+#: src/Admin/ToolsPage.php:335
 msgid "Add an enabled, non-default language to translate these strings."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:492
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:492
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:492
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:492
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:492
+#: src/Admin/ToolsPage.php:360
 msgid "Site title"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:501
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:501
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:501
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:501
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:501
+#: src/Admin/ToolsPage.php:369
 msgid "Tagline"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:514
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:514
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:514
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:514
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:514
+#: src/Admin/ToolsPage.php:382
 msgid "Save string translations"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:572
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:572
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:572
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:572
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:572
+#: src/Admin/ToolsPage.php:426
+msgid "Migrate from another plugin"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:428
+msgid "Import existing language assignments and translation groups into WakaLang. Post content and slugs are never moved, and nothing is sent anywhere."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:441
+msgid "Preview import"
+msgstr ""
+
+#. translators: %s: source plugin name (e.g. Polylang).
+#: src/Admin/ToolsPage.php:449
+#, php-format
+msgid "Import from %s"
+msgstr ""
+
+#. translators: 1: translation group count, 2: importable link count, 3: new language count.
+#: src/Admin/ToolsPage.php:470
+#, php-format
+msgid "Detected %1$d translation group(s), %2$d importable link(s), and %3$d new language(s)."
+msgstr ""
+
+#. translators: 1: already-linked link count, 2: unmapped-language link count.
+#: src/Admin/ToolsPage.php:482
+#, php-format
+msgid "%1$d already linked in WakaLang, %2$d in a language not registered here."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:560
 msgid "Rewrite rules flushed."
 msgstr ""
 
 #. translators: %d: number of orphaned records removed.
-#: src/Admin/ToolsPage.php:575
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:575
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:575
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:575
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:575
+#: src/Admin/ToolsPage.php:563
 #, php-format
 msgid "%d orphaned record removed."
 msgid_plural "%d orphaned records removed."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/ToolsPage.php:578
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:578
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:578
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:578
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:578
+#: src/Admin/ToolsPage.php:566
 msgid "Settings imported."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:579
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:579
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:579
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:579
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:579
+#: src/Admin/ToolsPage.php:567
 msgid "Import failed: the pasted text is not a valid WakaLang export."
 msgstr ""
 
-#: src/Admin/ToolsPage.php:580
-#: wordpress-svn/tags/0.1.0/src/Admin/ToolsPage.php:580
-#: wordpress-svn/tags/0.1.1/src/Admin/ToolsPage.php:580
-#: wordpress-svn/tags/0.2.0/src/Admin/ToolsPage.php:580
-#: wordpress-svn/trunk/src/Admin/ToolsPage.php:580
+#: src/Admin/ToolsPage.php:568
 msgid "String translations saved."
+msgstr ""
+
+#. translators: %d: number of translation links imported.
+#: src/Admin/ToolsPage.php:571
+#, php-format
+msgid "Imported %d translation link."
+msgid_plural "Imported %d translation links."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/Admin/ToolsPage.php:574
+msgid "Migration failed: the source plugin was not detected."
 msgstr ""
 
 #: src/Application/TranslationDraftService.php:68
@@ -1491,10 +1337,6 @@ msgid "Unknown target language."
 msgstr ""
 
 #: src/Application/TranslationDraftService.php:76
-#: wordpress-svn/tags/0.1.0/src/Admin/PostTranslationMetaBox.php:400
-#: wordpress-svn/tags/0.1.1/src/Admin/PostTranslationMetaBox.php:400
-#: wordpress-svn/tags/0.2.0/src/Admin/PostTranslationMetaBox.php:400
-#: wordpress-svn/trunk/src/Admin/PostTranslationMetaBox.php:400
 msgid "Source post not found."
 msgstr ""
 
@@ -1516,271 +1358,93 @@ msgstr ""
 
 #. translators: %s: comma-separated language URL prefixes.
 #: src/Integrations/MarkdownRendererIntegration.php:218
-#: wordpress-svn/tags/0.1.0/src/Integrations/MarkdownRendererIntegration.php:218
-#: wordpress-svn/tags/0.1.1/src/Integrations/MarkdownRendererIntegration.php:218
-#: wordpress-svn/tags/0.2.0/src/Integrations/MarkdownRendererIntegration.php:218
-#: wordpress-svn/trunk/src/Integrations/MarkdownRendererIntegration.php:218
 #, php-format
 msgid "This post's languages (%s) are managed by Markdown Renderer for GitHub. WakaLang routes the matching URL prefixes to this post automatically."
 msgstr ""
 
 #: src/Integrations/MarkdownRendererIntegration.php:298
-#: wordpress-svn/tags/0.1.0/src/Integrations/MarkdownRendererIntegration.php:298
-#: wordpress-svn/tags/0.1.1/src/Integrations/MarkdownRendererIntegration.php:298
-#: wordpress-svn/tags/0.2.0/src/Integrations/MarkdownRendererIntegration.php:298
-#: wordpress-svn/trunk/src/Integrations/MarkdownRendererIntegration.php:298
 msgid "WakaLang and Markdown Renderer for GitHub have mismatched language settings, so per-post language cooperation is paused until they match:"
 msgstr ""
 
-#: src/Language/LanguageRepository.php:339
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:200
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:200
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:200
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:200
-msgid "A language with this code already exists."
-msgstr ""
-
-#: src/Language/LanguageRepository.php:347
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:208
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:208
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:208
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:208
-msgid "A language with this URL prefix already exists."
-msgstr ""
-
 #: src/Language/LanguageValidator.php:62
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:243
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:243
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:243
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:243
 msgid "Language code must look like \"ja\", \"en\", or \"pt-BR\"."
 msgstr ""
 
 #: src/Language/LanguageValidator.php:80
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:261
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:261
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:261
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:261
 msgid "URL prefix must be a non-empty URL-safe slug."
 msgstr ""
 
 #: src/Licensing/LicenseManager.php:67
-#: wordpress-svn/tags/0.1.0/src/Licensing/LicenseManager.php:67
-#: wordpress-svn/tags/0.1.1/src/Licensing/LicenseManager.php:67
-#: wordpress-svn/tags/0.2.0/src/Licensing/LicenseManager.php:67
-#: wordpress-svn/trunk/src/Licensing/LicenseManager.php:67
 msgid "License activation requires WakaLang Pro."
 msgstr ""
 
 #: src/Licensing/LicenseManager.php:79
-#: wordpress-svn/tags/0.1.0/src/Licensing/LicenseManager.php:79
-#: wordpress-svn/tags/0.1.1/src/Licensing/LicenseManager.php:79
-#: wordpress-svn/tags/0.2.0/src/Licensing/LicenseManager.php:79
-#: wordpress-svn/trunk/src/Licensing/LicenseManager.php:79
 msgid "License management requires WakaLang Pro."
 msgstr ""
 
-#: src/Rest/CoverageController.php:102
-msgid "You are not allowed to read the WakaLang coverage report."
-msgstr ""
-
-#: src/Rest/LanguagesController.php:111
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:115
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:115
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:115
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:115
+#: src/Rest/LanguagesController.php:113
 msgid "WordPress locale (e.g. \"ja\", \"en_US\")."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:116
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:120
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:120
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:120
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:120
+#: src/Rest/LanguagesController.php:118
 msgid "English display name."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:121
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:125
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:125
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:125
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:125
+#: src/Rest/LanguagesController.php:123
 msgid "Native display name."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:127
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:131
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:131
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:131
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:131
+#: src/Rest/LanguagesController.php:129
 msgid "Whether this language becomes the site default."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:145
-#: wordpress-svn/tags/0.1.0/src/Rest/LanguagesController.php:149
-#: wordpress-svn/tags/0.1.1/src/Rest/LanguagesController.php:149
-#: wordpress-svn/tags/0.2.0/src/Rest/LanguagesController.php:149
-#: wordpress-svn/trunk/src/Rest/LanguagesController.php:149
+#: src/Rest/LanguagesController.php:144
 msgid "You are not allowed to manage languages."
-msgstr ""
-
-#: src/Rest/SettingsController.php:98
-msgid "You are not allowed to manage WakaLang settings."
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:12
 #: assets/blocks/language-switcher/src/edit.js:42
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:12
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:42
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:12
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:42
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:12
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:42
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:12
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:42
 msgid "Language Switcher"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:14
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:14
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:14
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:14
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:14
 msgid "Label display"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:19
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:19
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:19
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:19
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:19
 msgid "Language code"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:24
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:24
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:24
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:24
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:24
 msgid "Flag display"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:27
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:27
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:27
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:27
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:27
 msgid "Use site setting"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:28
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:28
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:28
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:28
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:28
 msgid "Language name only"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:30
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:30
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:30
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:30
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:30
 msgid "Flag and name"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:35
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:35
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:35
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:35
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:35
 msgid "Hide current language"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:43
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/edit.js:43
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/edit.js:43
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/edit.js:43
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/edit.js:43
 msgid "The switcher is rendered on the front end using the current page language."
 msgstr ""
 
 #: assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/block.json
 msgctxt "block title"
 msgid "Language Switcher"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.1.0/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.1.1/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/tags/0.2.0/assets/blocks/language-switcher/src/block.json
-#: wordpress-svn/trunk/assets/blocks/language-switcher/src/block.json
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:252
-msgid "Navigation menus"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:259
-msgid "Assign a menu per language"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:265
-msgid ""
-"Show the menu you assign for each language at its theme location (e.g. /en/ "
-"shows the English menu). Only menus placed through a theme menu location are "
-"affected."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:271
-msgid "Menu by location and language"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:487
-msgid ""
-"Create one menu per language under Appearance → Menus, then choose which "
-"menu appears at each theme location for each language. The default language "
-"always uses the theme's own assignment."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:502
-msgid ""
-"The active theme registers no classic menu locations, so there is nothing to "
-"assign here. (Block theme / Navigation block support is tracked separately.)"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:512
-msgid ""
-"Per-language menu assignment is currently disabled above. Assignments below "
-"are saved but not applied until you enable it."
-msgstr ""
-
-#: src/Admin/SettingsPage.php:525
-msgid "Location"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:548
-msgid ""
-"Only menus shown through a theme menu location are affected. Menus placed by "
-"a fixed menu id are left untouched."
-msgstr ""
-
-#. translators: %s: menu name currently assigned by the theme.
-#: src/Admin/SettingsPage.php:575
-#, php-format
-msgid "Theme default (%s)"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:576
-msgid "Theme default"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:604
-msgid "— Theme default —"
 msgstr ""

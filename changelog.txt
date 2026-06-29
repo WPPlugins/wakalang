@@ -6,6 +6,21 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-06-29
+### Added
+- Block themes: assign a different navigation per language for each navigation
+  your site uses. Header and footer (or any separate Navigation blocks) can now
+  each be mapped independently — on a non-default-language page the navigation
+  you chose for that language is shown in its place. Configure it under WakaLang
+  → Settings → Navigation menus, where each navigation your site references
+  appears as its own row; the default language keeps the original.
+- Optionally scope secondary post listings to the current language. When enabled
+  under WakaLang → Settings, Recent Posts widgets, Latest Posts blocks and other
+  secondary queries on a language page (e.g. /en/) show only that language's
+  posts, matching the main archive. Off by default; a theme can keep a specific
+  query showing every language with the `wakalang_filter_secondary_queries`
+  filter.
+
 ## [0.2.5] - 2026-06-26
 ### Fixed
 - Avoid duplicating the plugin "View details" link.

@@ -8,6 +8,8 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Infrastructure\MenuLocations;
+use WakaLang\Infrastructure\NavigationRefDetector;
+use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Support\ProFeatureGate;
@@ -30,7 +32,9 @@ class SettingsPage {
 	const SECTION       = 'wakalang_settings_section';
 	const GFMR_PAGE     = 'wakalang-settings-markdown-renderer';
 	const GFMR_SECTION  = 'wakalang_markdown_renderer_section';
+	const MENUS_PAGE    = 'wakalang-settings-menus';
 	const TAB_GENERAL   = 'general';
+	const TAB_MENUS     = 'navigation-menus';
 	const TAB_GFMR      = 'markdown-renderer';
 	const MENUS_SECTION = 'wakalang_menus_section';
 
@@ -56,16 +60,41 @@ class SettingsPage {
 	private $menu_locations;
 
 	/**
+	 * Per-language navigation-ref assignment store (block themes).
+	 *
+	 * @var NavigationRefs
+	 */
+	private $navigation_refs;
+
+	/**
+	 * Detects which navigation the site's core/navigation blocks reference.
+	 *
+	 * @var NavigationRefDetector
+	 */
+	private $navigation_detector;
+
+	/**
+	 * Memoised tab definitions for the current request.
+	 *
+	 * @var array<string, array{label: string, page: string}>|null
+	 */
+	private $tabs;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Options                 $options        Options gateway.
-	 * @param LanguageRepository|null $repository     Language registry (defaults to one over $options).
-	 * @param MenuLocations|null      $menu_locations Menu-location assignment store.
+	 * @param Options                    $options             Options gateway.
+	 * @param LanguageRepository|null    $repository          Language registry (defaults to one over $options).
+	 * @param MenuLocations|null         $menu_locations      Menu-location assignment store.
+	 * @param NavigationRefs|null        $navigation_refs     Navigation-ref assignment store.
+	 * @param NavigationRefDetector|null $navigation_detector Navigation-ref detector (referenced-ref discovery).
 	 */
-	public function __construct( Options $options, LanguageRepository $repository = null, MenuLocations $menu_locations = null ) {
-		$this->options        = $options;
-		$this->repository     = $repository ? $repository : new LanguageRepository( $options );
-		$this->menu_locations = $menu_locations ? $menu_locations : new MenuLocations();
+	public function __construct( Options $options, LanguageRepository $repository = null, MenuLocations $menu_locations = null, NavigationRefs $navigation_refs = null, NavigationRefDetector $navigation_detector = null ) {
+		$this->options             = $options;
+		$this->repository          = $repository ? $repository : new LanguageRepository( $options );
+		$this->menu_locations      = $menu_locations ? $menu_locations : new MenuLocations();
+		$this->navigation_refs     = $navigation_refs ? $navigation_refs : new NavigationRefs();
+		$this->navigation_detector = $navigation_detector ? $navigation_detector : new NavigationRefDetector();
 	}
 
 	/**
@@ -85,7 +114,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function register_menu() {
-		add_submenu_page(
+		$hook = add_submenu_page(
 			LanguagesPage::MENU_SLUG,
 			__( 'WakaLang Settings', 'wakalang' ),
 			__( 'Settings', 'wakalang' ),
@@ -93,6 +122,8 @@ class SettingsPage {
 			self::PAGE_SLUG,
 			array( $this, 'render' )
 		);
+
+		( new HelpTabs() )->register( $hook );
 	}
 
 	/**
@@ -120,6 +151,18 @@ class SettingsPage {
 			array(
 				'type'              => 'array',
 				'sanitize_callback' => array( $this, 'sanitize_menu_locations' ),
+				'default'           => array(),
+			)
+		);
+
+		// Block-theme counterpart: per-language wp_navigation assignments, saved by
+		// the same options.php form (see sanitize_navigation_refs()).
+		register_setting(
+			self::OPTION_GROUP,
+			NavigationRefs::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_navigation_refs' ),
 				'default'           => array(),
 			)
 		);
@@ -202,6 +245,18 @@ class SettingsPage {
 		);
 
 		add_settings_field(
+			'secondary_query_filter_enabled',
+			__( 'Also filter widgets, blocks and other secondary queries', 'wakalang' ),
+			array( $this, 'render_checkbox_field' ),
+			self::PAGE_SLUG,
+			self::SECTION,
+			array(
+				'key'         => 'secondary_query_filter_enabled',
+				'description' => __( 'Extend the language scope to secondary post queries such as Recent Posts widgets and Latest Posts blocks, not just the main listing. Requires the option above to be enabled. A theme can keep a specific query showing every language with the wakalang_filter_secondary_queries filter.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
 			'store_preferred_language_cookie',
 			__( 'Remember the visitor\'s chosen language (cookie)', 'wakalang' ),
 			array( $this, 'render_checkbox_field' ),
@@ -251,14 +306,14 @@ class SettingsPage {
 			self::MENUS_SECTION,
 			__( 'Navigation menus', 'wakalang' ),
 			array( $this, 'render_menus_section_intro' ),
-			self::PAGE_SLUG
+			self::MENUS_PAGE
 		);
 
 		add_settings_field(
 			'menu_assignment_enabled',
 			__( 'Assign a menu per language', 'wakalang' ),
 			array( $this, 'render_checkbox_field' ),
-			self::PAGE_SLUG,
+			self::MENUS_PAGE,
 			self::MENUS_SECTION,
 			array(
 				'key'         => 'menu_assignment_enabled',
@@ -270,7 +325,15 @@ class SettingsPage {
 			'wakalang_menu_locations',
 			__( 'Menu by location and language', 'wakalang' ),
 			array( $this, 'render_menu_assignments_field' ),
-			self::PAGE_SLUG,
+			self::MENUS_PAGE,
+			self::MENUS_SECTION
+		);
+
+		add_settings_field(
+			'wakalang_navigation_refs',
+			__( 'Block navigation by language', 'wakalang' ),
+			array( $this, 'render_navigation_refs_field' ),
+			self::MENUS_PAGE,
 			self::MENUS_SECTION
 		);
 
@@ -304,6 +367,11 @@ class SettingsPage {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'WakaLang — Settings', 'wakalang' ); ?></h1>
+			<p>
+				<a href="<?php echo esc_url( menu_page_url( GuidePage::PAGE_SLUG, false ) ); ?>">
+					<?php esc_html_e( 'Open the WakaLang Guide for setup steps, FAQ, troubleshooting, and support information.', 'wakalang' ); ?>
+				</a>
+			</p>
 			<?php
 			$active_tab = $this->active_tab();
 			$this->render_tabs( $active_tab );
@@ -483,8 +551,12 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_menus_section_intro() {
+		// Explicit scroll anchor: do_settings_sections() does not give the section
+		// an id, so MenuAssignmentNotice links here via #MENUS_SECTION.
+		printf( '<span id="%s"></span>', esc_attr( self::MENUS_SECTION ) );
 		?>
 		<p><?php esc_html_e( 'Create one menu per language under Appearance → Menus, then choose which menu appears at each theme location for each language. The default language always uses the theme\'s own assignment.', 'wakalang' ); ?></p>
+		<p><?php esc_html_e( 'Block themes render their menus with Navigation blocks instead of theme locations. If your theme uses them, assign a Navigation block per language in the block table below.', 'wakalang' ); ?></p>
 		<?php
 	}
 
@@ -499,7 +571,7 @@ class SettingsPage {
 		if ( empty( $locations ) ) {
 			?>
 			<p class="description" role="status">
-				<?php esc_html_e( 'The active theme registers no classic menu locations, so there is nothing to assign here. (Block theme / Navigation block support is tracked separately.)', 'wakalang' ); ?>
+				<?php esc_html_e( 'The active theme registers no classic menu locations, so there is nothing to assign here. For block themes, use the Navigation block table below.', 'wakalang' ); ?>
 			</p>
 			<?php
 			return;
@@ -640,6 +712,243 @@ class SettingsPage {
 	}
 
 	/**
+	 * Render the per-language block-navigation matrix.
+	 *
+	 * Block-theme counterpart of {@see render_menu_assignments_field()}. A block theme
+	 * has no menu locations: it renders menus through `core/navigation` blocks, each
+	 * referencing a `wp_navigation` post (`ref`). The table is therefore a matrix —
+	 * one row per **base navigation** (a navigation the site's templates reference), one
+	 * column per non-default language — so a site with separate header and footer
+	 * navigations can map each one independently. Base navigations are discovered
+	 * automatically by {@see NavigationRefDetector}, unioned with any source already
+	 * stored ({@see NavigationRefs}) so a saved row survives even if detection misses it
+	 * (e.g. a navigation nested in a synced pattern). The default language keeps each
+	 * block's own ref and is never stored, so it has no column.
+	 *
+	 * @return void
+	 */
+	public function render_navigation_refs_field() {
+		$navigations = get_posts(
+			array(
+				'post_type'   => 'wp_navigation',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'orderby'     => 'title',
+				'order'       => 'ASC',
+			)
+		);
+
+		if ( empty( $navigations ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'This site has no Navigation blocks yet. Add a Navigation block (Editor → Navigation), then return here to choose one per language.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$settings    = $this->options->get_settings();
+		$detection   = $this->navigation_detector->detect();
+		$assignments = $this->navigation_refs->get_all();
+		$base_refs   = $this->navigation_base_refs( $detection, $assignments );
+
+		if ( empty( $settings['menu_assignment_enabled'] ) ) {
+			?>
+			<div class="notice notice-warning inline">
+				<p><?php esc_html_e( 'Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it.', 'wakalang' ); ?></p>
+			</div>
+			<?php
+		}
+
+		if ( empty( $base_refs ) ) {
+			// No navigation the runtime could swap: a ref-less inline navigation, or no
+			// navigation referenced by any template yet. Guide the admin instead of an
+			// empty table.
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'No Navigation block on this site references a saved menu yet. In the Site Editor, select a menu on your Navigation block (header, footer, …); each one then appears below to map per language.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		// id => title map so the matrix can label each base row.
+		$titles = array();
+		foreach ( $navigations as $navigation ) {
+			$nav_id = (int) $navigation->ID;
+			if ( $nav_id > 0 ) {
+				$titles[ $nav_id ] = $this->navigation_title( $navigation );
+			}
+		}
+
+		$languages = array();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( ! $language->is_default() ) {
+				$languages[] = $language;
+			}
+		}
+		?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Base navigation', 'wakalang' ); ?></th>
+					<?php foreach ( $languages as $language ) : ?>
+						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
+					<?php endforeach; ?>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $base_refs as $base_ref ) : ?>
+					<tr>
+						<th scope="row">
+							<?php
+							echo esc_html( $titles[ $base_ref ] ?? $this->navigation_name( $base_ref ) );
+							echo ' ';
+							/* translators: marks the default-language (base) navigation. */
+							esc_html_e( '(default)', 'wakalang' );
+							?>
+						</th>
+						<?php foreach ( $languages as $language ) : ?>
+							<?php $selected = isset( $assignments[ $base_ref ][ $language->code() ] ) ? (int) $assignments[ $base_ref ][ $language->code() ] : 0; ?>
+							<?php $this->render_navigation_matrix_cell( $base_ref, $language, $navigations, $selected ); ?>
+						<?php endforeach; ?>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'Each row is a navigation your site uses (set the menu on the Navigation block in the Site Editor). The default language keeps that menu; for each other language, choose the menu to show in its place — or leave it the same as the default.', 'wakalang' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * The base (source) navigation refs to show as matrix rows.
+	 *
+	 * Union of the navigations the site's templates actually reference
+	 * ({@see NavigationRefDetector}) with any source already stored
+	 * ({@see NavigationRefs}), so a saved assignment is still editable even if detection
+	 * no longer finds its navigation (e.g. nested in a synced pattern). Normalised to
+	 * positive ints and de-duplicated, preserving detected-then-stored order.
+	 *
+	 * @param array{refs:array<int,int>,has_refless:bool} $detection   Detector result.
+	 * @param array<int,array<string,int>>                $assignments Stored source => lang => target map.
+	 * @return array<int,int>
+	 */
+	private function navigation_base_refs( array $detection, array $assignments ) {
+		$refs = array();
+
+		foreach ( array_merge( $detection['refs'], array_keys( $assignments ) ) as $ref ) {
+			$ref = (int) $ref;
+			if ( $ref > 0 ) {
+				$refs[ $ref ] = $ref;
+			}
+		}
+
+		return array_values( $refs );
+	}
+
+	/**
+	 * Resolve a navigation id to a display name, falling back to "Navigation #id".
+	 *
+	 * @param int $id wp_navigation post id.
+	 * @return string
+	 */
+	private function navigation_name( $id ) {
+		/* translators: %d: wp_navigation post id. */
+		return sprintf( __( 'Navigation #%d', 'wakalang' ), (int) $id );
+	}
+
+	/**
+	 * Render one matrix cell: the navigation `<select>` for a base ref × language.
+	 *
+	 * @param int                         $base_ref    The base (source) navigation this row is for.
+	 * @param \WakaLang\Language\Language $language    The language this column is for.
+	 * @param array<int,object>           $navigations Available wp_navigation posts.
+	 * @param int                         $selected    Pre-selected navigation id (0 = placeholder).
+	 * @return void
+	 */
+	private function render_navigation_matrix_cell( $base_ref, $language, array $navigations, $selected ) {
+		$name = NavigationRefs::OPTION . '[' . (int) $base_ref . '][' . $language->code() . ']';
+		?>
+		<td>
+			<select
+				name="<?php echo esc_attr( $name ); ?>"
+				aria-label="<?php echo esc_attr( $language->display_name() ); ?>"
+			>
+				<option value="0" <?php selected( $selected, 0 ); ?>><?php esc_html_e( '— Same as default —', 'wakalang' ); ?></option>
+				<?php foreach ( $navigations as $navigation ) : ?>
+					<?php
+					$nav_id = isset( $navigation->ID ) ? (int) $navigation->ID : 0;
+					if ( 0 === $nav_id ) {
+						continue;
+					}
+					?>
+					<option value="<?php echo esc_attr( (string) $nav_id ); ?>" <?php selected( $selected, $nav_id ); ?>>
+						<?php echo esc_html( $this->navigation_title( $navigation ) ); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Human label for a wp_navigation post (falls back to its id when untitled).
+	 *
+	 * @param object $navigation wp_navigation post object.
+	 * @return string
+	 */
+	private function navigation_title( $navigation ) {
+		$title = isset( $navigation->post_title ) ? (string) $navigation->post_title : '';
+
+		if ( '' !== $title ) {
+			return $title;
+		}
+
+		/* translators: %d: wp_navigation post id. */
+		return sprintf( __( 'Navigation #%d', 'wakalang' ), isset( $navigation->ID ) ? (int) $navigation->ID : 0 );
+	}
+
+	/**
+	 * Sanitise the submitted per-language block-navigation picks.
+	 *
+	 * The form is the source-keyed matrix the runtime filter reads directly —
+	 * `['<base_ref>' => ['<lang>' => <target_ref>]]`, one row per base navigation
+	 * (the `wp_navigation` a `core/navigation` block references) and one column per
+	 * non-default language. Validation is delegated to {@see NavigationRefs::sanitize()},
+	 * which drops unknown sources/targets, zero ("— Same as default —") picks, disallowed
+	 * languages and self-maps. Like {@see sanitize_menu_locations()} it preserves the
+	 * stored value when the section is absent from the submitted tab (value is null).
+	 *
+	 * @param mixed $value Raw submitted value (source-keyed matrix), or null when not submitted.
+	 * @return array<int,array<string,int>>
+	 */
+	public function sanitize_navigation_refs( $value ) {
+		if ( ! is_array( $value ) ) {
+			$existing = get_option( NavigationRefs::OPTION, array() );
+
+			return is_array( $existing ) ? $existing : array();
+		}
+
+		$allowed_refs = get_posts(
+			array(
+				'post_type'   => 'wp_navigation',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+
+		$allowed_codes = array();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( ! $language->is_default() ) {
+				$allowed_codes[] = $language->code();
+			}
+		}
+
+		return $this->navigation_refs->sanitize( $value, $allowed_refs, $allowed_codes );
+	}
+
+	/**
 	 * Flush rewrite rules when the URL mode changes.
 	 *
 	 * @param mixed  $old_value Previous settings.
@@ -674,41 +983,66 @@ class SettingsPage {
 	 * @return string
 	 */
 	private function active_tab() {
-		if ( ! $this->markdown_renderer_active() ) {
-			return self::TAB_GENERAL;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab selection for display; the value is whitelisted on the next line.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab selection for display; the value is whitelisted against the available tabs below.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : self::TAB_GENERAL;
 
-		return self::TAB_GFMR === $tab ? self::TAB_GFMR : self::TAB_GENERAL;
+		return isset( $this->tabs()[ $tab ] ) ? $tab : self::TAB_GENERAL;
 	}
 
 	/**
-	 * Render settings tabs when optional integration tabs are available.
+	 * Tab definitions for the current request, keyed by slug.
+	 *
+	 * Single source of truth for each tab's label and Settings API page slug, so
+	 * adding a tab means adding one entry here. The Navigation menus tab is always
+	 * present; the Markdown Renderer tab only appears when that plugin is active.
+	 * The result is memoised because both active_tab() and render_tabs() consume
+	 * it within a single render.
+	 *
+	 * @return array<string, array{label: string, page: string}>
+	 */
+	private function tabs() {
+		if ( null === $this->tabs ) {
+			$tabs = array(
+				self::TAB_GENERAL => array(
+					'label' => __( 'General', 'wakalang' ),
+					'page'  => self::PAGE_SLUG,
+				),
+				self::TAB_MENUS   => array(
+					'label' => __( 'Navigation menus', 'wakalang' ),
+					'page'  => self::MENUS_PAGE,
+				),
+			);
+
+			if ( $this->markdown_renderer_active() ) {
+				$tabs[ self::TAB_GFMR ] = array(
+					'label' => __( 'Markdown Renderer', 'wakalang' ),
+					'page'  => self::GFMR_PAGE,
+				);
+			}
+
+			$this->tabs = $tabs;
+		}
+
+		return $this->tabs;
+	}
+
+	/**
+	 * Render the settings tab bar.
 	 *
 	 * @param string $active_tab Active tab slug.
 	 * @return void
 	 */
 	private function render_tabs( $active_tab ) {
-		if ( ! $this->markdown_renderer_active() ) {
-			return;
-		}
-
-		$tabs = array(
-			self::TAB_GENERAL => __( 'General', 'wakalang' ),
-			self::TAB_GFMR    => __( 'Markdown Renderer', 'wakalang' ),
-		);
 		$base = menu_page_url( self::PAGE_SLUG, false );
 		?>
 		<h2 class="nav-tab-wrapper">
-			<?php foreach ( $tabs as $tab => $label ) : ?>
+			<?php foreach ( $this->tabs() as $tab => $definition ) : ?>
 				<?php
 				$url     = self::TAB_GENERAL === $tab ? $base : add_query_arg( array( 'tab' => $tab ), $base );
 				$classes = 'nav-tab' . ( $active_tab === $tab ? ' nav-tab-active' : '' );
 				?>
 				<a class="<?php echo esc_attr( $classes ); ?>" href="<?php echo esc_url( $url ); ?>" <?php echo $active_tab === $tab ? 'aria-current="page"' : ''; ?>>
-					<?php echo esc_html( $label ); ?>
+					<?php echo esc_html( $definition['label'] ); ?>
 				</a>
 			<?php endforeach; ?>
 		</h2>
@@ -722,7 +1056,25 @@ class SettingsPage {
 	 * @return string
 	 */
 	private function settings_page_for_tab( $tab ) {
-		return self::TAB_GFMR === $tab ? self::GFMR_PAGE : self::PAGE_SLUG;
+		$tabs = $this->tabs();
+
+		return isset( $tabs[ $tab ] ) ? $tabs[ $tab ]['page'] : self::PAGE_SLUG;
+	}
+
+	/**
+	 * URL to the Navigation menus tab, anchored at the assignment section.
+	 *
+	 * Exposed so callers (e.g. MenuAssignmentNotice) can link to the section
+	 * without knowing how the tab, section and page slugs compose into a URL.
+	 *
+	 * @return string
+	 */
+	public static function menu_assignment_url() {
+		return add_query_arg(
+			'tab',
+			self::TAB_MENUS,
+			menu_page_url( self::PAGE_SLUG, false )
+		) . '#' . self::MENUS_SECTION;
 	}
 
 	/**
@@ -736,6 +1088,10 @@ class SettingsPage {
 			return array( 'url_mode' );
 		}
 
+		if ( self::TAB_MENUS === $tab ) {
+			return array( 'menu_assignment_enabled' );
+		}
+
 		$keys = array(
 			'fallback_mode',
 			'enable_x_default',
@@ -743,12 +1099,12 @@ class SettingsPage {
 			'enable_locale_switch',
 			'query_filter_enabled',
 			'query_filter_untagged',
+			'secondary_query_filter_enabled',
 			'store_preferred_language_cookie',
 			'show_switcher',
 			'switcher_display_mode',
 			'switcher_location',
 			'delete_data_on_uninstall',
-			'menu_assignment_enabled',
 		);
 
 		if ( ! $this->markdown_renderer_active() ) {

@@ -115,7 +115,7 @@ class ToolsPage {
 	 * @return void
 	 */
 	public function register_menu() {
-		add_submenu_page(
+		$hook = add_submenu_page(
 			LanguagesPage::MENU_SLUG,
 			__( 'WakaLang Tools', 'wakalang' ),
 			__( 'Tools', 'wakalang' ),
@@ -123,6 +123,8 @@ class ToolsPage {
 			self::PAGE_SLUG,
 			array( $this, 'render' )
 		);
+
+		( new HelpTabs() )->register( $hook );
 	}
 
 	/**

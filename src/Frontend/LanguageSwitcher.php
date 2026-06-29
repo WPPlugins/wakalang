@@ -177,7 +177,7 @@ class LanguageSwitcher {
 		wp_enqueue_style( self::STYLE_HANDLE );
 		wp_add_inline_style(
 			self::STYLE_HANDLE,
-			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span{background:#f6f7f7}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}'
+			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span{border-color:#2271b1;background:#f0f6fc;color:#0a4b78;font-weight:600;box-shadow:inset 0 -3px 0 #2271b1}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}'
 		);
 	}
 

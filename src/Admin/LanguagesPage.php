@@ -55,7 +55,7 @@ class LanguagesPage {
 	 * @return void
 	 */
 	public function register_menu() {
-		add_menu_page(
+		$hook = add_menu_page(
 			__( 'WakaLang', 'wakalang' ),
 			__( 'WakaLang', 'wakalang' ),
 			'manage_options',
@@ -64,6 +64,8 @@ class LanguagesPage {
 			'dashicons-translation',
 			75
 		);
+
+		( new HelpTabs() )->register( $hook );
 
 		add_submenu_page(
 			self::MENU_SLUG,

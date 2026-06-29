@@ -27,12 +27,15 @@ use WakaLang\Frontend\LinkFilter;
 use WakaLang\Frontend\LocaleSwitcher;
 use WakaLang\Frontend\MenuFilter;
 use WakaLang\Frontend\MenuLocationFilter;
+use WakaLang\Frontend\NavigationRefFilter;
 use WakaLang\Frontend\QueryLanguageFilter;
 use WakaLang\Frontend\RedirectController;
 use WakaLang\Frontend\SitemapLanguageFilter;
 use WakaLang\Frontend\StringTranslationFilter;
 use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\MenuLocations;
+use WakaLang\Infrastructure\NavigationRefDetector;
+use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Infrastructure\SettingsTransfer;
@@ -234,6 +237,15 @@ class Plugin {
 		// at a term that no longer exists (admin and front alike).
 		add_action( 'wp_delete_nav_menu', array( $menu_locations, 'forget_menu' ) );
 
+		// Block-theme counterpart: swap the core/navigation block's wp_navigation ref
+		// to the language's own navigation on non-default requests via render_block_data.
+		// Self-guards to front-end requests in register().
+		$navigation_refs = new NavigationRefs();
+		add_action( 'init', array( new NavigationRefFilter( $this->context, $this->repository, $navigation_refs, $options ), 'register' ) );
+
+		// Prune refs to a navigation when its wp_navigation post is permanently deleted.
+		add_action( 'before_delete_post', array( $navigation_refs, 'forget_for_deleted_post' ), 10, 2 );
+
 		// Markdown Renderer for GitHub cooperation. Registered on init:0 (not the
 		// default priority used above) so its filters are in place before GFMR
 		// evaluates its own multilingual layer on init:5 / wp.
@@ -299,7 +311,9 @@ class Plugin {
 			add_action( 'admin_init', array( Database::class, 'maybe_upgrade' ) );
 			( new Admin\PluginLinks() )->init();
 			( new Admin\LanguagesPage( $this->repository ) )->init();
-			( new SettingsPage( $options, $this->repository, $menu_locations ) )->init();
+			( new SettingsPage( $options, $this->repository, $menu_locations, $navigation_refs, new NavigationRefDetector() ) )->init();
+			( new Admin\GuidePage( $options ) )->init();
+			( new Admin\MenuAssignmentNotice( $this->repository, $menu_locations ) )->register();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
 			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses ) )->register();
 

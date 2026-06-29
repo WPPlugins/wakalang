@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.2.5
+Stable tag: 0.2.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,9 +12,9 @@ Keep visitors in their language. Lightweight URL-prefix language routing, hrefla
 
 == Description ==
 
-WakaLang is a lightweight multilingual plugin for WordPress. It keeps the visitor's chosen language stable across the whole site using clean, URL-prefixed addresses (for example `/en/about/` and `/ja/about/`), and is designed to be simple for manual translation workflows on technical blogs and documentation sites.
+WakaLang is a lightweight multilingual plugin for WordPress sites that publish manually translated content. It keeps the current language stable through clean URL prefixes such as `/en/about/` and `/ja/about/`, then helps you connect translated posts, terms, menus, navigation blocks, SEO metadata, and `hreflang` output.
 
-The free plugin is fully usable on its own and makes no external network calls.
+The free plugin is complete for manual multilingual publishing and makes no external network calls.
 
 **Free features**
 
@@ -28,10 +28,7 @@ The free plugin is fully usable on its own and makes no external network calls.
 * Translate taxonomy terms (category, tag, custom taxonomy) with per-language name and slug.
 * Manage a per-translation SEO title and meta description, handed to WordPress core and to Yoast / Rank Math (their own meta is never touched).
 * Translate the site title and tagline per language.
-* The admin locale follows the URL language so editing screens match the language you are working in.
-* Filter the post list by language and review an untranslated-coverage report on the Tools screen.
-* Works alongside Markdown Renderer for GitHub: WakaLang owns the site-wide language spine without duplicating its switcher.
-* On WordPress 6.9+, WakaLang registers core *Abilities* and a `wp wakalang` WP-CLI command so you can list languages, change settings, and audit translation coverage from an AI coding agent or an optional MCP adapter — entirely on your own site, with no external calls. On older WordPress these are simply unavailable; every other feature works unchanged.
+* Review translation coverage, maintenance checks, FAQ, troubleshooting, support routes, and system information inside wp-admin.
 
 **Privacy**
 
@@ -45,50 +42,51 @@ WakaLang Free does not connect to any third-party service, CDN, telemetry endpoi
 
 A separate paid add-on is planned for AI-assisted, Markdown-safe translation using an administrator-provided API key, glossary, translation memory, and differential translation. The free plugin contains none of that add-on code and works fully without it.
 
+**Getting started**
+
+After activation, open **WakaLang → Languages**, add your languages, set the default language, open **WakaLang → Settings** to choose switcher placement, then use the WakaLang editor panel to assign languages and link translated versions. The full user manual is inside **WakaLang → Guide**.
+
 == Installation ==
 
-1. Upload the `wakalang` folder to `/wp-content/plugins/`, or install it from the Plugins screen.
-2. Activate the plugin.
+1. In WordPress, go to **Plugins → Add New**, search for **WakaLang**, install it, and activate it.
+2. To install from a ZIP, go to **Plugins → Add New → Upload Plugin**, upload the WakaLang ZIP, install it, and activate it.
 3. Go to **WakaLang → Languages** to register your languages and set a default.
 4. Go to **WakaLang → Settings** and choose a header or footer language switcher position, or add the block/shortcode where you want it manually.
+5. Open **WakaLang → Guide** for setup steps, usage notes, FAQ, troubleshooting, support routes, and system information.
 
 == Frequently Asked Questions ==
 
-= Does WakaLang send my content anywhere? =
+= After installing, what should I do first? =
+
+Add your languages under **WakaLang → Languages**, set the default language, choose switcher placement under **WakaLang → Settings**, then assign languages and translation groups in the post or page editor.
+
+= What should I do if settings are not reflected? =
+
+Flush rewrite rules from **WakaLang → Tools**, clear page/object/CDN caches, and confirm you are viewing a URL with the expected language prefix.
+
+= Can I use WakaLang with my theme or cache plugin? =
+
+Yes in normal setups. Clear caches after changing URL, menu, or switcher settings. If a problem appears, temporarily disable optimization plugins or switch themes to isolate the conflict.
+
+= What is the difference between Free and Pro? =
+
+WakaLang Free is complete for manual multilingual publishing. WakaLang Pro is a separate add-on for licensed AI-assisted translation workflows and is not bundled in the free WordPress.org plugin.
+
+= Where can I get support? =
+
+Use the WordPress.org support forum for WakaLang Free. Do not post license keys, API keys, account details, payment information, or refund requests in public forum threads; use the Pro support route shown inside the plugin when applicable.
+
+= Does WakaLang Free send my content anywhere? =
 
 No. WakaLang Free makes no external network calls, does not use a CDN, does not include telemetry, and does not perform license checks.
 
-= How does WakaLang decide the current language? =
-
-From the URL prefix (for example `/en/`). The prefix is authoritative; visitors are never silently redirected away from the language they are viewing.
-
-= Can I use WakaLang without an add-on? =
-
-Yes. The free plugin is complete for manual multilingual sites: register languages, use URL prefixes, link translated posts, output a switcher, and publish hreflang alternates.
-
-= How do I show a language switcher? =
-
-Choose "Page header" or "Page footer" under **WakaLang → Settings → Language switcher position** to show the switcher in the site layout instead of inside post content. You can also add the Language Switcher block, place the `[wakalang_switcher]` shortcode in content, or call `wakalang_language_switcher()` from a theme template. You can show country flags (rendered as Unicode emoji, no external requests) with the `flags` option set to `flag` or `flag_and_name`. To turn the switcher off everywhere without removing it from your content, toggle "Show language switcher" off on the Settings screen.
-
-= How do I link a post to its translation in another language? =
-
-Open the post or page editor and use the WakaLang meta box to set the post's language and link it into a translation group. From there you can see the other-language versions and create a draft translation to fill in. Taxonomy terms are linked the same way from the term editor. WakaLang stores these relationships in its own table and removes them automatically when a post is deleted.
-
-= Do menus and internal links follow the current language? =
-
-Yes. While a visitor is on `/en/`, menu links, internal permalinks, the site logo/home link, and block-theme navigation keep the `/en/` prefix. WakaLang maintains the prefix only — it does not silently redirect to a different translation — and it leaves external links, anchors, `/wp-admin/`, REST, and feeds untouched.
-
-= Can I migrate from Polylang or WPML? =
-
-WakaLang does not include an automatic importer. You register your languages, then set each post's language and link translations into a group manually. Because WakaLang relies on WordPress's standard slugs and a small custom table, content stays in plain WordPress posts and terms.
-
 == Screenshots ==
 
-1. Languages screen for registering each language, locale, native name, URL prefix, and default language.
-2. Settings screen for URL-prefix behavior, browser-language detection, and x-default hreflang output.
-3. Post editor translation panel for setting a post language and linking it to another language version.
-4. Front-end language switcher showing the active language and alternate language links on a prefixed page.
-5. Language Switcher block available in the block editor and rendered by the same front-end switcher.
+1. Initial language setup screen after activating the plugin.
+2. Main settings screen for URL behavior, switcher placement, and navigation options.
+3. Post editor translation panel for assigning a language and linking translated versions.
+4. Front-end language switcher output on a prefixed page.
+5. Language Switcher block options in the block editor, rendered by the same front-end switcher.
 
 == Source Code ==
 
@@ -98,7 +96,16 @@ WakaLang ships as readable PHP; the only compiled asset is the block editor scri
 
 To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (which runs `@wordpress/scripts`). No other plugin code is minified or generated by a build tool.
 
+== Upgrade Notice ==
+
+= 0.2.5 =
+Maintenance update for the plugin details link.
+
 == Changelog ==
+
+= 0.2.6 =
+* Block themes: assign a different navigation per language for each navigation your site uses. Header and footer (or any separate Navigation blocks) can now each be mapped independently — on a non-default-language page the navigation you chose for that language is shown in its place. Configure it under WakaLang → Settings → Navigation menus, where each navigation your site references appears as its own row; the default language keeps the original.
+* Optionally scope secondary post listings to the current language. When enabled under WakaLang → Settings, Recent Posts widgets, Latest Posts blocks and other secondary queries on a language page (e.g. /en/) show only that language's posts, matching the main archive. Off by default; a theme can keep a specific query showing every language with the `wakalang_filter_secondary_queries` filter.
 
 = 0.2.5 =
 * Avoid duplicating the plugin "View details" link.
