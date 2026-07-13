@@ -166,6 +166,23 @@ class CoverageReport {
 	}
 
 	/**
+	 * The number of translated posts marked as needing an update.
+	 *
+	 * @param string $target_language Target language code.
+	 * @return int
+	 */
+	public function count_needs_update_for( $target_language ) {
+		$sql = $this->needs_update_query( $target_language, true, self::PER_PAGE, 0 );
+
+		if ( '' === $sql ) {
+			return 0;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_query(); maintenance-only report.
+		return (int) $this->wpdb->get_var( $sql );
+	}
+
+	/**
 	 * A page of posts untranslated into the target language.
 	 *
 	 * @param string $target_language Target language code.
@@ -187,9 +204,30 @@ class CoverageReport {
 	}
 
 	/**
+	 * A page of translated posts marked as needing an update.
+	 *
+	 * @param string $target_language Target language code.
+	 * @param int    $limit           Page size.
+	 * @param int    $offset          Row offset.
+	 * @return array<int,array<string,mixed>> Rows of { ID, post_title }.
+	 */
+	public function list_needs_update_for( $target_language, $limit, $offset ) {
+		$sql = $this->needs_update_query( $target_language, false, $limit, $offset );
+
+		if ( '' === $sql ) {
+			return array();
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_query(); maintenance-only report.
+		$rows = $this->wpdb->get_results( $sql, ARRAY_A );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
 	 * Untranslated counts for every enabled, non-default language.
 	 *
-	 * @return array<int,array{language:\WakaLang\Language\Language,count:int}>
+	 * @return array<int,array{language:\WakaLang\Language\Language,count:int,needs_update_count:int}>
 	 */
 	public function summary() {
 		$default = $this->languages->default_code();
@@ -201,12 +239,52 @@ class CoverageReport {
 			}
 
 			$summary[] = array(
-				'language' => $language,
-				'count'    => $this->count_for( $language->code() ),
+				'language'           => $language,
+				'count'              => $this->count_for( $language->code() ),
+				'needs_update_count' => $this->count_needs_update_for( $language->code() ),
 			);
 		}
 
 		return $summary;
+	}
+
+	/**
+	 * SQL for the "needs update" count/list.
+	 *
+	 * @param string $target_language Target language code.
+	 * @param bool   $count           Whether to return COUNT(*) instead of rows.
+	 * @param int    $limit           Page size.
+	 * @param int    $offset          Row offset.
+	 * @return string Prepared SQL, or '' when unusable.
+	 */
+	private function needs_update_query( $target_language, $count, $limit, $offset ) {
+		$target = (string) $target_language;
+
+		if ( '' === $target || $target === $this->languages->default_code() || ! $this->languages->is_valid_code( $target ) ) {
+			return '';
+		}
+
+		$posts   = (string) $this->wpdb->posts;
+		$type    = self::OBJECT_TYPE;
+		$type_in = $this->public_post_types_in();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- identifiers are trusted; language value is prepared below.
+		$core = "FROM {$posts} p"
+			. " INNER JOIN {$this->table} tr ON ( tr.object_id = p.ID AND tr.object_type = '{$type}' )"
+			. " WHERE p.post_status = 'publish' AND p.post_type IN ( {$type_in} )"
+			. ' AND tr.language_code = %s AND tr.needs_update = 1';
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared here; only identifiers were interpolated above.
+		$core = $this->wpdb->prepare( $core, $target );
+
+		if ( $count ) {
+			return 'SELECT COUNT(*) ' . $core;
+		}
+
+		$window = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
+
+		return 'SELECT p.ID, p.post_title ' . $core . ' ORDER BY tr.needs_update_since DESC, p.ID DESC' . $window;
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace WakaLang\Frontend;
 
 use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Routing\UrlPrefixParser;
 use WakaLang\Translation\LanguageQueryClauses;
@@ -83,18 +84,27 @@ class SitemapLanguageFilter {
 	private $options;
 
 	/**
+	 * Translatable post types.
+	 *
+	 * @var TranslatablePostTypes
+	 */
+	private $translatable_post_types;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageQueryClauses $clauses    Language-scoping SQL builder.
-	 * @param UrlPrefixParser      $parser     URL prefix parser.
-	 * @param LanguageRepository   $repository Language registry.
-	 * @param Options              $options    Plugin options.
+	 * @param LanguageQueryClauses       $clauses    Language-scoping SQL builder.
+	 * @param UrlPrefixParser            $parser     URL prefix parser.
+	 * @param LanguageRepository         $repository Language registry.
+	 * @param Options                    $options    Plugin options.
+	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post types.
 	 */
-	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options ) {
-		$this->clauses    = $clauses;
-		$this->parser     = $parser;
-		$this->repository = $repository;
-		$this->options    = $options;
+	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, TranslatablePostTypes $translatable_post_types = null ) {
+		$this->clauses                 = $clauses;
+		$this->parser                  = $parser;
+		$this->repository              = $repository;
+		$this->options                 = $options;
+		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( $options );
 	}
 
 	/**
@@ -114,8 +124,27 @@ class SitemapLanguageFilter {
 			return;
 		}
 
+		add_filter( 'wp_sitemaps_post_types', array( $this, 'filter_post_types' ) );
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_posts_query_args' ), 10, 2 );
 		add_filter( 'wp_sitemaps_taxonomies_query_args', array( $this, 'filter_taxonomies_query_args' ), 10, 2 );
+	}
+
+	/**
+	 * Restrict the sitemap post-type list to WakaLang's translatable types.
+	 *
+	 * @param array<string,\WP_Post_Type> $post_types Post-type objects indexed by slug.
+	 * @return array<string,\WP_Post_Type>
+	 */
+	public function filter_post_types( $post_types ) {
+		$allowed = array_flip( $this->translatable_post_types->all() );
+
+		foreach ( $post_types as $slug => $type ) {
+			if ( ! isset( $allowed[ $slug ] ) ) {
+				unset( $post_types[ $slug ] );
+			}
+		}
+
+		return $post_types;
 	}
 
 	/**

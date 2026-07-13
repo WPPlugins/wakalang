@@ -7,7 +7,7 @@
  * @wordpress-plugin
  * Plugin Name:       WakaLang
  * Description:       Keep visitors in their language. URL-prefix language routing, hreflang, and a language switcher for WordPress.
- * Version:           0.2.6
+ * Version:           0.3.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Wakalab
@@ -20,10 +20,10 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WAKALANG_VERSION', '0.2.6' );
+define( 'WAKALANG_VERSION', '0.3.0' );
 // Schema version for the custom translations table; bump only on schema changes
 // (independent of the plugin version, and not part of the version-sync check).
-define( 'WAKALANG_DB_VERSION', '1' );
+define( 'WAKALANG_DB_VERSION', '2' );
 define( 'WAKALANG_PLUGIN_FILE', __FILE__ );
 define( 'WAKALANG_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WAKALANG_URL', plugin_dir_url( __FILE__ ) );

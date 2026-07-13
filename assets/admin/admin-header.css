@@ -1,0 +1,178 @@
+/**
+ * WakaLang shared admin shell — the app bar + top nav (`.wakalang-appbar*`) and
+ * the sidebar/card layout (`.wakalang-shell__*`) used by every WakaLang admin
+ * screen. Enqueued by Admin\AdminAssets on all four screens. CSS logical
+ * properties throughout, so it mirrors correctly under RTL from this single file
+ * — no `-rtl.css` is generated and no wp_style_add_data( 'rtl', 'replace' ) is
+ * registered (that would 404 the sheet on RTL admin locales). Core admin colour
+ * tokens only.
+ */
+
+.wakalang-appbar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	margin: 12px 0 0;
+	padding: 10px 16px;
+	background: #1d2327;
+	border-radius: 4px;
+}
+
+.wakalang-appbar__brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: #fff;
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.wakalang-appbar__brand .dashicons {
+	color: #72aee6;
+}
+
+.wakalang-appbar__nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.wakalang-appbar__link {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 8px 14px;
+	border-radius: 4px;
+	color: #c3c4c7;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.wakalang-appbar__link .dashicons {
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+}
+
+.wakalang-appbar__link:hover,
+.wakalang-appbar__link:focus {
+	color: #fff;
+	background: rgba( 255, 255, 255, 0.08 );
+}
+
+.wakalang-appbar__link:focus-visible {
+	outline: 2px solid #72aee6;
+	outline-offset: 1px;
+}
+
+/* Active state: colour + solid fill (not colour alone). */
+.wakalang-appbar__link.is-active {
+	color: #fff;
+	background: #2271b1;
+}
+
+/* The screen's own <h1> follows the bar. */
+.wakalang-appbar + h1 {
+	margin-top: 14px;
+}
+
+/*
+ * Shared shell layout — a left sidebar + content card (Settings, Guide) or a
+ * standalone content card (Languages, Tools). Logical properties throughout so
+ * the layout mirrors correctly under RTL.
+ */
+.wakalang-shell__layout {
+	display: flex;
+	align-items: flex-start;
+	gap: 20px;
+	margin-top: 16px;
+}
+
+.wakalang-shell__nav {
+	flex: 0 0 220px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	box-shadow: 0 1px 1px rgba( 0, 0, 0, 0.04 );
+}
+
+.wakalang-shell__nav ul {
+	margin: 0;
+	list-style: none;
+}
+
+.wakalang-shell__nav li {
+	margin: 0;
+}
+
+.wakalang-shell__nav-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 16px;
+	color: #1d2327;
+	text-decoration: none;
+	border-block-end: 1px solid #f0f0f1;
+	border-inline-start: 3px solid transparent;
+}
+
+.wakalang-shell__nav li:last-child .wakalang-shell__nav-item {
+	border-block-end: 0;
+}
+
+.wakalang-shell__nav-item:hover,
+.wakalang-shell__nav-item:focus {
+	background: #f6f7f7;
+	color: #135e96;
+}
+
+.wakalang-shell__nav-item:focus-visible {
+	outline: 2px solid #3858e9;
+	outline-offset: -2px;
+}
+
+/* Active state is signalled by weight + inline-start bar, not colour alone. */
+.wakalang-shell__nav-item.is-active {
+	background: #f6f7f7;
+	border-inline-start-color: #3858e9;
+	color: #135e96;
+	font-weight: 600;
+}
+
+.wakalang-shell__nav-item .dashicons {
+	flex: 0 0 auto;
+	color: #787c82;
+}
+
+.wakalang-shell__nav-item.is-active .dashicons {
+	color: #3858e9;
+}
+
+.wakalang-shell__nav-label {
+	min-width: 0;
+}
+
+.wakalang-shell__content {
+	flex: 1 1 auto;
+	min-width: 0;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	box-shadow: 0 1px 1px rgba( 0, 0, 0, 0.04 );
+	padding: 4px 20px 20px;
+}
+
+.wakalang-shell__content h2 {
+	margin-block-start: 16px;
+}
+
+@media screen and ( max-width: 782px ) {
+	.wakalang-shell__layout {
+		display: block;
+	}
+
+	.wakalang-shell__nav {
+		flex-basis: auto;
+		width: 100%;
+		margin-block-end: 16px;
+	}
+}

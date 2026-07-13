@@ -95,20 +95,27 @@ class LanguageSwitcher {
 	 */
 	public static function allowed_html() {
 		return array(
-			'nav'  => array(
+			'nav'     => array(
 				'class'      => true,
 				'aria-label' => true,
 			),
-			'ul'   => array(),
-			'li'   => array( 'class' => true ),
-			'a'    => array(
-				'href'       => true,
-				'hreflang'   => true,
-				'lang'       => true,
-				'aria-label' => true,
-				'title'      => true,
+			'ul'      => array(),
+			'li'      => array( 'class' => true ),
+			'a'       => array(
+				'href'         => true,
+				'hreflang'     => true,
+				'lang'         => true,
+				'aria-current' => true,
+				'aria-label'   => true,
+				'title'        => true,
 			),
-			'span' => array(
+			'details' => array( 'class' => true ),
+			'summary' => array(
+				'class'      => true,
+				'aria-label' => true,
+				'lang'       => true,
+			),
+			'span'    => array(
 				'aria-current' => true,
 				'aria-hidden'  => true,
 				'lang'         => true,
@@ -177,7 +184,7 @@ class LanguageSwitcher {
 		wp_enqueue_style( self::STYLE_HANDLE );
 		wp_add_inline_style(
 			self::STYLE_HANDLE,
-			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span{border-color:#2271b1;background:#f0f6fc;color:#0a4b78;font-weight:600;box-shadow:inset 0 -3px 0 #2271b1}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}'
+			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span,.wakalang-switcher__summary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span,.wakalang-switcher__item>a[aria-current="true"]{border-color:#2271b1;background:#f0f6fc;color:#0a4b78;font-weight:600;box-shadow:inset 0 -3px 0 #2271b1}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}.wakalang-switcher--dropdown{display:inline-block;position:relative}.wakalang-switcher--dropdown details{position:relative}.wakalang-switcher--dropdown summary{cursor:pointer;list-style:none}.wakalang-switcher--dropdown summary::-webkit-details-marker{display:none}.wakalang-switcher--dropdown summary::after{content:"";width:0;height:0;margin-inline-start:8px;border-inline:4px solid transparent;border-top:5px solid currentColor}.wakalang-switcher--dropdown details[open] summary::after{border-top:0;border-bottom:5px solid currentColor}.wakalang-switcher--dropdown ul{position:absolute;z-index:20;inset-block-start:calc(100% + 4px);inset-inline-start:0;display:block;min-width:100%;padding:4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12)}.wakalang-switcher--dropdown .wakalang-switcher__item+.wakalang-switcher__item{margin-block-start:4px}.wakalang-switcher--dropdown .wakalang-switcher__item>a{width:100%;justify-content:flex-start}'
 		);
 	}
 
@@ -225,6 +232,7 @@ class LanguageSwitcher {
 				'show'         => 'native',
 				'flags'        => null,
 				'hide_current' => '0',
+				'style'        => null,
 				'class'        => '',
 			),
 			is_array( $atts ) ? $atts : array(),
@@ -326,8 +334,35 @@ class LanguageSwitcher {
 		}
 
 		$flags         = $args['flags'];
-		$wrapper_class = trim( 'wakalang-switcher ' . $args['class'] );
+		$style         = $args['style'];
+		$style_class   = 'dropdown' === $style ? ' wakalang-switcher--dropdown' : '';
+		$wrapper_class = trim( 'wakalang-switcher' . $style_class . ' ' . $args['class'] );
+		$html          = 'dropdown' === $style
+			? $this->render_dropdown( $items, $args, $wrapper_class )
+			: $this->render_list( $items, $flags, $wrapper_class );
 
+		/**
+		 * Filter the rendered language switcher HTML. (Provisional — the
+		 * signature may change before 1.0.)
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string                          $html  Switcher HTML.
+		 * @param array<int,array<string,mixed>>  $items Resolved items.
+		 * @param array<string,mixed>             $args  Render args.
+		 */
+		return (string) apply_filters( 'wakalang_language_switcher_html', $html, $items, $args );
+	}
+
+	/**
+	 * Render the legacy inline-list switcher structure.
+	 *
+	 * @param array<int,array<string,mixed>> $items         Resolved items.
+	 * @param string                         $flags         Flag display mode.
+	 * @param string                         $wrapper_class Sanitised wrapper classes.
+	 * @return string
+	 */
+	private function render_list( array $items, $flags, $wrapper_class ) {
 		$html = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '"><ul>';
 
 		foreach ( $items as $item ) {
@@ -352,17 +387,90 @@ class LanguageSwitcher {
 
 		$html .= '</ul></nav>';
 
-		/**
-		 * Filter the rendered language switcher HTML. (Provisional — the
-		 * signature may change before 1.0.)
-		 *
-		 * @since 0.1.0
-		 *
-		 * @param string                          $html  Switcher HTML.
-		 * @param array<int,array<string,mixed>>  $items Resolved items.
-		 * @param array<string,mixed>             $args  Render args.
-		 */
-		return (string) apply_filters( 'wakalang_language_switcher_html', $html, $items, $args );
+		return $html;
+	}
+
+	/**
+	 * Render a native details/summary dropdown switcher.
+	 *
+	 * @param array<int,array<string,mixed>> $items         Resolved items.
+	 * @param array<string,mixed>            $args          Normalised render args.
+	 * @param string                         $wrapper_class Sanitised wrapper classes.
+	 * @return string
+	 */
+	private function render_dropdown( array $items, array $args, $wrapper_class ) {
+		$flags   = $args['flags'];
+		$current = $this->current_item( $items );
+		if ( ! $current ) {
+			$current = $this->current_item_for_summary( $args );
+		}
+
+		if ( ! $current ) {
+			$current = $items[0];
+		}
+
+		$html  = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '">';
+		$html .= '<details class="wakalang-switcher__dropdown">';
+		/* translators: %s: current language label. */
+		$html .= '<summary class="wakalang-switcher__summary" lang="' . esc_attr( $current['code'] ) . '" aria-label="' . esc_attr( sprintf( __( 'Current language: %s', 'wakalang' ), $current['label'] ) ) . '">' . $this->item_content( $current, $flags ) . '</summary><ul>';
+
+		foreach ( $items as $item ) {
+			$item_class = 'wakalang-switcher__item' . ( $item['is_current'] ? ' is-current' : '' );
+			$inner      = $this->item_content( $item, $flags );
+			$aria       = $item['is_current'] ? ' aria-current="true"' : '';
+			$label_attr = ( 'flag' === $flags && '' !== $item['flag'] )
+				? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
+				: '';
+
+			$html .= '<li class="' . esc_attr( $item_class ) . '"><a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '"' . $aria . $label_attr . '>' . $inner . '</a></li>';
+		}
+
+		$html .= '</ul></details></nav>';
+
+		return $html;
+	}
+
+	/**
+	 * Find the current-language item in a resolved switcher item list.
+	 *
+	 * @param array<int,array<string,mixed>> $items Resolved items.
+	 * @return array<string,mixed>|null
+	 */
+	private function current_item( array $items ) {
+		foreach ( $items as $item ) {
+			if ( ! empty( $item['is_current'] ) ) {
+				return $item;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Build the current-language summary item when hide_current removed it.
+	 *
+	 * @param array<string,mixed> $args Normalised render args.
+	 * @return array<string,mixed>|null
+	 */
+	private function current_item_for_summary( array $args ) {
+		$current_lang = $this->context->get_current_language();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( $language->code() !== $current_lang ) {
+				continue;
+			}
+
+			$flag = 'name' !== $args['flags'] ? Flag::for_language( $language ) : '';
+
+			return array(
+				'code'       => $language->code(),
+				'label'      => $language->display_name( $args['show'] ),
+				'flag'       => $flag,
+				'url'        => $this->resolver->current_url(),
+				'is_current' => true,
+			);
+		}
+
+		return null;
 	}
 
 	/**
@@ -422,6 +530,7 @@ class LanguageSwitcher {
 				'show'         => 'native',
 				'flags'        => null,
 				'hide_current' => false,
+				'style'        => null,
 				'class'        => '',
 				'echo'         => true,
 			),
@@ -434,6 +543,10 @@ class LanguageSwitcher {
 			? sanitize_key( (string) $args['flags'] )
 			: ( $this->options ? $this->options->switcher_display_mode() : 'name' );
 		$args['flags']        = in_array( $flags, array( 'name', 'flag', 'flag_and_name' ), true ) ? $flags : 'name';
+		$style                = null !== $args['style'] && '' !== $args['style']
+			? sanitize_key( (string) $args['style'] )
+			: ( $this->options ? $this->options->switcher_style() : 'list' );
+		$args['style']        = in_array( $style, array( 'list', 'dropdown' ), true ) ? $style : 'list';
 
 		$classes       = preg_split( '/\s+/', (string) $args['class'], -1, PREG_SPLIT_NO_EMPTY );
 		$args['class'] = implode( ' ', array_map( 'sanitize_html_class', $classes ? $classes : array() ) );

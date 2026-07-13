@@ -1,0 +1,72 @@
+<?php
+/**
+ * Assembles the MultilingualDoctor with its full set of checks.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Diagnostics;
+
+use WakaLang\Diagnostics\Checks\CanonicalCheck;
+use WakaLang\Diagnostics\Checks\HreflangCheck;
+use WakaLang\Diagnostics\Checks\LocaleMismatchCheck;
+use WakaLang\Diagnostics\Checks\MenuLanguageCheck;
+use WakaLang\Diagnostics\Checks\RelationshipIntegrityCheck;
+use WakaLang\Diagnostics\Checks\RootRedirectCacheCheck;
+use WakaLang\Diagnostics\Checks\SearchVisibilityCheck;
+use WakaLang\Diagnostics\Checks\SeoConsistencyCheck;
+use WakaLang\Diagnostics\Checks\SitemapCheck;
+use WakaLang\Diagnostics\Checks\StaticFrontPageCheck;
+use WakaLang\Diagnostics\Checks\StringTranslationCheck;
+use WakaLang\Infrastructure\MenuLocations;
+use WakaLang\Infrastructure\NavigationRefs;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Language\LanguageRepository;
+use WakaLang\Seo\SeoConsistencyStore;
+use WakaLang\Translation\OrphanScanner;
+use WakaLang\Translation\StaticFrontPageCoverage;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The single place the Multilingual Doctor's check list is declared (issue #286).
+ *
+ * Building it here — rather than inline in {@see \WakaLang\Plugin} — keeps the
+ * wiring one line at every call site and makes the full check set assertable in
+ * a unit test. The checks map one-to-one onto the issue's diagnostic items and
+ * are all read-only and bounded.
+ */
+class DoctorFactory {
+
+	/**
+	 * Build a doctor wired with every diagnostic check.
+	 *
+	 * @param LanguageRepository      $languages         Language registry.
+	 * @param Options                 $options           Settings.
+	 * @param OrphanScanner           $orphans           Orphaned-link scanner.
+	 * @param StaticFrontPageCoverage $static_front_page Static front/posts page coverage.
+	 * @param MenuLocations           $menu_locations    Classic menu-location assignments.
+	 * @param NavigationRefs          $navigation_refs   Block-navigation assignments.
+	 * @param SeoConsistencyStore     $seo_store         Front-end SEO observation store (read only).
+	 * @return MultilingualDoctor
+	 */
+	public static function create( LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store ) {
+		$seo = new SeoEnvironment();
+
+		return new MultilingualDoctor(
+			array(
+				new HreflangCheck( $languages, $options ),
+				new CanonicalCheck( $seo ),
+				new SearchVisibilityCheck(),
+				new SitemapCheck( $seo ),
+				new MenuLanguageCheck( $languages, $options, $menu_locations, $navigation_refs ),
+				new StaticFrontPageCheck( $static_front_page ),
+				new RelationshipIntegrityCheck( $orphans ),
+				new RootRedirectCacheCheck( $options ),
+				new LocaleMismatchCheck( $languages ),
+				new StringTranslationCheck( new StringTranslationEnvironment() ),
+				new SeoConsistencyCheck( $seo_store ),
+			)
+		);
+	}
+}

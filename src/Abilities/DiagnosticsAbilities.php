@@ -8,6 +8,7 @@
 namespace WakaLang\Abilities;
 
 use WakaLang\Diagnostics\HealthReport;
+use WakaLang\Diagnostics\MultilingualDoctor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -37,12 +38,21 @@ class DiagnosticsAbilities {
 	private $health;
 
 	/**
+	 * Multilingual doctor rule engine (severity / evidence / fix findings).
+	 *
+	 * @var MultilingualDoctor
+	 */
+	private $doctor;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param HealthReport $health Health-fact generator.
+	 * @param HealthReport       $health Health-fact generator.
+	 * @param MultilingualDoctor $doctor Multilingual doctor rule engine.
 	 */
-	public function __construct( HealthReport $health ) {
+	public function __construct( HealthReport $health, MultilingualDoctor $doctor ) {
 		$this->health = $health;
+		$this->doctor = $doctor;
 	}
 
 	/**
@@ -62,10 +72,11 @@ class DiagnosticsAbilities {
 	 */
 	private function diagnose_ability() {
 		$health = $this->health;
+		$doctor = $this->doctor;
 
 		return array(
 			'label'               => __( 'Diagnose multilingual health', 'wakalang' ),
-			'description'         => __( 'Report untranslated coverage per language, orphaned translation links, and the default language. Read-only.', 'wakalang' ),
+			'description'         => __( 'Report untranslated coverage per language, orphaned translation links, the default language, and the Multilingual Doctor findings (hreflang, canonical, indexing, sitemaps, menus, front page, locales) with severity and a fix pointer. Read-only.', 'wakalang' ),
 			'category'            => AbilityRegistrar::CATEGORY,
 			'permission_callback' => $this->require_capability( 'manage_options' ),
 			'input_schema'        => array(
@@ -96,12 +107,47 @@ class DiagnosticsAbilities {
 							'orphaned' => array( 'type' => 'integer' ),
 						),
 					),
+					'static_front_page' => array(
+						'type'       => 'object',
+						'properties' => array(
+							'enabled' => array( 'type' => 'boolean' ),
+							'missing' => array(
+								'type'  => 'array',
+								'items' => array(
+									'type'       => 'object',
+									'properties' => array(
+										'language' => array( 'type' => 'string' ),
+										'role'     => array( 'type' => 'string' ),
+									),
+								),
+							),
+						),
+					),
+					'findings'          => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'id'          => array( 'type' => 'string' ),
+								'severity'    => array( 'type' => 'string' ),
+								'check'       => array( 'type' => 'string' ),
+								'check_label' => array( 'type' => 'string' ),
+								'label'       => array( 'type' => 'string' ),
+								'message'     => array( 'type' => 'string' ),
+								'target'      => array( 'type' => 'object' ),
+								'fix'         => array( 'type' => 'object' ),
+							),
+						),
+					),
 				),
 			),
-			'execute_callback'    => static function ( $input = null ) use ( $health ) {
+			'execute_callback'    => static function ( $input = null ) use ( $health, $doctor ) {
 				unset( $input );
 
-				return $health->generate();
+				$data             = $health->generate();
+				$data['findings'] = $doctor->to_array();
+
+				return $data;
 			},
 			'meta'                => array(
 				'show_in_rest' => true,

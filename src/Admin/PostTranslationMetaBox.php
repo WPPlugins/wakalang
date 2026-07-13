@@ -8,8 +8,14 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Application\TranslationDraftService;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\Flag;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageValidator;
+use WakaLang\Translation\TranslationCandidateFinder;
+use WakaLang\Translation\TranslationFreshnessTracker;
+use WakaLang\Translation\TranslationGroupResolver;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -33,11 +39,12 @@ defined( 'ABSPATH' ) || exit;
  */
 class PostTranslationMetaBox {
 
-	const NONCE         = 'wakalang_post_translation';
-	const CREATE_NONCE  = 'wakalang_create_translation';
-	const CREATE_ACTION = 'wakalang_create_translation';
-	const UNLINK_NONCE  = 'wakalang_unlink_translation';
-	const UNLINK_ACTION = 'wakalang_unlink_translation';
+	const NONCE                = 'wakalang_post_translation';
+	const CREATE_NONCE         = 'wakalang_create_translation';
+	const CREATE_ACTION        = 'wakalang_create_translation';
+	const UNLINK_NONCE         = 'wakalang_unlink_translation';
+	const UNLINK_ACTION        = 'wakalang_unlink_translation';
+	const SEARCH_SCRIPT_HANDLE = 'wakalang-post-translation-search';
 
 	/**
 	 * Translation links repository.
@@ -61,6 +68,13 @@ class PostTranslationMetaBox {
 	private $draft_service;
 
 	/**
+	 * Translatable post type resolver (search-filter choices).
+	 *
+	 * @var TranslatablePostTypes
+	 */
+	private $post_types;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository        $translations  Translation links repository.
@@ -69,11 +83,46 @@ class PostTranslationMetaBox {
 	 *                                                   defaults to a new instance over
 	 *                                                   the same repositories (injectable
 	 *                                                   for testing / shared wiring).
+	 * @param TranslatablePostTypes|null   $post_types    Translatable post type resolver
+	 *                                                   (search-filter choices); defaults to
+	 *                                                   a new instance over the live options
+	 *                                                   (injectable for testing / shared wiring).
 	 */
-	public function __construct( TranslationRepository $translations, LanguageRepository $languages, TranslationDraftService $draft_service = null ) {
+	public function __construct(
+		TranslationRepository $translations,
+		LanguageRepository $languages,
+		TranslationDraftService $draft_service = null,
+		TranslatablePostTypes $post_types = null
+	) {
 		$this->translations  = $translations;
 		$this->languages     = $languages;
 		$this->draft_service = null !== $draft_service ? $draft_service : new TranslationDraftService( $translations, $languages );
+		$this->post_types    = null !== $post_types ? $post_types : new TranslatablePostTypes( new Options() );
+	}
+
+	/**
+	 * Enqueue the translation-candidate search script on the post editor screens.
+	 *
+	 * The script (assets/admin/post-translation-search.js) drives the search
+	 * widget rendered by {@see render_translation_search()}; it self-guards on
+	 * that widget's [data-wakalang-translation-search] container, so gating on
+	 * the editor hook suffix here is enough.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( ! in_array( (string) $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			self::SEARCH_SCRIPT_HANDLE,
+			plugins_url( 'assets/admin/post-translation-search.js', WAKALANG_PLUGIN_FILE ),
+			array(),
+			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
+			true
+		);
 	}
 
 	/**
@@ -140,6 +189,9 @@ class PostTranslationMetaBox {
 		printf( '<input type="hidden" name="wakalang_group_id" value="%s" />', esc_attr( $group_id ) );
 
 		if ( '' !== $group_id ) {
+			if ( $link && $link->needs_update() ) {
+				$this->render_needs_update_notice( $post_id );
+			}
 			$this->render_group( $group_id, $post_id );
 			$this->render_unlink( $post_id );
 		} else {
@@ -148,7 +200,19 @@ class PostTranslationMetaBox {
 
 		echo '<p class="description">' . esc_html__( 'Each translated post keeps its own WordPress slug; WakaLang resolves switcher, hreflang and internal links to that translated permalink.', 'wakalang' ) . '</p>';
 
-		$this->render_link_existing();
+		$this->render_link_existing( $post_id );
+
+		/**
+		 * Fires at the end of the post translation meta box so add-ons can append
+		 * their own translation tools without Free bundling Pro UI.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param \WP_Post $post     Current post.
+		 * @param string   $current  Current language code selected for the post.
+		 * @param string   $group_id Translation group id, or '' for unlinked posts.
+		 */
+		do_action( 'wakalang_post_translation_metabox_after_linking', $post, $current, $group_id );
 	}
 
 	/**
@@ -203,7 +267,41 @@ class PostTranslationMetaBox {
 			esc_url( $edit ),
 			esc_attr( $label ),
 			$this->language_flag_text( $language )
-		);
+		) . $this->needs_update_badge( (int) $post_id );
+	}
+
+	/**
+	 * Render the current translation's update notice and approval action.
+	 *
+	 * @param int $post_id Current post id.
+	 * @return void
+	 */
+	private function render_needs_update_notice( $post_id ) {
+		echo '<p class="notice notice-warning inline wakalang-translation-needs-update">';
+		echo '<span class="wakalang-translation-needs-update__badge">' . esc_html__( 'Needs update', 'wakalang' ) . '</span> ';
+		echo esc_html__( 'The source content changed after this translation was last reviewed.', 'wakalang' ) . ' ';
+		echo '<a class="button button-small" href="' . esc_url( TranslationFreshnessTracker::approve_url( (int) $post_id ) ) . '">'
+			. esc_html__( 'Mark as current', 'wakalang' ) . '</a>';
+		echo '</p>';
+	}
+
+	/**
+	 * Small status badge for a linked sibling.
+	 *
+	 * @param int $post_id Post id.
+	 * @return string
+	 */
+	private function needs_update_badge( $post_id ) {
+		$link = $this->translations->find_for_object( 'post', (int) $post_id );
+		if ( ! $link || ! $link->needs_update() ) {
+			return '';
+		}
+
+		return ' <span class="wakalang-translation-needs-update__badge" aria-label="'
+			. esc_attr__( 'Needs update', 'wakalang' )
+			. '">'
+			. esc_html__( 'Needs update', 'wakalang' )
+			. '</span>';
 	}
 
 	/**
@@ -235,14 +333,16 @@ class PostTranslationMetaBox {
 	}
 
 	/**
-	 * Build a nonce-protected "create translation" link (returns escaped HTML).
+	 * The nonce-protected "create translation" admin-post.php URL — the single
+	 * source for this URL shape, shared with {@see \WakaLang\Admin\TranslationHubPage},
+	 * which links the same action from its own cells.
 	 *
 	 * @param int    $post_id Source post id.
 	 * @param string $code    Target language code.
 	 * @return string
 	 */
-	private function create_link( $post_id, $code ) {
-		$url = wp_nonce_url(
+	public static function create_translation_url( $post_id, $code ) {
+		return wp_nonce_url(
 			add_query_arg(
 				array(
 					'action'          => self::CREATE_ACTION,
@@ -253,6 +353,17 @@ class PostTranslationMetaBox {
 			),
 			self::CREATE_NONCE
 		);
+	}
+
+	/**
+	 * Build a nonce-protected "create translation" link (returns escaped HTML).
+	 *
+	 * @param int    $post_id Source post id.
+	 * @param string $code    Target language code.
+	 * @return string
+	 */
+	private function create_link( $post_id, $code ) {
+		$url = self::create_translation_url( $post_id, $code );
 
 		return '<a href="' . esc_url( $url ) . '" class="button button-small">' . esc_html__( 'Create translation', 'wakalang' ) . '</a>';
 	}
@@ -280,16 +391,111 @@ class PostTranslationMetaBox {
 	}
 
 	/**
-	 * Render the "link an existing post" field (applied on Save).
+	 * Render the "link an existing post" controls: a search-and-select UI backed
+	 * by {@see TranslationCandidateSearchController} (the primary flow), plus the
+	 * raw post-ID field it fills in (kept visible under "Advanced" so direct ID
+	 * entry, and every existing save()/target_group_for() behavior, is unchanged).
 	 *
+	 * @param int $post_id Current post id (excluded from search results).
 	 * @return void
 	 */
-	private function render_link_existing() {
+	private function render_link_existing( $post_id ) {
+		$this->render_translation_search( $post_id );
+
 		echo '<details class="wakalang-link-existing-post"><summary>' . esc_html__( 'Advanced: link an existing post', 'wakalang' ) . '</summary>';
 		echo '<p><label for="wakalang-link-post"><strong>' . esc_html__( 'Existing post ID', 'wakalang' ) . '</strong></label><br />';
 		echo '<input type="number" min="1" step="1" class="widefat" id="wakalang-link-post" name="wakalang_link_post" value="" />';
 		echo '<span class="description">' . esc_html__( "Enter another post's ID to join its translation group when you save.", 'wakalang' ) . '</span></p>';
 		echo '</details>';
+	}
+
+	/**
+	 * Render the translation-candidate search widget (issue #282). Pure markup:
+	 * all behavior (the ajax call, filtering, keyboard handling, writing the
+	 * chosen id into #wakalang-link-post) lives in the enqueued
+	 * post-translation-search.js, which self-guards on the
+	 * [data-wakalang-translation-search] container below.
+	 *
+	 * @param int $post_id Current post id (excluded from search results).
+	 * @return void
+	 */
+	private function render_translation_search( $post_id ) {
+		$attributes = array(
+			'data-wakalang-translation-search' => '1',
+			'data-ajax-url'                    => admin_url( 'admin-ajax.php' ),
+			'data-action'                      => TranslationCandidateSearchController::AJAX_ACTION,
+			'data-nonce'                       => wp_create_nonce( TranslationCandidateSearchController::NONCE_ACTION ),
+			'data-exclude'                     => (string) (int) $post_id,
+			'data-language-field'              => 'wakalang-language',
+			'data-target-field'                => 'wakalang-link-post',
+			'data-i18n-searching'              => __( 'Searching…', 'wakalang' ),
+			'data-i18n-error'                  => __( 'Something went wrong. Try again.', 'wakalang' ),
+			'data-i18n-no-results'             => __( 'No matching posts found.', 'wakalang' ),
+			/* translators: %s: number of search results. */
+			'data-i18n-results-template'       => __( '%s results found.', 'wakalang' ),
+			/* translators: %s: selected post title and language. */
+			'data-i18n-selected-template'      => __( 'Selected: %s', 'wakalang' ),
+			'data-i18n-clear'                  => __( 'Clear selection', 'wakalang' ),
+			'data-i18n-conflict'               => __( 'The selected language already has a different post in that group; saving will not change the link.', 'wakalang' ),
+		);
+
+		echo '<div class="wakalang-translation-search"';
+		foreach ( $attributes as $name => $value ) {
+			printf( ' %s="%s"', esc_attr( $name ), esc_attr( $value ) );
+		}
+		echo '>';
+
+		echo '<p><label for="wakalang-translation-search-input"><strong>' . esc_html__( 'Link an existing translation', 'wakalang' ) . '</strong></label></p>';
+
+		echo '<p class="wakalang-translation-search__query">';
+		echo '<input type="text" id="wakalang-translation-search-input" class="widefat" autocomplete="off" placeholder="' . esc_attr__( 'Search by title or post ID…', 'wakalang' ) . '" aria-describedby="wakalang-translation-search-status" />';
+		echo '</p>';
+
+		echo '<p class="wakalang-translation-search__filters">';
+		echo '<label class="screen-reader-text" for="wakalang-translation-search-language">' . esc_html__( 'Filter by language', 'wakalang' ) . '</label>';
+		echo '<select id="wakalang-translation-search-language"><option value="">' . esc_html__( 'Any language', 'wakalang' ) . '</option>';
+		foreach ( $this->languages->enabled() as $language ) {
+			printf( '<option value="%s">%s</option>', esc_attr( $language->code() ), esc_html( $language->display_name() ) );
+		}
+		echo '</select> ';
+
+		echo '<label class="screen-reader-text" for="wakalang-translation-search-post-type">' . esc_html__( 'Filter by post type', 'wakalang' ) . '</label>';
+		echo '<select id="wakalang-translation-search-post-type"><option value="">' . esc_html__( 'Any post type', 'wakalang' ) . '</option>';
+		foreach ( $this->post_types->all() as $type ) {
+			printf( '<option value="%s">%s</option>', esc_attr( $type ), esc_html( $this->post_types->label( $type ) ) );
+		}
+		echo '</select> ';
+
+		echo '<label class="screen-reader-text" for="wakalang-translation-search-status-filter">' . esc_html__( 'Filter by status', 'wakalang' ) . '</label>';
+		echo '<select id="wakalang-translation-search-status-filter"><option value="">' . esc_html__( 'Any status', 'wakalang' ) . '</option>';
+		foreach ( $this->status_choices() as $status => $label ) {
+			printf( '<option value="%s">%s</option>', esc_attr( $status ), esc_html( $label ) );
+		}
+		echo '</select>';
+		echo '</p>';
+
+		echo '<div id="wakalang-translation-search-status" class="wakalang-translation-search__status" role="status" aria-live="polite"></div>';
+		echo '<ul class="wakalang-translation-search__results" aria-label="' . esc_attr__( 'Search results', 'wakalang' ) . '"></ul>';
+		echo '<div class="wakalang-translation-search__selected" aria-live="polite"></div>';
+
+		echo '</div>';
+	}
+
+	/**
+	 * Status filter choices: one entry per {@see TranslationCandidateFinder::ALLOWED_STATUSES},
+	 * labeled with WordPress core's own (already-translated) status labels
+	 * rather than a second, wakalang-owned copy of the same five strings.
+	 *
+	 * @return array<string,string>
+	 */
+	private function status_choices() {
+		$choices = array();
+		foreach ( TranslationCandidateFinder::ALLOWED_STATUSES as $status ) {
+			$object             = get_post_status_object( $status );
+			$choices[ $status ] = ( $object && ! empty( $object->label ) ) ? (string) $object->label : $status;
+		}
+
+		return $choices;
 	}
 
 	/**
@@ -305,13 +511,13 @@ class PostTranslationMetaBox {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$language = isset( $_POST['wakalang_language'] ) ? sanitize_key( wp_unslash( $_POST['wakalang_language'] ) ) : '';
+		$language = isset( $_POST['wakalang_language'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['wakalang_language'] ) ) : '';
 		if ( ! $this->languages->is_valid_code( $language ) ) {
 			return;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$raw_group = isset( $_POST['wakalang_group_id'] ) ? sanitize_text_field( wp_unslash( $_POST['wakalang_group_id'] ) ) : '';
+		$raw_group = isset( $_POST['wakalang_group_id'] ) ? TranslationGroupResolver::sanitize_group_id( wp_unslash( $_POST['wakalang_group_id'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
 		$link_post = isset( $_POST['wakalang_link_post'] ) ? (int) $_POST['wakalang_link_post'] : 0;
 
@@ -330,16 +536,7 @@ class PostTranslationMetaBox {
 	 * @return string|null
 	 */
 	public function target_group_for( $raw_group, $link_post, $current_post_id ) {
-		$link_post = $this->valid_link_post( $link_post, (int) $current_post_id );
-
-		if ( $link_post > 0 ) {
-			$target = $this->translations->find_for_object( 'post', $link_post );
-			if ( null !== $target ) {
-				return $target->group_id();
-			}
-		}
-
-		return $this->valid_group_id( (string) $raw_group );
+		return TranslationGroupResolver::resolve_target_group( $this->translations, 'post', $raw_group, $link_post, $current_post_id );
 	}
 
 	/**
@@ -415,32 +612,5 @@ class PostTranslationMetaBox {
 		$redirect = get_edit_post_link( $post_id, 'url' );
 		wp_safe_redirect( $redirect ? $redirect : admin_url() );
 		exit;
-	}
-
-	/**
-	 * A positive "link existing post" id that is not the current post, else 0.
-	 *
-	 * @param int $value           Raw id.
-	 * @param int $current_post_id Post being saved.
-	 * @return int
-	 */
-	private function valid_link_post( $value, $current_post_id ) {
-		$id = (int) $value;
-
-		return ( $id > 0 && $id !== (int) $current_post_id ) ? $id : 0;
-	}
-
-	/**
-	 * Validate a UUID v4 group id, returning it or null.
-	 *
-	 * @param string $value Candidate group id.
-	 * @return string|null
-	 */
-	private function valid_group_id( $value ) {
-		$value = (string) $value;
-
-		return preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value )
-			? $value
-			: null;
 	}
 }

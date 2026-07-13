@@ -7,6 +7,8 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Infrastructure\TranslatablePostTypes;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -39,16 +41,25 @@ class EditorMetaBox {
 	private $seo;
 
 	/**
+	 * Translatable post types.
+	 *
+	 * @var TranslatablePostTypes
+	 */
+	private $translatable_post_types;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param PostTranslationMetaBox $translations Translation meta box.
-	 * @param PostCategoryMetaBox    $categories   Category meta box.
-	 * @param SeoMetaBox             $seo          SEO meta box.
+	 * @param PostTranslationMetaBox     $translations Translation meta box.
+	 * @param PostCategoryMetaBox        $categories   Category meta box.
+	 * @param SeoMetaBox                 $seo          SEO meta box.
+	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
 	 */
-	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo ) {
-		$this->translations = $translations;
-		$this->categories   = $categories;
-		$this->seo          = $seo;
+	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo, TranslatablePostTypes $translatable_post_types = null ) {
+		$this->translations            = $translations;
+		$this->categories              = $categories;
+		$this->seo                     = $seo;
+		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
 	}
 
 	/**
@@ -67,7 +78,7 @@ class EditorMetaBox {
 	 * @return void
 	 */
 	public function add_meta_box() {
-		foreach ( array( 'post', 'page' ) as $post_type ) {
+		foreach ( $this->translatable_post_types->all() as $post_type ) {
 			add_meta_box(
 				'wakalang',
 				__( 'WakaLang', 'wakalang' ),
@@ -139,6 +150,8 @@ class EditorMetaBox {
 					'#wakalang .wakalang-link-existing-post{margin-top:12px;padding-top:10px;border-top:1px dashed #c3c4c7;}',
 					'#wakalang .wakalang-link-existing-post summary{font-size:13px;font-weight:600;cursor:pointer;}',
 					'#wakalang .wakalang-translation-flag{font-size:16px;line-height:1.4;text-decoration:none;}',
+					'#wakalang .wakalang-translation-needs-update{padding:8px 10px;}',
+					'#wakalang .wakalang-translation-needs-update__badge{display:inline-block;padding:1px 6px;border-radius:3px;background:#fcf0c8;color:#4f3500;font-size:11px;font-weight:600;line-height:1.5;text-transform:uppercase;}',
 				)
 			)
 		);

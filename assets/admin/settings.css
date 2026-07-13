@@ -1,0 +1,15 @@
+/**
+ * WakaLang settings screen — Settings-specific rules only.
+ *
+ * The shared sidebar/card shell (`.wakalang-shell__*`) lives in
+ * `assets/admin/admin-header.css` (enqueued on every WakaLang screen). This file
+ * holds only what is specific to the Settings screen. Logical properties are used
+ * so anything here mirrors correctly under RTL from this single file (no
+ * `-rtl.css` is generated and no wp_style_add_data( 'rtl', 'replace' ) is
+ * registered). Colours are core WordPress admin tokens only.
+ */
+
+/* Keep the menu-assignment deep-link anchor clear of the sticky admin bar. */
+#wakalang_menus_section {
+	scroll-margin-block-start: 40px;
+}

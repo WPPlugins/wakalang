@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.2.6
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ The free plugin is complete for manual multilingual publishing and makes no exte
 * Register the languages your site offers (code, locale, names, URL prefix, default).
 * URL-prefix routing: every page is reachable under each language prefix (`/en/…`, `/ja/…`), with the prefix as the single source of truth for the active language.
 * A language switcher with automatic header/footer placement, an editor block, the `[wakalang_switcher]` shortcode, and the `wakalang_language_switcher()` template function — with optional flags rendered as Unicode emoji (no external requests).
-* `hreflang` alternate links (and an optional `x-default`) for translated content.
+* `hreflang` alternate links (and an optional `x-default`) for translated content. If `x_default_url` is left empty, WakaLang derives it from the current page's default-language URL.
 * Internal links, menu links, the site/home link, and block-theme (FSE) navigation all keep the current language's URL prefix.
 * Link posts, pages, and taxonomy terms into translation groups from a post or term editor, and create draft translations.
 * Archive, search, RSS/Atom feeds, and the core `wp-sitemap.xml` are scoped to the current language.
@@ -64,9 +64,13 @@ Add your languages under **WakaLang → Languages**, set the default language, c
 
 Flush rewrite rules from **WakaLang → Tools**, clear page/object/CDN caches, and confirm you are viewing a URL with the expected language prefix.
 
+= Why is my theme or plugin interface text still in English? =
+
+WakaLang translates your content, URLs, and the two core site strings (site title and tagline). It does not scan or translate the gettext strings built into themes and plugins (button labels, widget titles, form messages). Install a WordPress language pack for each language under **Settings → General** to translate those automatically. For strings without an official translation, hand-edit them with a dedicated string-translation plugin such as Loco Translate — a complementary tool that WakaLang never installs or changes for you. WakaLang and Loco Translate share the work rather than duplicating it.
+
 = Can I use WakaLang with my theme or cache plugin? =
 
-Yes in normal setups. Clear caches after changing URL, menu, or switcher settings. If a problem appears, temporarily disable optimization plugins or switch themes to isolate the conflict.
+Yes in normal setups. If root browser-language detection is enabled, exclude the bare site root (`/`) from full-page caching, host cache, and CDN cache, or turn that detection off in **WakaLang → Settings**. Prefixed URLs such as `/en/` and `/ja/` remain safe to cache normally because the URL prefix is the language source of truth. Clear caches after changing URL, menu, or switcher settings.
 
 = What is the difference between Free and Pro? =
 
@@ -79,6 +83,10 @@ Use the WordPress.org support forum for WakaLang Free. Do not post license keys,
 = Does WakaLang Free send my content anywhere? =
 
 No. WakaLang Free makes no external network calls, does not use a CDN, does not include telemetry, and does not perform license checks.
+
+= What does WakaLang intentionally not do? =
+
+To stay lightweight, WakaLang does not include a visual front-end translation editor, a full theme/plugin string-scanning panel, media/attachment translation, translated or shared slugs, per-language domains or subdomains, WooCommerce or page-builder specific integrations, translation-agency workflows, multisite language networks, or a visitor-facing machine-translation widget. The URL prefix stays the source of truth for the current language, WordPress slugs stay canonical, and no translation credits are sold.
 
 == Screenshots ==
 
@@ -102,6 +110,10 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.3.0 =
+* Declarative content schema: extensions can now declare, per post meta key and block attribute, whether a value should be copied, translated manually, or ignored when a translation draft is created — through the `wakalang_content_schema` filter or a theme's `wpml-config.xml`. Unknown or unsafe declarations are ignored and reported, secret/authentication meta is never copied, and with nothing declared the existing draft behavior is unchanged. See docs/HOOKS.md.
+* hreflang `x-default` now auto-derives from the current page's default-language URL when `x_default_url` is left empty and `enable_x_default` is on. Sites that explicitly set `x_default_url` keep the previous fixed-URL behavior.
 
 = 0.2.6 =
 * Block themes: assign a different navigation per language for each navigation your site uses. Header and footer (or any separate Navigation blocks) can now each be mapped independently — on a non-default-language page the navigation you chose for that language is shown in its place. Configure it under WakaLang → Settings → Navigation menus, where each navigation your site references appears as its own row; the default language keeps the original.

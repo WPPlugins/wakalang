@@ -17,6 +17,9 @@ use WakaLang\Admin\SeoMetaBox;
 use WakaLang\Admin\SettingsPage;
 use WakaLang\Admin\TermTranslationFields;
 use WakaLang\Admin\ToolsPage;
+use WakaLang\Admin\TranslationCandidateSearchController;
+use WakaLang\Admin\TranslationHubPage;
+use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Api\ExtensionApi;
 use WakaLang\Blocks\LanguageSwitcherBlock;
 use WakaLang\Frontend\BlockLinkFilter;
@@ -31,6 +34,7 @@ use WakaLang\Frontend\NavigationRefFilter;
 use WakaLang\Frontend\QueryLanguageFilter;
 use WakaLang\Frontend\RedirectController;
 use WakaLang\Frontend\SitemapLanguageFilter;
+use WakaLang\Frontend\StaticPageFilter;
 use WakaLang\Frontend\StringTranslationFilter;
 use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\MenuLocations;
@@ -40,11 +44,13 @@ use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Infrastructure\StringTranslations;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Integrations\MarkdownRendererIntegration;
 use WakaLang\Language\BrowserLanguageDetector;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Rest\LanguagesController;
+use WakaLang\Rest\PostTranslationsField;
 use WakaLang\Routing\FallbackResolver;
 use WakaLang\Routing\LinkLocalizer;
 use WakaLang\Routing\UrlBuilder;
@@ -54,13 +60,18 @@ use WakaLang\Seo\SeoMetaRenderer;
 use WakaLang\Seo\SeoMetaRepository;
 use WakaLang\Translation\CategoryPickerFilter;
 use WakaLang\Translation\CoverageReport;
+use WakaLang\Translation\TranslationCandidateFinder;
 use WakaLang\Translation\OrphanScanner;
 use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\PostDeletionHandler;
 use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\PostTermSync;
 use WakaLang\Translation\RestCategorySync;
+use WakaLang\Translation\StaticFrontPageCoverage;
 use WakaLang\Translation\TermDeletionHandler;
+use WakaLang\Translation\TranslationFreshnessTracker;
+use WakaLang\Translation\TranslationHubMatrix;
+use WakaLang\Translation\TranslationHubQuery;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
 use WakaLang\Translation\TranslationUrlFilter;
@@ -113,6 +124,13 @@ class Plugin {
 	private $translations;
 
 	/**
+	 * Declarative content-schema registry (lazily built).
+	 *
+	 * @var \WakaLang\Schema\ContentSchemaRegistry
+	 */
+	private $content_schema;
+
+	/**
 	 * The booted instance, or null before boot().
 	 *
 	 * @return self|null
@@ -153,6 +171,8 @@ class Plugin {
 		// Invalidate the WP posts query cache when a translation group changes, so
 		// a persistent object cache never serves a stale language-filtered listing.
 		( new PostsCacheInvalidator() )->register();
+		$freshness_tracker = new TranslationFreshnessTracker( $this->translations, $this->repository );
+		$freshness_tracker->register();
 
 		// Add-on entry point.
 		( new ExtensionApi() )->init();
@@ -227,6 +247,12 @@ class Plugin {
 		add_action( 'init', array( new BlockLinkFilter( $localizer, $this->context ), 'register' ) );
 		add_action( 'init', array( new HomeUrlFilter( $localizer, $this->context ), 'register' ) );
 
+		// Resolve a static front page (show_on_front=page) / posts page to the
+		// current language's translation, so the language home actually renders
+		// translated content instead of always the default language's page
+		// (Issue #222). Self-guards to front-end requests inside register().
+		add_action( 'init', array( new StaticPageFilter( $this->repository, $parser, $translation_resolver, $builder ), 'register' ) );
+
 		// Show the language's own nav menu at each theme location on non-default
 		// requests (Issue #185). Runs at priority 20 (after MenuFilter's URL
 		// localization at 10) and self-guards to front-end requests in register().
@@ -260,9 +286,34 @@ class Plugin {
 
 		// Diagnostics services, shared by the AI-native surface, the WP-CLI doctor
 		// command and the Tools screen.
-		$coverage = new CoverageReport( $wpdb, Database::table( $wpdb ), $this->repository );
-		$orphans  = new OrphanScanner( $this->translations );
-		$health   = new Diagnostics\HealthReport( $coverage, $orphans, $this->repository );
+		$coverage          = new CoverageReport( $wpdb, Database::table( $wpdb ), $this->repository );
+		$orphans           = new OrphanScanner( $this->translations );
+		$static_front_page = new StaticFrontPageCoverage( $translation_resolver, $this->repository );
+		$health            = new Diagnostics\HealthReport( $coverage, $orphans, $this->repository, $static_front_page );
+
+		// SEO output consistency diagnostic (issue #289): a front-end probe observes
+		// the page's real canonical / OG / Twitter / Schema output (output-buffering
+		// wp_head — no external request) and records, per language, whether it matches
+		// the current language into a store the Doctor's SEO check reads. Registered on
+		// wp_head; self-guards to the front end and re-observes each language at most
+		// once per interval.
+		// Registered on template_redirect (not the init + self-guard convention the
+		// sibling front-end filters use) because the probe only ever runs on the
+		// front end and template_redirect is the earliest front-end-only hook that
+		// still precedes wp_head, where it installs its capture.
+		$seo_store = new Seo\SeoConsistencyStore();
+		add_action(
+			'template_redirect',
+			array(
+				new Seo\SeoConsistencyProbe( $this->context, $this->repository, $builder, $seo_store ),
+				'register',
+			)
+		);
+
+		// Multilingual Doctor (issue #286): the rule engine over the same read-only
+		// sources, shared by the ability, the WP-CLI doctor, the Tools screen and
+		// WordPress Site Health so every surface reports identical findings.
+		$doctor = Diagnostics\DoctorFactory::create( $this->repository, $options, $orphans, $static_front_page, $menu_locations, $navigation_refs, $seo_store );
 
 		// REST API (namespace wakalang/v1). Self-register on rest_api_init. Only the
 		// theme-facing language registry stays a custom controller; the agent
@@ -271,9 +322,29 @@ class Plugin {
 		// controllers are needed (docs/AI_NATIVE.md §9 REST unification).
 		( new LanguagesController( $this->repository ) )->register();
 
+		// Public Translation Graph field (issue #287): projects each post's language
+		// and its publicly-viewable translation siblings (language / id / URL) onto
+		// the core post REST responses, so a headless / external front end reads the
+		// language switcher from first-party data. Read-only, leak-free (drafts /
+		// private never surface) and cacheable; URLs come from the guard-protected
+		// `wakalang_translate_post_url` filter (TranslationResolver + URL-prefix
+		// SSOT), never a fabricated fallback.
+		( new PostTranslationsField(
+			$this->translations,
+			$this->repository,
+			new TranslatablePostTypes( $options )
+		) )->register();
+
 		// Shared services for the agent-operable surfaces (abilities + WP-CLI).
-		$draft_service     = new Application\TranslationDraftService( $this->translations, $this->repository );
+		// The content-schema registry (issue #288) resolves, via the
+		// `wakalang_content_schema` filter and any discovered wpml-config.xml, which
+		// post meta / block attributes are copied vs translated when a draft is
+		// scaffolded. It builds lazily (a ContentSchemaProvider) so the filter is read
+		// only when a draft is first created — well after every add-on has loaded —
+		// never eagerly here at boot.
+		$draft_service     = new Application\TranslationDraftService( $this->translations, $this->repository, $post_term_sync, $this->content_schema() );
 		$settings_transfer = new SettingsTransfer( $options );
+		$assignment        = new DefaultLanguageAssignmentService( $this->translations, $this->repository );
 
 		// Migration importers (Polylang / WPML → WakaLang). Local only, no external
 		// communication; each source self-detects, so the abilities/CLI/Tools
@@ -284,6 +355,13 @@ class Plugin {
 			new Migration\WpmlReader( $wpdb ),
 		);
 
+		// Migration Cutover Guard (issue #285): extends the plan above with a
+		// URL diff, source-data integrity findings, a redirect CSV, and a
+		// settings/language backup + restore around the actual write. Wired
+		// unconditionally (like Migrator) — CutoverGuard::preflight() itself
+		// reports `available: false` for a source that is not detected.
+		$cutover_guard = new Migration\CutoverGuard( $migrator, $this->repository, $options );
+
 		// AI-native surface: register WordPress Abilities (WP 6.9+; a no-op on older
 		// core). Thin adapters over the same services as the REST/admin paths; the
 		// optional, never-bundled wordpress/mcp-adapter bridges them to MCP. See
@@ -292,28 +370,65 @@ class Plugin {
 			array(
 				array( new Abilities\LanguageAbilities( $this->repository ), 'register' ),
 				array( new Abilities\SettingsAbilities( $options ), 'register' ),
-				array( new Abilities\DiagnosticsAbilities( $health ), 'register' ),
+				array( new Abilities\DiagnosticsAbilities( $health, $doctor ), 'register' ),
 				array( new Abilities\TranslationAbilities( $this->translations, $translation_resolver, $draft_service, $this->repository ), 'register' ),
 				array( new Abilities\SeoMetaAbilities( $seo_meta ), 'register' ),
 				array( new Abilities\ConfigTransferAbilities( $settings_transfer ), 'register' ),
+				array( new Abilities\DefaultLanguageAssignmentAbilities( $assignment ), 'register' ),
 				array( new Abilities\MigrationAbilities( $migrator, $migration_sources ), 'register' ),
 			)
 		) )->register();
 
 		// WP-CLI: config/diagnostic + write commands (`wp wakalang …`). Self-guards to
 		// a WP-CLI context; works on the WP 6.4 floor (no Abilities API needed).
-		( new Cli\CliBootstrap( $this->repository, $options, $health, $this->translations, $translation_resolver, $draft_service, $seo_meta, $settings_transfer, $migrator, $migration_sources ) )->register();
+		( new Cli\CliBootstrap( $this->repository, $options, $health, $doctor, $this->translations, $translation_resolver, $draft_service, $seo_meta, $settings_transfer, $assignment, $migrator, $migration_sources, $cutover_guard ) )->register();
 
 		// Advertise core feature flags.
 		add_filter( 'wakalang_available_features', array( $this, 'register_core_features' ) );
 
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( Database::class, 'maybe_upgrade' ) );
+			( new Admin\AdminAssets() )->init();
 			( new Admin\PluginLinks() )->init();
 			( new Admin\LanguagesPage( $this->repository ) )->init();
 			( new SettingsPage( $options, $this->repository, $menu_locations, $navigation_refs, new NavigationRefDetector() ) )->init();
 			( new Admin\GuidePage( $options ) )->init();
 			( new Admin\MenuAssignmentNotice( $this->repository, $menu_locations ) )->register();
+
+			// Shared by the Safe Start wizard's content-count scan below and the
+			// editor meta-box wiring further down.
+			$translatable_post_types = new TranslatablePostTypes( $options );
+
+			// Translation Hub (issue #284): a content x language operations matrix
+			// bundling Coverage-style status with the create-translation/edit
+			// actions the post-editor meta box already exposes.
+			$translation_hub_matrix = new TranslationHubMatrix(
+				new TranslationHubQuery( $wpdb, Database::table( $wpdb ), $this->repository, $translatable_post_types ),
+				$this->translations,
+				$this->repository
+			);
+			( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types ) )->init();
+
+			// Safe Start setup wizard (issue #283): read-only site inspection, a
+			// write-plan preview with warnings, and the confirmed write step, plus
+			// a dismissible activation notice pointing at it. Reuses the migration
+			// readers above to warn about another active multilingual plugin.
+			$wizard_state   = new Onboarding\WizardState();
+			$site_inspector = new Onboarding\SiteInspector(
+				$this->repository,
+				$options,
+				$static_front_page,
+				new NavigationRefDetector(),
+				new Onboarding\PluginConflictDetector( $migration_sources ),
+				$translatable_post_types
+			);
+			( new Admin\SetupWizardPage(
+				$site_inspector,
+				new Onboarding\WizardPlanner(),
+				new Onboarding\WizardApplier( $this->repository, $options, $wizard_state ),
+				$wizard_state
+			) )->init();
+			( new Admin\SetupWizardNotice( $wizard_state ) )->register();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
 			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses ) )->register();
 
@@ -324,7 +439,7 @@ class Plugin {
 			// below — so there is no duplicate standalone box and no split
 			// registration path to drift out of sync.
 			$post_categories   = new PostCategoryMetaBox( $this->translations, $this->repository );
-			$post_translations = new PostTranslationMetaBox( $this->translations, $this->repository, $draft_service );
+			$post_translations = new PostTranslationMetaBox( $this->translations, $this->repository, $draft_service, $translatable_post_types );
 			$post_seo          = new SeoMetaBox( $seo_meta );
 			add_action( 'save_post', array( $post_categories, 'save' ) );
 			add_action( 'admin_enqueue_scripts', array( $post_categories, 'enqueue_assets' ) );
@@ -332,6 +447,10 @@ class Plugin {
 			add_action( 'admin_post_' . PostTranslationMetaBox::CREATE_ACTION, array( $post_translations, 'handle_create_translation' ) );
 			add_action( 'admin_post_' . PostTranslationMetaBox::UNLINK_ACTION, array( $post_translations, 'handle_unlink_translation' ) );
 			add_action( 'save_post', array( $post_seo, 'save' ) );
+			add_action( 'admin_enqueue_scripts', array( $post_translations, 'enqueue_assets' ) );
+			( new TranslationCandidateSearchController(
+				new TranslationCandidateFinder( $this->translations, $this->repository, $translatable_post_types )
+			) )->register();
 			( new Admin\EditorMetaBox( $post_translations, $post_categories, $post_seo ) )->register();
 			( new TermTranslationFields( $this->translations, $this->repository ) )->register();
 			( new ToolsPage(
@@ -340,9 +459,15 @@ class Plugin {
 				$this->repository,
 				new StringTranslations(),
 				$coverage,
-				$migrator,
-				$migration_sources
+				$assignment,
+				$cutover_guard,
+				$migration_sources,
+				$doctor
 			) )->init();
+
+			// Surface the Multilingual Doctor findings on WordPress Site Health
+			// (issue #286). Admin-only; the filters only fire on the health screen.
+			( new Diagnostics\SiteHealth( $doctor ) )->register();
 		}
 	}
 
@@ -389,6 +514,24 @@ class Plugin {
 	 */
 	public function translations() {
 		return $this->translations;
+	}
+
+	/**
+	 * The declarative content-schema registry (a lazily-built provider).
+	 *
+	 * Instantiated on first access — never null — so callers always resolve the
+	 * true schema (filter + wpml-config) rather than a stand-in default. The
+	 * registry itself memoizes its build, so the filter is still read only once,
+	 * on first consumption.
+	 *
+	 * @return \WakaLang\Schema\ContentSchemaRegistry
+	 */
+	public function content_schema() {
+		if ( null === $this->content_schema ) {
+			$this->content_schema = new Schema\ContentSchemaRegistry();
+		}
+
+		return $this->content_schema;
 	}
 
 	/**

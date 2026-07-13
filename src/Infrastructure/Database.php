@@ -113,6 +113,9 @@ class Database {
   language_code varchar(20) NOT NULL,
   source_language_code varchar(20) DEFAULT NULL,
   translation_status varchar(20) NOT NULL DEFAULT 'manual',
+  content_hash char(64) DEFAULT NULL,
+  needs_update tinyint(1) NOT NULL DEFAULT 0,
+  needs_update_since datetime DEFAULT NULL,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
@@ -120,6 +123,7 @@ class Database {
   UNIQUE KEY group_language_unique (group_id,language_code,object_type),
   KEY group_id (group_id),
   KEY language_code (language_code),
+  KEY freshness_lookup (object_type,language_code,needs_update),
   KEY object_lookup (object_type,object_subtype,language_code)
 ) {$collate};";
 	}

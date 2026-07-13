@@ -18,6 +18,13 @@ defined( 'ABSPATH' ) || exit;
  * POST handling, so extracting it shrinks the Tools screen without touching its
  * action dispatch. The drill-down URL keeps using {@see ToolsPage::PAGE_SLUG} so
  * the screen address is unchanged.
+ *
+ * ## Role split with the Translation Hub (issue #284)
+ * This panel stays the quick, cheap-to-load "how many are left" summary (one
+ * COUNT query per language, untranslated/needs-update only).
+ * {@see TranslationHubPage} is the fuller operations view: every post type,
+ * every status, and the create-translation/edit actions in place. This panel
+ * links out to it rather than growing into it.
  */
 class ToolsCoveragePanel {
 
@@ -54,6 +61,7 @@ class ToolsCoveragePanel {
 		<h2><?php esc_html_e( 'Translation coverage', 'wakalang' ); ?></h2>
 		<p class="description">
 			<?php esc_html_e( 'Published posts and pages in the default language that have no translation yet. Use this to track manual translation progress.', 'wakalang' ); ?>
+			<a href="<?php echo esc_url( $this->hub_url() ); ?>"><?php esc_html_e( 'Open the Translation Hub for the full matrix.', 'wakalang' ); ?></a>
 		</p>
 		<?php
 
@@ -68,12 +76,15 @@ class ToolsCoveragePanel {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only report filter (GET).
 		$selected = isset( $_GET['wakalang_coverage'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_coverage'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only report filter (GET).
+		$selected_stale = isset( $_GET['wakalang_coverage_stale'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_coverage_stale'] ) ) : '';
 		?>
 		<table class="widefat striped" style="max-width:40em;">
 			<thead>
 				<tr>
 					<th scope="col"><?php esc_html_e( 'Language', 'wakalang' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Untranslated', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Needs update', 'wakalang' ); ?></th>
 					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'wakalang' ); ?></span></th>
 				</tr>
 			</thead>
@@ -83,11 +94,19 @@ class ToolsCoveragePanel {
 					<tr>
 						<th scope="row"><?php echo esc_html( $row['language']->display_name() ); ?></th>
 						<td><?php echo esc_html( number_format_i18n( (int) $row['count'] ) ); ?></td>
+						<td><?php echo esc_html( number_format_i18n( (int) $row['needs_update_count'] ) ); ?></td>
 						<td>
 							<?php if ( (int) $row['count'] > 0 ) : ?>
 								<a href="<?php echo esc_url( $this->url( $code ) ); ?>"><?php esc_html_e( 'View untranslated', 'wakalang' ); ?></a>
+								·
+								<a href="<?php echo esc_url( $this->hub_url( $code, 'untranslated' ) ); ?>"><?php esc_html_e( 'Open in Hub', 'wakalang' ); ?></a>
 							<?php else : ?>
 								<span class="description"><?php esc_html_e( 'All translated', 'wakalang' ); ?></span>
+							<?php endif; ?>
+							<?php if ( (int) $row['needs_update_count'] > 0 ) : ?>
+								<br /><a href="<?php echo esc_url( $this->stale_url( $code ) ); ?>"><?php esc_html_e( 'View needs update', 'wakalang' ); ?></a>
+								·
+								<a href="<?php echo esc_url( $this->hub_url( $code, 'needs_update' ) ); ?>"><?php esc_html_e( 'Open in Hub', 'wakalang' ); ?></a>
 							<?php endif; ?>
 						</td>
 					</tr>
@@ -103,6 +122,10 @@ class ToolsCoveragePanel {
 		foreach ( $summary as $row ) {
 			if ( '' !== $selected && $row['language']->code() === $selected ) {
 				$this->render_detail( $row['language'], (int) $row['count'] );
+				break;
+			}
+			if ( '' !== $selected_stale && $row['language']->code() === $selected_stale ) {
+				$this->render_stale_detail( $row['language'], (int) $row['needs_update_count'] );
 				break;
 			}
 		}
@@ -143,24 +166,76 @@ class ToolsCoveragePanel {
 		?>
 		<ul class="ul-disc">
 			<?php foreach ( $rows as $row ) : ?>
-				<?php
-				$post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
-				$title   = isset( $row['post_title'] ) && '' !== $row['post_title']
-					? (string) $row['post_title']
-					: __( '(no title)', 'wakalang' );
-				$edit    = get_edit_post_link( $post_id );
-				?>
-				<li>
-					<?php if ( $edit ) : ?>
-						<a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( $title ); ?></a>
-					<?php else : ?>
-						<?php echo esc_html( $title ); ?>
-					<?php endif; ?>
-				</li>
+				<?php $this->render_post_row( $row ); ?>
 			<?php endforeach; ?>
 		</ul>
 		<?php
 		$this->render_pagination( $code, $current, $pages );
+	}
+
+	/**
+	 * Render translations marked as needing update for one language.
+	 *
+	 * @param \WakaLang\Language\Language $language Reportable target language.
+	 * @param int                         $total    Needs-update count.
+	 * @return void
+	 */
+	private function render_stale_detail( $language, $total ) {
+		$code  = $language->code();
+		$pages = (int) max( 1, (int) ceil( $total / CoverageReport::PER_PAGE ) );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only paging value (GET); coerced to a bounded integer.
+		$current = isset( $_GET['coverage_paged'] ) ? max( 1, (int) $_GET['coverage_paged'] ) : 1;
+		$current = min( $current, $pages );
+		$offset  = ( $current - 1 ) * CoverageReport::PER_PAGE;
+
+		$rows = $this->coverage->list_needs_update_for( $code, CoverageReport::PER_PAGE, $offset );
+		?>
+		<h3>
+			<?php
+			printf(
+				/* translators: %s: language name. */
+				esc_html__( 'Translations needing update in %s', 'wakalang' ),
+				esc_html( $language->display_name() )
+			);
+			?>
+		</h3>
+		<?php if ( empty( $rows ) ) : ?>
+			<p class="description"><?php esc_html_e( 'No translations need update.', 'wakalang' ); ?></p>
+			<?php
+			return;
+		endif;
+		?>
+		<ul class="ul-disc">
+			<?php foreach ( $rows as $row ) : ?>
+				<?php $this->render_post_row( $row ); ?>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+		$this->render_pagination( $code, $current, $pages, true );
+	}
+
+	/**
+	 * Render one post row for coverage drill-down lists.
+	 *
+	 * @param array<string,mixed> $row Post row.
+	 * @return void
+	 */
+	private function render_post_row( array $row ) {
+		$post_id = isset( $row['ID'] ) ? (int) $row['ID'] : 0;
+		$title   = isset( $row['post_title'] ) && '' !== $row['post_title']
+			? (string) $row['post_title']
+			: __( '(no title)', 'wakalang' );
+		$edit    = get_edit_post_link( $post_id );
+		?>
+		<li>
+			<?php if ( $edit ) : ?>
+				<a href="<?php echo esc_url( $edit ); ?>"><?php echo esc_html( $title ); ?></a>
+			<?php else : ?>
+				<?php echo esc_html( $title ); ?>
+			<?php endif; ?>
+		</li>
+		<?php
 	}
 
 	/**
@@ -169,9 +244,10 @@ class ToolsCoveragePanel {
 	 * @param string $code    Target language code.
 	 * @param int    $current Current page (1-based).
 	 * @param int    $pages   Total page count.
+	 * @param bool   $stale   Whether to link to the needs-update drill-down.
 	 * @return void
 	 */
-	private function render_pagination( $code, $current, $pages ) {
+	private function render_pagination( $code, $current, $pages, $stale = false ) {
 		if ( $pages < 2 ) {
 			return;
 		}
@@ -180,7 +256,7 @@ class ToolsCoveragePanel {
 		if ( $current > 1 ) {
 			printf(
 				'<a class="button" href="%s">%s</a> ',
-				esc_url( $this->url( $code, $current - 1 ) ),
+				esc_url( $stale ? $this->stale_url( $code, $current - 1 ) : $this->url( $code, $current - 1 ) ),
 				esc_html__( '&larr; Previous', 'wakalang' )
 			);
 		}
@@ -194,7 +270,7 @@ class ToolsCoveragePanel {
 		if ( $current < $pages ) {
 			printf(
 				'<a class="button" href="%s">%s</a>',
-				esc_url( $this->url( $code, $current + 1 ) ),
+				esc_url( $stale ? $this->stale_url( $code, $current + 1 ) : $this->url( $code, $current + 1 ) ),
 				esc_html__( 'Next &rarr;', 'wakalang' )
 			);
 		}
@@ -216,5 +292,43 @@ class ToolsCoveragePanel {
 		}
 
 		return add_query_arg( $args, menu_page_url( ToolsPage::PAGE_SLUG, false ) );
+	}
+
+	/**
+	 * The Tools-screen URL for a language's needs-update drill-down.
+	 *
+	 * @param string $code Target language code.
+	 * @param int    $page Page number (omitted when 1).
+	 * @return string
+	 */
+	private function stale_url( $code, $page = 1 ) {
+		$args = array( 'wakalang_coverage_stale' => $code );
+
+		if ( $page > 1 ) {
+			$args['coverage_paged'] = (int) $page;
+		}
+
+		return add_query_arg( $args, menu_page_url( ToolsPage::PAGE_SLUG, false ) );
+	}
+
+	/**
+	 * The Translation Hub screen URL, optionally pre-filtered to a language and
+	 * status so a summary row's drill-down links open the same view there.
+	 *
+	 * @param string $code   Target language code, or '' for no language filter.
+	 * @param string $status Status filter ('untranslated'/'needs_update'), or ''.
+	 * @return string
+	 */
+	private function hub_url( $code = '', $status = '' ) {
+		$args = array();
+
+		if ( '' !== $code ) {
+			$args['language'] = $code;
+		}
+		if ( '' !== $status ) {
+			$args['status'] = $status;
+		}
+
+		return add_query_arg( $args, menu_page_url( TranslationHubPage::PAGE_SLUG, false ) );
 	}
 }

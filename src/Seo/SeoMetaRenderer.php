@@ -7,6 +7,9 @@
 
 namespace WakaLang\Seo;
 
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatablePostTypes;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -22,12 +25,21 @@ class SeoMetaRenderer {
 	private $repository;
 
 	/**
+	 * Translatable post types.
+	 *
+	 * @var TranslatablePostTypes
+	 */
+	private $translatable_post_types;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param SeoMetaRepository $repository Metadata repository.
+	 * @param SeoMetaRepository          $repository Metadata repository.
+	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
 	 */
-	public function __construct( SeoMetaRepository $repository ) {
-		$this->repository = $repository;
+	public function __construct( SeoMetaRepository $repository, TranslatablePostTypes $translatable_post_types = null ) {
+		$this->repository              = $repository;
+		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new Options() );
 	}
 
 	/**
@@ -108,7 +120,7 @@ class SeoMetaRenderer {
 	 * @return int
 	 */
 	private function queried_post_id() {
-		if ( ! function_exists( 'is_singular' ) || ! is_singular( array( 'post', 'page' ) ) ) {
+		if ( ! function_exists( 'is_singular' ) || ! is_singular( $this->translatable_post_types->all() ) ) {
 			return 0;
 		}
 

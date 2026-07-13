@@ -108,7 +108,9 @@ class LanguagesPage {
 		} elseif ( 'remove' === $action ) {
 			$this->repository->replace_all( $this->apply_remove( $this->current_rows() ) );
 		} elseif ( 'set_default' === $action ) {
-			$this->repository->replace_all( $this->apply_set_default( $this->current_rows() ) );
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
+			$code = isset( $_POST['code'] ) ? sanitize_key( wp_unslash( $_POST['code'] ) ) : '';
+			$this->repository->set_default( $code );
 		}
 
 		// Language prefixes changed — refresh rewrite rules.
@@ -147,7 +149,8 @@ class LanguagesPage {
 		$languages = $this->repository->all();
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'WakaLang — Languages', 'wakalang' ); ?></h1>
+			<?php ( new AdminHeader() )->render( self::MENU_SLUG ); ?>
+			<h1><?php esc_html_e( 'Languages', 'wakalang' ); ?></h1>
 
 			<?php if ( isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 				<div class="notice notice-success is-dismissible">
@@ -165,6 +168,10 @@ class LanguagesPage {
 					<p><?php echo esc_html( $error_text ); ?></p>
 				</div>
 			<?php endif; ?>
+
+			<hr class="wp-header-end" />
+
+			<div class="wakalang-shell__content">
 
 			<table class="widefat striped">
 				<thead>
@@ -227,6 +234,7 @@ class LanguagesPage {
 				</table>
 				<?php submit_button( __( 'Add language', 'wakalang' ) ); ?>
 			</form>
+			</div>
 		</div>
 		<?php
 	}
@@ -329,26 +337,5 @@ class LanguagesPage {
 				}
 			)
 		);
-	}
-
-	/**
-	 * Mark a language as the site default.
-	 *
-	 * @param array<int,array<string,mixed>> $languages Current rows.
-	 * @return array<int,array<string,mixed>>
-	 */
-	private function apply_set_default( array $languages ) {
-		$code = isset( $_POST['code'] ) ? sanitize_key( wp_unslash( $_POST['code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatching here.
-
-		foreach ( $languages as $index => $row ) {
-			$is_target                         = isset( $row['code'] ) && $row['code'] === $code;
-			$languages[ $index ]['is_default'] = $is_target;
-
-			if ( $is_target ) {
-				$languages[ $index ]['enabled'] = true;
-			}
-		}
-
-		return $languages;
 	}
 }

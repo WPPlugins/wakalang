@@ -173,8 +173,24 @@ class RedirectController {
 			return;
 		}
 
+		$this->send_root_negotiation_cache_headers();
 		wp_safe_redirect( $target, 302 );
 		exit;
+	}
+
+	/**
+	 * Prevent shared caches from storing a visitor-specific root negotiation.
+	 *
+	 * @return void
+	 */
+	private function send_root_negotiation_cache_headers() {
+		if ( headers_sent() ) {
+			return;
+		}
+
+		nocache_headers();
+		header( 'Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private', true );
+		header( 'Vary: Accept-Language, Cookie', false );
 	}
 
 	/**

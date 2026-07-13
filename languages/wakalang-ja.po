@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: WakaLang\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wakalang\n"
-"POT-Creation-Date: 2026-06-29T00:34:59+00:00\n"
+"POT-Creation-Date: 2026-07-11T03:21:01+00:00\n"
 "PO-Revision-Date: 2026-06-17 00:00+0000\n"
 "Last-Translator: Wakalab <support@wakalab.dev>\n"
 "Language-Team: Japanese\n"
@@ -19,8 +19,8 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: wakalang.php src/Abilities/AbilityRegistrar.php:117
-#: src/Admin/EditorMetaBox.php:73 src/Admin/LanguagesPage.php:59
-#: src/Admin/LanguagesPage.php:60
+#: src/Admin/AdminHeader.php:122 src/Admin/EditorMetaBox.php:84
+#: src/Admin/LanguagesPage.php:59 src/Admin/LanguagesPage.php:60
 msgid "WakaLang"
 msgstr "WakaLang"
 
@@ -82,6 +82,24 @@ msgstr "設定が指定されていません。"
 #: src/Abilities/ConfigTransferAbilities.php:128
 msgid "The configuration was not a valid WakaLang export."
 msgstr "この設定は WakaLang の有効なエクスポートデータではありません。"
+
+#: src/Abilities/DefaultLanguageAssignmentAbilities.php:56
+msgid "Assign the default language to existing content"
+msgstr "既存コンテンツにデフォルト言語を割り当てる"
+
+#: src/Abilities/DefaultLanguageAssignmentAbilities.php:57
+msgid ""
+"Preview or assign the default language to published posts that do not have a "
+"WakaLang language row yet. This tags existing content; it does not translate "
+"content."
+msgstr ""
+"WakaLang の言語行がまだない公開済み投稿に、デフォルト言語をプレビューまたは割"
+"り当てます。これは既存コンテンツにタグ付けするだけで、コンテンツは翻訳しませ"
+"ん。"
+
+#: src/Abilities/DefaultLanguageAssignmentAbilities.php:66
+msgid "Preview without writing (default true)."
+msgstr "書き込まずにプレビューします（既定: true）。"
 
 #: src/Abilities/DiagnosticsAbilities.php:67
 msgid "Diagnose multilingual health"
@@ -244,18 +262,38 @@ msgid ""
 "Resolve an object's translation in a target language to its post id and URL."
 msgstr "オブジェクトの対象言語での翻訳を、その投稿 ID と URL に解決します。"
 
-#: src/Admin/EditorMetaBox.php:90 src/Admin/PostListLanguageFlags.php:145
-#: src/Admin/PostListLanguageFlags.php:150
-#: src/Admin/TermTranslationFields.php:116
-#: src/Admin/TermTranslationFields.php:121
+#: src/Admin/AdminHeader.php:42 src/Admin/LanguagesPage.php:72
+#: src/Admin/LanguagesPage.php:73 src/Admin/LanguagesPage.php:151
+msgid "Languages"
+msgstr "言語"
+
+#: src/Admin/AdminHeader.php:47 src/Admin/PluginLinks.php:49
+#: src/Admin/SettingsPage.php:164 src/Admin/SettingsPage.php:467
+msgid "Settings"
+msgstr "設定"
+
+#: src/Admin/AdminHeader.php:52 src/Admin/GuidePage.php:63
+#: src/Admin/GuidePage.php:86
+msgid "Guide"
+msgstr "ガイド"
+
+#: src/Admin/AdminHeader.php:57 src/Admin/ToolsPage.php:141
+#: src/Admin/ToolsPage.php:424
+msgid "Tools"
+msgstr "ツール"
+
+#: src/Admin/EditorMetaBox.php:101 src/Admin/PostListLanguageFlags.php:168
+#: src/Admin/PostListLanguageFlags.php:173
+#: src/Admin/TermTranslationFields.php:118
+#: src/Admin/TermTranslationFields.php:123
 msgid "Translations"
 msgstr "翻訳"
 
-#: src/Admin/EditorMetaBox.php:97
+#: src/Admin/EditorMetaBox.php:108
 msgid "SEO"
 msgstr "SEO"
 
-#: src/Admin/EditorMetaBox.php:105
+#: src/Admin/EditorMetaBox.php:116
 msgid "Categories"
 msgstr "カテゴリー"
 
@@ -263,15 +301,7 @@ msgstr "カテゴリー"
 msgid "WakaLang Guide"
 msgstr "WakaLang ガイド"
 
-#: src/Admin/GuidePage.php:63
-msgid "Guide"
-msgstr "ガイド"
-
-#: src/Admin/GuidePage.php:85
-msgid "WakaLang — Guide"
-msgstr "WakaLang — ガイド"
-
-#: src/Admin/GuidePage.php:86
+#: src/Admin/GuidePage.php:87
 msgid ""
 "The user manual, FAQ, troubleshooting checklist, and support information "
 "live here inside WordPress."
@@ -279,50 +309,55 @@ msgstr ""
 "ユーザーマニュアル、FAQ、トラブルシュートのチェックリスト、サポート情報は "
 "WordPress 管理画面内のここに集約されています。"
 
-#: src/Admin/GuidePage.php:114 src/Admin/HelpTabs.php:65
+#: src/Admin/GuidePage.php:95
+msgid "WakaLang guide sections"
+msgstr "WakaLang ガイドセクション"
+
+#: src/Admin/GuidePage.php:125 src/Admin/HelpTabs.php:65
 msgid "Getting Started"
 msgstr "はじめに"
 
-#: src/Admin/GuidePage.php:115
+#: src/Admin/GuidePage.php:129
 msgid "Usage"
 msgstr "使い方"
 
-#: src/Admin/GuidePage.php:116
+#: src/Admin/GuidePage.php:133
 msgid "FAQ"
 msgstr "FAQ"
 
-#: src/Admin/GuidePage.php:117 src/Admin/HelpTabs.php:70
+#: src/Admin/GuidePage.php:137 src/Admin/HelpTabs.php:70
 msgid "Troubleshooting"
 msgstr "トラブルシュート"
 
-#: src/Admin/GuidePage.php:118 src/Admin/HelpTabs.php:75
+#: src/Admin/GuidePage.php:141 src/Admin/HelpTabs.php:75
 msgid "Support"
 msgstr "サポート"
 
-#: src/Admin/GuidePage.php:119
+#: src/Admin/GuidePage.php:145
 msgid "Pro"
 msgstr "Pro"
 
-#: src/Admin/GuidePage.php:120 src/Admin/GuidePage.php:354
+#: src/Admin/GuidePage.php:149 src/Admin/GuidePage.php:383
 msgid "System Information"
 msgstr "システム情報"
 
-#: src/Admin/GuidePage.php:178
+#: src/Admin/GuidePage.php:206
 msgid "Start with the smallest working setup"
 msgstr "最小構成で使い始める"
 
-#: src/Admin/GuidePage.php:180
+#: src/Admin/GuidePage.php:208
 msgid ""
 "Open WakaLang → Languages and add every language your site will publish."
-msgstr "WakaLang → Languages を開き、サイトで公開するすべての言語を追加します。"
+msgstr ""
+"WakaLang → Languages を開き、サイトで公開するすべての言語を追加します。"
 
-#: src/Admin/GuidePage.php:181
+#: src/Admin/GuidePage.php:209
 msgid ""
 "Set the default language and confirm each URL prefix, such as /en/ or /ja/."
 msgstr ""
 "デフォルト言語を設定し、/en/ や /ja/ など各 URL プレフィックスを確認します。"
 
-#: src/Admin/GuidePage.php:182
+#: src/Admin/GuidePage.php:210
 msgid ""
 "Open WakaLang → Settings and choose whether the switcher appears in the "
 "header, footer, block, shortcode, or theme template."
@@ -330,7 +365,7 @@ msgstr ""
 "WakaLang → Settings を開き、スイッチャーをヘッダー、フッター、ブロック、"
 "ショートコード、テーマテンプレートのどこに表示するかを選びます。"
 
-#: src/Admin/GuidePage.php:183
+#: src/Admin/GuidePage.php:211
 msgid ""
 "Edit each post, page, or term and assign its language in the WakaLang editor "
 "panel."
@@ -338,7 +373,7 @@ msgstr ""
 "各投稿、固定ページ、タームを編集し、WakaLang の編集パネルで言語を割り当てま"
 "す。"
 
-#: src/Admin/GuidePage.php:184
+#: src/Admin/GuidePage.php:212
 msgid ""
 "Link translated versions into a translation group, then check the front end "
 "under each language prefix."
@@ -346,15 +381,15 @@ msgstr ""
 "翻訳版を翻訳グループにリンクし、各言語プレフィックスのフロント画面を確認しま"
 "す。"
 
-#: src/Admin/GuidePage.php:198
+#: src/Admin/GuidePage.php:226
 msgid "Languages and URLs"
 msgstr "言語と URL"
 
-#: src/Admin/GuidePage.php:200
+#: src/Admin/GuidePage.php:228
 msgid "The URL prefix is the source of truth for the current language."
 msgstr "URL プレフィックスが現在の言語の正本です。"
 
-#: src/Admin/GuidePage.php:201
+#: src/Admin/GuidePage.php:229
 msgid ""
 "Changing language prefixes can require flushing rewrite rules and clearing "
 "caches."
@@ -362,19 +397,21 @@ msgstr ""
 "言語プレフィックスを変更した場合は、リライトルールの再生成とキャッシュ削除が"
 "必要になることがあります。"
 
-#: src/Admin/GuidePage.php:202
+#: src/Admin/GuidePage.php:230
 msgid "The default language keeps the behavior selected in URL mode settings."
 msgstr "デフォルト言語は URL モード設定で選択した動作に従います。"
 
-#: src/Admin/GuidePage.php:206 src/Admin/GuidePage.php:471
+#: src/Admin/GuidePage.php:234 src/Admin/GuidePage.php:500
 msgid "Switcher placement"
 msgstr "スイッチャーの配置"
 
-#: src/Admin/GuidePage.php:208
+#: src/Admin/GuidePage.php:236
 msgid "Use the automatic header or footer placement for site-wide navigation."
-msgstr "サイト全体のナビゲーションには、ヘッダーまたはフッターへの自動配置を使います。"
+msgstr ""
+"サイト全体のナビゲーションには、ヘッダーまたはフッターへの自動配置を使いま"
+"す。"
 
-#: src/Admin/GuidePage.php:209
+#: src/Admin/GuidePage.php:237
 msgid ""
 "Use the Language Switcher block, shortcode, or template function when a "
 "theme-specific position is better."
@@ -382,7 +419,7 @@ msgstr ""
 "テーマ固有の位置に置きたい場合は、Language Switcher ブロック、ショートコー"
 "ド、テンプレート関数を使います。"
 
-#: src/Admin/GuidePage.php:210
+#: src/Admin/GuidePage.php:238
 msgid ""
 "The global switcher toggle hides the switcher without removing blocks or "
 "shortcodes from content."
@@ -390,21 +427,21 @@ msgstr ""
 "グローバルなスイッチャー切り替えは、コンテンツ内のブロックやショートコードを"
 "削除せずにスイッチャーを非表示にします。"
 
-#: src/Admin/GuidePage.php:214
+#: src/Admin/GuidePage.php:242
 msgid "Translations and checks"
 msgstr "翻訳と確認"
 
-#: src/Admin/GuidePage.php:216
+#: src/Admin/GuidePage.php:244
 msgid ""
 "Use the editor panel to assign a language and connect translated versions."
 msgstr "編集パネルで言語を割り当て、翻訳版同士を接続します。"
 
-#: src/Admin/GuidePage.php:217
+#: src/Admin/GuidePage.php:245
 msgid ""
 "Use WakaLang → Tools to check translation coverage and maintenance status."
 msgstr "翻訳カバレッジと保守状態の確認には WakaLang → Tools を使います。"
 
-#: src/Admin/GuidePage.php:218
+#: src/Admin/GuidePage.php:246
 msgid ""
 "Verify public pages, menus, archives, search results, feeds, and sitemaps "
 "under each language prefix."
@@ -412,11 +449,11 @@ msgstr ""
 "各言語プレフィックスで公開ページ、メニュー、アーカイブ、検索結果、フィード、"
 "サイトマップを確認します。"
 
-#: src/Admin/GuidePage.php:234
+#: src/Admin/GuidePage.php:262
 msgid "What should I do first after installing WakaLang?"
 msgstr "WakaLang をインストールした後、最初に何をすればよいですか ?"
 
-#: src/Admin/GuidePage.php:235
+#: src/Admin/GuidePage.php:263
 msgid ""
 "Add your languages, set the default language, choose switcher placement, "
 "then assign languages to your existing posts and pages."
@@ -424,38 +461,39 @@ msgstr ""
 "言語を追加し、デフォルト言語を設定し、スイッチャーの配置を選んでから、既存の"
 "投稿や固定ページに言語を割り当てます。"
 
-#: src/Admin/GuidePage.php:238
+#: src/Admin/GuidePage.php:266
 msgid "Why are my settings not reflected on the front end?"
 msgstr "設定がフロント画面に反映されないのはなぜですか ?"
 
-#: src/Admin/GuidePage.php:239
+#: src/Admin/GuidePage.php:267
 msgid ""
 "Flush rewrite rules from WakaLang → Tools, clear page and object caches, and "
 "confirm that you are viewing a URL with the expected language prefix."
 msgstr ""
 "WakaLang → Tools でリライトルールを再生成し、ページキャッシュとオブジェクト"
-"キャッシュを削除し、期待する言語プレフィックスの URL を表示しているか確認し"
-"ます。"
+"キャッシュを削除し、期待する言語プレフィックスの URL を表示しているか確認しま"
+"す。"
 
-#: src/Admin/GuidePage.php:242
+#: src/Admin/GuidePage.php:270
 msgid "Can WakaLang work with my theme or cache plugin?"
 msgstr "WakaLang はテーマやキャッシュプラグインと併用できますか ?"
 
-#: src/Admin/GuidePage.php:243
+#: src/Admin/GuidePage.php:271
 msgid ""
-"Yes in normal setups. Clear caches after changing URL, menu, or switcher "
-"settings, and temporarily disable optimization plugins when isolating a "
-"conflict."
+"Yes in normal setups. Exclude the bare site root from full-page caching when "
+"root browser-language detection is enabled, or turn that detection off. "
+"Prefixed URLs such as /en/ and /ja/ remain safe to cache normally."
 msgstr ""
-"一般的な構成では併用できます。URL、メニュー、スイッチャー設定を変更した後は"
-"キャッシュを削除し、競合を切り分けるときは最適化プラグインを一時的に無効化し"
-"ます。"
+"通常の構成では併用できます。ルートのブラウザ言語検出を有効にしている場合は、"
+"裸のサイトルートをフルページキャッシュから除外するか、その検出を無効にしてく"
+"ださい。/en/ や /ja/ などのプレフィックス付き URL は通常どおり安全にキャッ"
+"シュできます。"
 
-#: src/Admin/GuidePage.php:246
+#: src/Admin/GuidePage.php:274
 msgid "What is the difference between Free and Pro?"
 msgstr "Free と Pro の違いは何ですか ?"
 
-#: src/Admin/GuidePage.php:247
+#: src/Admin/GuidePage.php:275
 msgid ""
 "WakaLang Free handles manual multilingual publishing. WakaLang Pro is a "
 "separate add-on for licensed AI-assisted translation workflows and is not "
@@ -465,28 +503,28 @@ msgstr ""
 "AI 支援翻訳ワークフロー向けの別アドオンで、無料版プラグインには同梱されませ"
 "ん。"
 
-#: src/Admin/GuidePage.php:250
+#: src/Admin/GuidePage.php:278
 msgid "Where can I get support?"
 msgstr "サポートはどこで受けられますか ?"
 
-#: src/Admin/GuidePage.php:251
+#: src/Admin/GuidePage.php:279
 msgid ""
 "Use the WordPress.org support forum for the free plugin. Use the Pro support "
 "route for license, billing, refund, account, or paid add-on questions."
 msgstr ""
 "無料版プラグインは WordPress.org サポートフォーラムを利用してください。ライセ"
-"ンス、請求、返金、アカウント、有料アドオンに関する質問は Pro サポート導線を"
-"利用してください。"
+"ンス、請求、返金、アカウント、有料アドオンに関する質問は Pro サポート導線を利"
+"用してください。"
 
-#: src/Admin/GuidePage.php:264
+#: src/Admin/GuidePage.php:292
 msgid "Troubleshooting checklist"
 msgstr "トラブルシュートのチェックリスト"
 
-#: src/Admin/GuidePage.php:266
+#: src/Admin/GuidePage.php:294
 msgid "Confirm the page URL includes the intended language prefix."
 msgstr "ページ URL に意図した言語プレフィックスが含まれているか確認します。"
 
-#: src/Admin/GuidePage.php:267
+#: src/Admin/GuidePage.php:295
 msgid ""
 "Flush rewrite rules from WakaLang → Tools after changing prefixes or URL "
 "behavior."
@@ -494,11 +532,23 @@ msgstr ""
 "プレフィックスや URL 動作を変更した後は、WakaLang → Tools でリライトルールを"
 "再生成します。"
 
-#: src/Admin/GuidePage.php:268
-msgid "Clear page cache, object cache, CDN cache, and browser cache."
-msgstr "ページキャッシュ、オブジェクトキャッシュ、CDN キャッシュ、ブラウザキャッシュを削除します。"
+#: src/Admin/GuidePage.php:296
+msgid ""
+"If a page cache, host cache, or CDN is active, exclude the bare site root "
+"from full-page caching when root browser-language detection is enabled, or "
+"disable that detection in WakaLang → Settings."
+msgstr ""
+"ページキャッシュ、ホストキャッシュ、CDN が有効な場合、ルートのブラウザ言語検"
+"出を有効にしているときは裸のサイトルートをフルページキャッシュから除外する"
+"か、WakaLang → Settings でその検出を無効にします。"
 
-#: src/Admin/GuidePage.php:269
+#: src/Admin/GuidePage.php:297
+msgid "Clear page cache, object cache, CDN cache, and browser cache."
+msgstr ""
+"ページキャッシュ、オブジェクトキャッシュ、CDN キャッシュ、ブラウザキャッシュ"
+"を削除します。"
+
+#: src/Admin/GuidePage.php:298
 msgid ""
 "Temporarily switch to a default theme or disable optimization plugins to "
 "isolate conflicts."
@@ -506,19 +556,20 @@ msgstr ""
 "競合を切り分けるため、一時的にデフォルトテーマへ切り替えるか、最適化プラグイ"
 "ンを無効化します。"
 
-#: src/Admin/GuidePage.php:270
+#: src/Admin/GuidePage.php:299
 msgid "Confirm your account can manage options when changing plugin settings."
-msgstr "プラグイン設定を変更するアカウントに options 管理権限があることを確認します。"
+msgstr ""
+"プラグイン設定を変更するアカウントに options 管理権限があることを確認します。"
 
-#: src/Admin/GuidePage.php:271
+#: src/Admin/GuidePage.php:300
 msgid "Copy the System Information summary before opening a support request."
 msgstr "サポート依頼を開く前に、システム情報の概要をコピーしてください。"
 
-#: src/Admin/GuidePage.php:284
+#: src/Admin/GuidePage.php:313
 msgid "Support routes"
 msgstr "サポート導線"
 
-#: src/Admin/GuidePage.php:285
+#: src/Admin/GuidePage.php:314
 msgid ""
 "Free support and Pro support are intentionally separated so public forums do "
 "not receive private account, payment, or license details."
@@ -526,27 +577,28 @@ msgstr ""
 "公開フォーラムに個人アカウント、支払い、ライセンスの詳細が投稿されないよう、"
 "無料版サポートと Pro サポートは意図的に分けています。"
 
-#: src/Admin/GuidePage.php:289
+#: src/Admin/GuidePage.php:318
 msgid "Free plugin support"
 msgstr "無料版プラグインのサポート"
 
-#: src/Admin/GuidePage.php:292
+#: src/Admin/GuidePage.php:321
 msgid "WordPress.org support forum"
 msgstr "WordPress.org サポートフォーラム"
 
-#: src/Admin/GuidePage.php:294
+#: src/Admin/GuidePage.php:323
 msgid "Use the WordPress.org support forum for WakaLang Free."
-msgstr "WakaLang Free には WordPress.org サポートフォーラムを利用してください。"
+msgstr ""
+"WakaLang Free には WordPress.org サポートフォーラムを利用してください。"
 
-#: src/Admin/GuidePage.php:299
+#: src/Admin/GuidePage.php:328
 msgid "Pro, license, billing, refund, and account support"
 msgstr "Pro、ライセンス、請求、返金、アカウントのサポート"
 
-#: src/Admin/GuidePage.php:302
+#: src/Admin/GuidePage.php:331
 msgid "Open Pro support"
 msgstr "Pro サポートを開く"
 
-#: src/Admin/GuidePage.php:304
+#: src/Admin/GuidePage.php:333
 msgid ""
 "No external Pro support URL is configured yet. Do not post license keys, API "
 "keys, account details, or payment information in the public forum."
@@ -554,11 +606,11 @@ msgstr ""
 "外部 Pro サポート URL はまだ設定されていません。ライセンスキー、API キー、ア"
 "カウント情報、支払い情報を公開フォーラムに投稿しないでください。"
 
-#: src/Admin/GuidePage.php:322
+#: src/Admin/GuidePage.php:351
 msgid "What Free includes"
 msgstr "Free に含まれるもの"
 
-#: src/Admin/GuidePage.php:324
+#: src/Admin/GuidePage.php:353
 msgid ""
 "Language registration, URL-prefix routing, language switcher output, "
 "hreflang, link preservation, translation groups, term translation, SEO "
@@ -568,22 +620,23 @@ msgstr ""
 "ンク維持、翻訳グループ、ターム翻訳、SEO メタデータ、カバレッジツールが含まれ"
 "ます。"
 
-#: src/Admin/GuidePage.php:325
+#: src/Admin/GuidePage.php:354
 msgid ""
 "No telemetry, no license checks, and no external translation service calls."
 msgstr "テレメトリ、ライセンスチェック、外部翻訳サービス呼び出しはありません。"
 
-#: src/Admin/GuidePage.php:329
+#: src/Admin/GuidePage.php:358
 msgid "What Pro adds"
 msgstr "Pro で追加されるもの"
 
-#: src/Admin/GuidePage.php:331
+#: src/Admin/GuidePage.php:360
 msgid ""
 "WakaLang Pro is a separate add-on for licensed AI-assisted translation "
 "workflows."
-msgstr "WakaLang Pro は、ライセンス付き AI 支援翻訳ワークフロー向けの別アドオンです。"
+msgstr ""
+"WakaLang Pro は、ライセンス付き AI 支援翻訳ワークフロー向けの別アドオンです。"
 
-#: src/Admin/GuidePage.php:332
+#: src/Admin/GuidePage.php:361
 msgid ""
 "The free WordPress.org plugin does not bundle Pro code or locked Pro-only "
 "controls."
@@ -591,7 +644,7 @@ msgstr ""
 "無料の WordPress.org プラグインには、Pro コードやロックされた Pro 専用コント"
 "ロールは同梱されません。"
 
-#: src/Admin/GuidePage.php:333
+#: src/Admin/GuidePage.php:362
 msgid ""
 "When Pro is installed, license keys are entered on the Pro license screen, "
 "not on this free-plugin guide page."
@@ -599,25 +652,27 @@ msgstr ""
 "Pro がインストールされている場合、ライセンスキーは Pro ライセンス画面で入力"
 "し、この無料版プラグインのガイド画面では入力しません。"
 
-#: src/Admin/GuidePage.php:337
+#: src/Admin/GuidePage.php:366
 msgid "License troubleshooting"
 msgstr "ライセンスのトラブルシュート"
 
-#: src/Admin/GuidePage.php:339
+#: src/Admin/GuidePage.php:368
 msgid ""
 "Confirm the key was copied exactly and that the site can reach the license "
 "provider only when an administrator explicitly activates Pro."
 msgstr ""
-"キーが正確にコピーされていること、また管理者が明示的に Pro を有効化した場合"
-"にのみサイトがライセンスプロバイダーへ到達できることを確認します。"
+"キーが正確にコピーされていること、また管理者が明示的に Pro を有効化した場合に"
+"のみサイトがライセンスプロバイダーへ到達できることを確認します。"
 
-#: src/Admin/GuidePage.php:340
+#: src/Admin/GuidePage.php:369
 msgid ""
 "Do not share license keys, API keys, or payment details in the public "
 "WordPress.org forum."
-msgstr "ライセンスキー、API キー、支払い情報を公開 WordPress.org フォーラムで共有しないでください。"
+msgstr ""
+"ライセンスキー、API キー、支払い情報を公開 WordPress.org フォーラムで共有しな"
+"いでください。"
 
-#: src/Admin/GuidePage.php:355
+#: src/Admin/GuidePage.php:384
 msgid ""
 "Share this summary when asking for support. It intentionally excludes API "
 "keys, license keys, tokens, and other secrets."
@@ -625,82 +680,82 @@ msgstr ""
 "サポート依頼時にはこの概要を共有してください。API キー、ライセンスキー、トー"
 "クン、その他の秘密情報は意図的に除外しています。"
 
-#: src/Admin/GuidePage.php:462
+#: src/Admin/GuidePage.php:491
 msgid "WordPress version"
 msgstr "WordPress バージョン"
 
-#: src/Admin/GuidePage.php:463
+#: src/Admin/GuidePage.php:492
 msgid "PHP version"
 msgstr "PHP バージョン"
 
-#: src/Admin/GuidePage.php:464
+#: src/Admin/GuidePage.php:493
 msgid "WakaLang version"
 msgstr "WakaLang バージョン"
 
-#: src/Admin/GuidePage.php:465
+#: src/Admin/GuidePage.php:494
 msgid "Theme"
 msgstr "テーマ"
 
-#: src/Admin/GuidePage.php:466
+#: src/Admin/GuidePage.php:495
 msgid "Multisite"
 msgstr "マルチサイト"
 
-#: src/Admin/GuidePage.php:466 src/Admin/LanguagesPage.php:190
+#: src/Admin/GuidePage.php:495 src/Admin/LanguagesPage.php:195
 msgid "Yes"
 msgstr "はい"
 
-#: src/Admin/GuidePage.php:466
+#: src/Admin/GuidePage.php:495
 msgid "No"
 msgstr "いいえ"
 
-#: src/Admin/GuidePage.php:467
+#: src/Admin/GuidePage.php:496
 msgid "Debug mode"
 msgstr "デバッグモード"
 
-#: src/Admin/GuidePage.php:467 src/Admin/GuidePage.php:470
-#: src/Admin/GuidePage.php:472
+#: src/Admin/GuidePage.php:496 src/Admin/GuidePage.php:499
+#: src/Admin/GuidePage.php:501
 msgid "Enabled"
 msgstr "有効"
 
-#: src/Admin/GuidePage.php:467 src/Admin/GuidePage.php:470
-#: src/Admin/GuidePage.php:472
+#: src/Admin/GuidePage.php:496 src/Admin/GuidePage.php:499
+#: src/Admin/GuidePage.php:501
 msgid "Disabled"
 msgstr "無効"
 
-#: src/Admin/GuidePage.php:468 src/Admin/SettingsPage.php:182
-#: src/Admin/SettingsPage.php:350
+#: src/Admin/GuidePage.php:497 src/Admin/SettingsPage.php:226
+#: src/Admin/SettingsPage.php:442
 msgid "URL mode"
 msgstr "URL モード"
 
-#: src/Admin/GuidePage.php:469
+#: src/Admin/GuidePage.php:498
 msgid "Fallback mode"
 msgstr "フォールバックモード"
 
-#: src/Admin/GuidePage.php:470
+#: src/Admin/GuidePage.php:499
 msgid "Switcher"
 msgstr "言語スイッチャー"
 
-#: src/Admin/GuidePage.php:472
+#: src/Admin/GuidePage.php:501
 msgid "Query filtering"
 msgstr "クエリ絞り込み"
 
-#: src/Admin/GuidePage.php:473
+#: src/Admin/GuidePage.php:502
 msgid "Pro add-on"
 msgstr "Pro アドオン"
 
-#: src/Admin/GuidePage.php:473
+#: src/Admin/GuidePage.php:502
 msgid "Active"
 msgstr "有効"
 
-#: src/Admin/GuidePage.php:473
+#: src/Admin/GuidePage.php:502
 msgid "Inactive"
 msgstr "無効"
 
-#: src/Admin/GuidePage.php:474
+#: src/Admin/GuidePage.php:503
 msgid "License secret display"
 msgstr "ライセンス秘密情報の表示"
 
-#: src/Admin/GuidePage.php:474
+#: src/Admin/GuidePage.php:503
 msgid "Hidden"
 msgstr "非表示"
 
@@ -743,69 +798,61 @@ msgstr ""
 "フォーラム、Pro、請求、ライセンス、アカウントの質問はプラグイン内に表示され"
 "る Pro サポート導線を使います。"
 
-#: src/Admin/LanguagesPage.php:72 src/Admin/LanguagesPage.php:73
-msgid "Languages"
-msgstr "言語"
-
-#: src/Admin/LanguagesPage.php:150
-msgid "WakaLang — Languages"
-msgstr "WakaLang — 言語"
-
-#: src/Admin/LanguagesPage.php:154
+#: src/Admin/LanguagesPage.php:155
 msgid "Languages updated."
 msgstr "言語を更新しました。"
 
-#: src/Admin/LanguagesPage.php:172 src/Admin/LanguagesPage.php:208
+#: src/Admin/LanguagesPage.php:177 src/Admin/LanguagesPage.php:213
 msgid "Code"
 msgstr "コード"
 
-#: src/Admin/LanguagesPage.php:173 src/Admin/LanguagesPage.php:212
+#: src/Admin/LanguagesPage.php:178 src/Admin/LanguagesPage.php:217
 msgid "Locale"
 msgstr "ロケール"
 
-#: src/Admin/LanguagesPage.php:174 src/Admin/LanguagesPage.php:216
+#: src/Admin/LanguagesPage.php:179 src/Admin/LanguagesPage.php:221
 #: assets/blocks/language-switcher/src/edit.js:18
 msgid "Name"
 msgstr "名前"
 
-#: src/Admin/LanguagesPage.php:175 src/Admin/LanguagesPage.php:224
+#: src/Admin/LanguagesPage.php:180 src/Admin/LanguagesPage.php:229
 msgid "URL prefix"
 msgstr "URL プレフィックス"
 
-#: src/Admin/LanguagesPage.php:176
+#: src/Admin/LanguagesPage.php:181
 msgid "Default"
 msgstr "デフォルト"
 
-#: src/Admin/LanguagesPage.php:177 src/Admin/ToolsCoveragePanel.php:77
+#: src/Admin/LanguagesPage.php:182 src/Admin/ToolsCoveragePanel.php:80
 msgid "Actions"
 msgstr "操作"
 
-#: src/Admin/LanguagesPage.php:182
+#: src/Admin/LanguagesPage.php:187
 msgid "No languages configured yet."
 msgstr "まだ言語が設定されていません。"
 
-#: src/Admin/LanguagesPage.php:193
+#: src/Admin/LanguagesPage.php:198
 msgid "Make default"
 msgstr "デフォルトにする"
 
-#: src/Admin/LanguagesPage.php:194
+#: src/Admin/LanguagesPage.php:199
 msgid "Remove"
 msgstr "削除"
 
-#: src/Admin/LanguagesPage.php:202 src/Admin/LanguagesPage.php:228
+#: src/Admin/LanguagesPage.php:207 src/Admin/LanguagesPage.php:233
 msgid "Add language"
 msgstr "言語を追加"
 
-#: src/Admin/LanguagesPage.php:220
+#: src/Admin/LanguagesPage.php:225
 #: assets/blocks/language-switcher/src/edit.js:17
 msgid "Native name"
 msgstr "現地語名"
 
-#: src/Admin/LanguagesPage.php:305 src/Language/LanguageRepository.php:339
+#: src/Admin/LanguagesPage.php:311 src/Language/LanguageRepository.php:339
 msgid "A language with this code already exists."
 msgstr "このコードの言語は既に存在します。"
 
-#: src/Admin/LanguagesPage.php:306 src/Language/LanguageRepository.php:347
+#: src/Admin/LanguagesPage.php:312 src/Language/LanguageRepository.php:347
 msgid "A language with this URL prefix already exists."
 msgstr "この URL プレフィックスの言語は既に存在します。"
 
@@ -816,10 +863,6 @@ msgstr "言語ごとに別のナビゲーションメニューを表示します
 #: src/Admin/MenuAssignmentNotice.php:79
 msgid "WakaLang → Settings → Navigation menus"
 msgstr "WakaLang → 設定 → ナビゲーションメニュー"
-
-#: src/Admin/PluginLinks.php:49 src/Admin/SettingsPage.php:120
-msgid "Settings"
-msgstr "設定"
 
 #: src/Admin/PluginLinks.php:96
 msgid "View WakaLang details"
@@ -859,25 +902,33 @@ msgstr "メイン言語の投稿から同期されています。"
 msgid "Edit main-language post"
 msgstr "メイン言語の投稿を編集"
 
-#: src/Admin/PostListLanguageFlags.php:179
+#: src/Admin/PostListLanguageFlags.php:202
+#: src/Admin/PostTranslationMetaBox.php:442
 msgid "Filter by language"
 msgstr "言語で絞り込み"
 
-#: src/Admin/PostListLanguageFlags.php:181
+#: src/Admin/PostListLanguageFlags.php:204
 msgid "All languages"
 msgstr "すべての言語"
 
-#: src/Admin/PostTranslationMetaBox.php:128
+#. translators: %s: language name.
+#: src/Admin/PostListLanguageFlags.php:481
+#, php-format
+msgid "%s needs update"
+msgstr "%s は更新が必要です"
+
+#: src/Admin/PostTranslationMetaBox.php:177
 #: src/Admin/TermTranslationFieldsRenderer.php:186
-#: src/Admin/ToolsCoveragePanel.php:75 src/Frontend/LanguageSwitcher.php:331
+#: src/Admin/ToolsCoveragePanel.php:77 src/Frontend/LanguageSwitcher.php:366
+#: src/Frontend/LanguageSwitcher.php:412
 msgid "Language"
 msgstr "言語"
 
-#: src/Admin/PostTranslationMetaBox.php:146
+#: src/Admin/PostTranslationMetaBox.php:198
 msgid "Save the post to start a translation group."
 msgstr "翻訳グループを開始するには投稿を保存してください。"
 
-#: src/Admin/PostTranslationMetaBox.php:149
+#: src/Admin/PostTranslationMetaBox.php:201
 msgid ""
 "Each translated post keeps its own WordPress slug; WakaLang resolves "
 "switcher, hreflang and internal links to that translated permalink."
@@ -885,35 +936,118 @@ msgstr ""
 "各翻訳投稿はそれぞれ独自の WordPress スラッグを保持します。WakaLang は、切り"
 "替え表示、hreflang、内部リンクをその翻訳先のパーマリンクに解決します。"
 
-#: src/Admin/PostTranslationMetaBox.php:167
+#: src/Admin/PostTranslationMetaBox.php:231
 #: src/Admin/TermTranslationFieldsRenderer.php:98
 msgid "Other languages"
 msgstr "他の言語"
 
-#: src/Admin/PostTranslationMetaBox.php:257
+#: src/Admin/PostTranslationMetaBox.php:281
+#: src/Admin/PostTranslationMetaBox.php:301
+#: src/Admin/PostTranslationMetaBox.php:303 src/Admin/ToolsCoveragePanel.php:79
+msgid "Needs update"
+msgstr "更新が必要"
+
+#: src/Admin/PostTranslationMetaBox.php:282
+msgid "The source content changed after this translation was last reviewed."
+msgstr "この翻訳を最後に確認した後で、原文の内容が変更されました。"
+
+#: src/Admin/PostTranslationMetaBox.php:284
+msgid "Mark as current"
+msgstr "最新としてマーク"
+
+#: src/Admin/PostTranslationMetaBox.php:355
 msgid "Create translation"
 msgstr "翻訳を作成"
 
-#: src/Admin/PostTranslationMetaBox.php:279
+#: src/Admin/PostTranslationMetaBox.php:377
 #: src/Admin/TermTranslationFieldsRenderer.php:111
 msgid "Unlink from translation group"
 msgstr "翻訳グループから解除"
 
-#: src/Admin/PostTranslationMetaBox.php:288
+#: src/Admin/PostTranslationMetaBox.php:392
 msgid "Advanced: link an existing post"
 msgstr "高度な操作: 既存の投稿を紐づける"
 
-#: src/Admin/PostTranslationMetaBox.php:289
+#: src/Admin/PostTranslationMetaBox.php:393
 msgid "Existing post ID"
 msgstr "既存の投稿 ID"
 
-#: src/Admin/PostTranslationMetaBox.php:291
+#: src/Admin/PostTranslationMetaBox.php:395
 msgid "Enter another post's ID to join its translation group when you save."
 msgstr ""
 "別の投稿の ID を入力すると、保存時にその投稿の翻訳グループへ参加します。"
 
-#: src/Admin/PostTranslationMetaBox.php:384
-#: src/Admin/PostTranslationMetaBox.php:410
+#: src/Admin/PostTranslationMetaBox.php:418
+msgid "Searching…"
+msgstr "検索中…"
+
+#: src/Admin/PostTranslationMetaBox.php:419
+msgid "Something went wrong. Try again."
+msgstr "エラーが発生しました。もう一度お試しください。"
+
+#: src/Admin/PostTranslationMetaBox.php:420
+msgid "No matching posts found."
+msgstr "該当する投稿が見つかりませんでした。"
+
+#. translators: %s: number of search results.
+#: src/Admin/PostTranslationMetaBox.php:422
+#, php-format
+msgid "%s results found."
+msgstr "%s 件の候補が見つかりました。"
+
+#. translators: %s: selected post title and language.
+#: src/Admin/PostTranslationMetaBox.php:424
+#, php-format
+msgid "Selected: %s"
+msgstr "選択中: %s"
+
+#: src/Admin/PostTranslationMetaBox.php:425
+msgid "Clear selection"
+msgstr "選択を解除"
+
+#: src/Admin/PostTranslationMetaBox.php:426
+msgid ""
+"The selected language already has a different post in that group; saving "
+"will not change the link."
+msgstr ""
+"選択した言語のスロットは同じグループ内の別の投稿が既に使用しています。保存し"
+"てもリンクは変更されません。"
+
+#: src/Admin/PostTranslationMetaBox.php:435
+msgid "Link an existing translation"
+msgstr "既存の翻訳をリンク"
+
+#: src/Admin/PostTranslationMetaBox.php:438
+msgid "Search by title or post ID…"
+msgstr "タイトルまたは投稿IDで検索…"
+
+#: src/Admin/PostTranslationMetaBox.php:443
+msgid "Any language"
+msgstr "すべての言語"
+
+#: src/Admin/PostTranslationMetaBox.php:449
+msgid "Filter by post type"
+msgstr "投稿タイプで絞り込み"
+
+#: src/Admin/PostTranslationMetaBox.php:450
+msgid "Any post type"
+msgstr "すべての投稿タイプ"
+
+#: src/Admin/PostTranslationMetaBox.php:456
+msgid "Filter by status"
+msgstr "ステータスで絞り込み"
+
+#: src/Admin/PostTranslationMetaBox.php:457
+msgid "Any status"
+msgstr "すべてのステータス"
+
+#: src/Admin/PostTranslationMetaBox.php:465
+msgid "Search results"
+msgstr "検索結果"
+
+#: src/Admin/PostTranslationMetaBox.php:568
+#: src/Admin/PostTranslationMetaBox.php:594
+#: src/Translation/TranslationFreshnessTracker.php:107
 msgid "You are not allowed to do that."
 msgstr "この操作を行う権限がありません。"
 
@@ -973,31 +1107,27 @@ msgstr "SEO タイトル"
 msgid "Meta description"
 msgstr "メタディスクリプション"
 
-#: src/Admin/SettingsPage.php:119
+#: src/Admin/SettingsPage.php:163
 msgid "WakaLang Settings"
 msgstr "WakaLang 設定"
 
-#: src/Admin/SettingsPage.php:172
-msgid "Language & URL behaviour"
-msgstr "言語と URL の挙動"
+#: src/Admin/SettingsPage.php:216 src/Admin/SettingsPage.php:1307
+msgid "General"
+msgstr "一般"
 
-#: src/Admin/SettingsPage.php:191
+#: src/Admin/SettingsPage.php:235
 msgid "Fallback when no translation exists"
 msgstr "翻訳が存在しない場合のフォールバック"
 
-#: src/Admin/SettingsPage.php:199
-msgid "Emit hreflang x-default"
-msgstr "hreflang x-default を出力する"
-
-#: src/Admin/SettingsPage.php:208
+#: src/Admin/SettingsPage.php:243
 msgid "Detect browser language on the site root"
 msgstr "サイトのルートでブラウザの言語を検出する"
 
-#: src/Admin/SettingsPage.php:217
+#: src/Admin/SettingsPage.php:252
 msgid "Switch site language to match the URL"
 msgstr "URL に合わせてサイトの言語を切り替える"
 
-#: src/Admin/SettingsPage.php:223
+#: src/Admin/SettingsPage.php:258
 msgid ""
 "Load theme and plugin translations, dates and numbers in the language of the "
 "current URL prefix (e.g. /en/ uses English)."
@@ -1005,11 +1135,67 @@ msgstr ""
 "現在の URL プレフィックスの言語でテーマ・プラグインの翻訳、日付、数値を読み込"
 "みます（例: /en/ は英語）。"
 
-#: src/Admin/SettingsPage.php:229
+#: src/Admin/SettingsPage.php:264
+msgid "Remember the visitor's chosen language (cookie)"
+msgstr "訪問者が選んだ言語を記憶する（Cookie）"
+
+#: src/Admin/SettingsPage.php:273
+msgid "Delete all WakaLang data on uninstall"
+msgstr "アンインストール時に WakaLang のすべてのデータを削除する"
+
+#: src/Admin/SettingsPage.php:283 src/Admin/SettingsPage.php:1313
+msgid "Language switcher"
+msgstr "言語スイッチャー"
+
+#: src/Admin/SettingsPage.php:290
+msgid "Show language switcher"
+msgstr "言語スイッチャーを表示する"
+
+#: src/Admin/SettingsPage.php:296
+msgid ""
+"Globally show or hide the language switcher (shortcode, block and template "
+"function) without removing where it is placed."
+msgstr ""
+"配置箇所を削除せずに、言語スイッチャー（ショートコード・ブロック・テンプレー"
+"ト関数）の表示・非表示をまとめて切り替えます。"
+
+#: src/Admin/SettingsPage.php:302
+msgid "Language switcher display"
+msgstr "言語スイッチャーの表示形式"
+
+#: src/Admin/SettingsPage.php:310
+msgid "Language switcher style"
+msgstr "言語スイッチャーのスタイル"
+
+#: src/Admin/SettingsPage.php:318
+msgid "Language switcher position"
+msgstr "言語スイッチャーの表示位置"
+
+#: src/Admin/SettingsPage.php:327 src/Admin/SettingsPage.php:1319
+msgid "SEO & hreflang"
+msgstr "SEO・hreflang"
+
+#: src/Admin/SettingsPage.php:334
+msgid "Emit hreflang x-default"
+msgstr "hreflang x-default を出力する"
+
+#: src/Admin/SettingsPage.php:343
+msgid "hreflang x-default URL"
+msgstr "hreflang x-default URL"
+
+#: src/Admin/SettingsPage.php:352 src/Admin/SettingsPage.php:1325
+msgid "Content & queries"
+msgstr "コンテンツ・クエリ"
+
+#: src/Admin/SettingsPage.php:359
+msgid "Translate additional public post types"
+msgstr "追加の公開投稿タイプを翻訳対象にする"
+
+#: src/Admin/SettingsPage.php:367
 msgid "Filter post listings by language"
 msgstr "投稿一覧を言語で絞り込む"
 
-#: src/Admin/SettingsPage.php:235
+#: src/Admin/SettingsPage.php:373
 msgid ""
 "Limit the blog index, archives and search results to posts that belong in "
 "the current URL language (e.g. /en/ shows only English posts)."
@@ -1017,15 +1203,15 @@ msgstr ""
 "ブログ一覧・アーカイブ・検索結果を、現在の URL の言語に属する投稿だけに限定し"
 "ます（例: /en/ では英語の投稿のみ表示）。"
 
-#: src/Admin/SettingsPage.php:241
+#: src/Admin/SettingsPage.php:379
 msgid "Posts with no language assigned"
 msgstr "言語が未設定の投稿"
 
-#: src/Admin/SettingsPage.php:249
+#: src/Admin/SettingsPage.php:387
 msgid "Also filter widgets, blocks and other secondary queries"
 msgstr "ウィジェット・ブロックなどの副次クエリも絞り込む"
 
-#: src/Admin/SettingsPage.php:255
+#: src/Admin/SettingsPage.php:393
 msgid ""
 "Extend the language scope to secondary post queries such as Recent Posts "
 "widgets and Latest Posts blocks, not just the main listing. Requires the "
@@ -1037,43 +1223,15 @@ msgstr ""
 "ます。テーマは wakalang_filter_secondary_queries フィルタを使って、特定のクエ"
 "リを全言語表示のまま残せます。"
 
-#: src/Admin/SettingsPage.php:261
-msgid "Remember the visitor's chosen language (cookie)"
-msgstr "訪問者が選んだ言語を記憶する（Cookie）"
-
-#: src/Admin/SettingsPage.php:270
-msgid "Show language switcher"
-msgstr "言語スイッチャーを表示する"
-
-#: src/Admin/SettingsPage.php:276
-msgid ""
-"Globally show or hide the language switcher (shortcode, block and template "
-"function) without removing where it is placed."
-msgstr ""
-"配置箇所を削除せずに、言語スイッチャー（ショートコード・ブロック・テンプレー"
-"ト関数）の表示・非表示をまとめて切り替えます。"
-
-#: src/Admin/SettingsPage.php:282
-msgid "Language switcher display"
-msgstr "言語スイッチャーの表示形式"
-
-#: src/Admin/SettingsPage.php:290
-msgid "Language switcher position"
-msgstr "言語スイッチャーの表示位置"
-
-#: src/Admin/SettingsPage.php:298
-msgid "Delete all WakaLang data on uninstall"
-msgstr "アンインストール時に WakaLang のすべてのデータを削除する"
-
-#: src/Admin/SettingsPage.php:307 src/Admin/SettingsPage.php:1011
+#: src/Admin/SettingsPage.php:399 src/Admin/SettingsPage.php:1331
 msgid "Navigation menus"
 msgstr "ナビゲーションメニュー"
 
-#: src/Admin/SettingsPage.php:314
+#: src/Admin/SettingsPage.php:406
 msgid "Assign a menu per language"
 msgstr "言語ごとにメニューを割り当てる"
 
-#: src/Admin/SettingsPage.php:320
+#: src/Admin/SettingsPage.php:412
 msgid ""
 "Show the menu you assign for each language at its theme location (e.g. /en/ "
 "shows the English menu). Only menus placed through a theme menu location are "
@@ -1083,29 +1241,35 @@ msgstr ""
 "では英語メニュー）。テーマのメニュー位置を通じて表示されるメニューのみが対象"
 "です。"
 
-#: src/Admin/SettingsPage.php:326
+#: src/Admin/SettingsPage.php:418
 msgid "Menu by location and language"
 msgstr "メニュー位置・言語別の割り当て"
 
-#: src/Admin/SettingsPage.php:334
+#: src/Admin/SettingsPage.php:426
 msgid "Block navigation by language"
 msgstr "言語別のブロックナビゲーション"
 
-#: src/Admin/SettingsPage.php:343
+#: src/Admin/SettingsPage.php:435
 msgid "Markdown Renderer for GitHub compatibility"
 msgstr "Markdown Renderer for GitHub 互換"
 
-#: src/Admin/SettingsPage.php:369
-msgid "WakaLang — Settings"
-msgstr "WakaLang — 設定"
-
-#: src/Admin/SettingsPage.php:372
+#: src/Admin/SettingsPage.php:470
 msgid ""
 "Open the WakaLang Guide for setup steps, FAQ, troubleshooting, and support "
 "information."
-msgstr "セットアップ手順、FAQ、トラブルシュート、サポート情報は WakaLang ガイドを開いて確認してください。"
+msgstr ""
+"セットアップ手順、FAQ、トラブルシュート、サポート情報は WakaLang ガイドを開い"
+"て確認してください。"
 
-#: src/Admin/SettingsPage.php:398
+#: src/Admin/SettingsPage.php:492
+msgid "WakaLang settings sections"
+msgstr "WakaLang 設定セクション"
+
+#: src/Admin/SettingsPage.php:543
+msgid "This section has no settings to display."
+msgstr "このセクションに表示する設定はありません。"
+
+#: src/Admin/SettingsPage.php:586
 msgid ""
 "Markdown Renderer for GitHub was detected. Keep these settings aligned so "
 "WakaLang can own routing, hreflang, and the site-wide language switcher "
@@ -1115,7 +1279,7 @@ msgstr ""
 "hreflang、サイト全体の言語スイッチャーを担当し、Markdown Renderer が投稿単位"
 "の本文を担当できるよう、これらの設定を一致させてください。"
 
-#: src/Admin/SettingsPage.php:399
+#: src/Admin/SettingsPage.php:587
 msgid ""
 "WakaLang suppresses Markdown Renderer's own language switcher output through "
 "its compatibility hook. Switcher placement stays on the General tab and "
@@ -1125,47 +1289,47 @@ msgstr ""
 "抑止します。スイッチャーの配置は General タブで設定し、WakaLang がテーマ領域"
 "に出力する場合も投稿コンテンツ内に出力する場合も適用されます。"
 
-#: src/Admin/SettingsPage.php:442
+#: src/Admin/SettingsPage.php:630
 msgid "Hide the link"
 msgstr "リンクを非表示にする"
 
-#: src/Admin/SettingsPage.php:443
+#: src/Admin/SettingsPage.php:631
 msgid "Link to the default language"
 msgstr "デフォルト言語へリンクする"
 
-#: src/Admin/SettingsPage.php:444
+#: src/Admin/SettingsPage.php:632
 msgid "Link to the language home"
 msgstr "言語のトップページへリンクする"
 
-#: src/Admin/SettingsPage.php:459
+#: src/Admin/SettingsPage.php:647
 msgid "Prefix all languages"
 msgstr "すべての言語にプレフィックスを付ける"
 
-#: src/Admin/SettingsPage.php:460
+#: src/Admin/SettingsPage.php:648
 msgid "Hide the default language prefix"
 msgstr "デフォルト言語のプレフィックスを隠す"
 
-#: src/Admin/SettingsPage.php:475
+#: src/Admin/SettingsPage.php:663
 msgid "Manual placement (shortcode, block, or template)"
 msgstr "手動配置（ショートコード、ブロック、テンプレート）"
 
-#: src/Admin/SettingsPage.php:476
+#: src/Admin/SettingsPage.php:664
 msgid "Page header"
 msgstr "ページヘッダー"
 
-#: src/Admin/SettingsPage.php:477
+#: src/Admin/SettingsPage.php:665
 msgid "Page footer"
 msgstr "ページフッター"
 
-#: src/Admin/SettingsPage.php:478
+#: src/Admin/SettingsPage.php:666
 msgid "Post content start"
 msgstr "投稿コンテンツの先頭"
 
-#: src/Admin/SettingsPage.php:479
+#: src/Admin/SettingsPage.php:667
 msgid "Post content end"
 msgstr "投稿コンテンツの末尾"
 
-#: src/Admin/SettingsPage.php:482
+#: src/Admin/SettingsPage.php:670
 msgid ""
 "Choose where WakaLang should output the switcher automatically. Manual keeps "
 "the shortcode, block, and template function only; post start/end place the "
@@ -1175,39 +1339,39 @@ msgstr ""
 "ショートコード、ブロック、テンプレート関数のみを使い、post start/end では投稿"
 "コンテンツの前後にスイッチャーを挿入します。"
 
-#: src/Admin/SettingsPage.php:495
+#: src/Admin/SettingsPage.php:683
 msgid "Show only in the default language"
 msgstr "デフォルト言語でのみ表示する"
 
-#: src/Admin/SettingsPage.php:496
+#: src/Admin/SettingsPage.php:684
 msgid "Show in every language"
 msgstr "すべての言語で表示する"
 
-#: src/Admin/SettingsPage.php:497
+#: src/Admin/SettingsPage.php:685
 msgid "Hide from every language"
 msgstr "すべての言語で非表示にする"
 
-#: src/Admin/SettingsPage.php:500
+#: src/Admin/SettingsPage.php:688
 msgid ""
 "Where posts that have not been assigned a language appear when listings are "
 "filtered by language."
 msgstr ""
 "一覧を言語で絞り込む際に、言語が未設定の投稿をどこに表示するかを指定します。"
 
-#: src/Admin/SettingsPage.php:513
+#: src/Admin/SettingsPage.php:701
 msgid "Language name"
 msgstr "言語名"
 
-#: src/Admin/SettingsPage.php:514
+#: src/Admin/SettingsPage.php:702
 #: assets/blocks/language-switcher/src/edit.js:29
 msgid "Flag only"
 msgstr "国旗のみ"
 
-#: src/Admin/SettingsPage.php:515
+#: src/Admin/SettingsPage.php:703
 msgid "Flag and language name"
 msgstr "国旗と言語名"
 
-#: src/Admin/SettingsPage.php:518
+#: src/Admin/SettingsPage.php:706
 msgid ""
 "Choose whether the switcher shows language names, flags, or both. Shortcode, "
 "block, and template arguments can still override this per instance."
@@ -1216,7 +1380,47 @@ msgstr ""
 "ショートコード、ブロック、テンプレート引数で各インスタンスごとに上書きできま"
 "す。"
 
-#: src/Admin/SettingsPage.php:558
+#: src/Admin/SettingsPage.php:719
+#: assets/blocks/language-switcher/src/edit.js:39
+msgid "List"
+msgstr "リスト"
+
+#: src/Admin/SettingsPage.php:720
+#: assets/blocks/language-switcher/src/edit.js:40
+msgid "Dropdown"
+msgstr "ドロップダウン"
+
+#: src/Admin/SettingsPage.php:723
+msgid ""
+"Choose whether the switcher renders as an inline list or a native details "
+"dropdown. Shortcode, block, and template arguments can still override this "
+"per instance."
+msgstr ""
+"スイッチャーをインラインリストとして表示するか、ネイティブの details ドロップ"
+"ダウンとして表示するかを選択します。ショートコード、ブロック、テンプレート引"
+"数で各インスタンスごとに上書きできます。"
+
+#: src/Admin/SettingsPage.php:740
+msgid ""
+"Posts and pages are always translatable. Check any additional public post "
+"types that should also use WakaLang meta boxes, list flags, and SEO output."
+msgstr ""
+"投稿と固定ページは常に翻訳対象です。WakaLang のメタボックス、一覧フラグ、SEO "
+"出力を使う追加の公開投稿タイプを選択してください。"
+
+#: src/Admin/SettingsPage.php:742
+msgid "No additional public post types are currently available on this site."
+msgstr "このサイトでは現在、追加できる公開投稿タイプはありません。"
+
+#: src/Admin/SettingsPage.php:808
+msgid ""
+"Absolute URL for the hreflang x-default entry. Leave empty to derive it "
+"automatically from each page's default-language version."
+msgstr ""
+"hreflang x-default エントリの絶対 URL。空欄の場合は各ページのデフォルト言語版"
+"から自動的に導出します。"
+
+#: src/Admin/SettingsPage.php:822
 msgid ""
 "Create one menu per language under Appearance → Menus, then choose which "
 "menu appears at each theme location for each language. The default language "
@@ -1226,7 +1430,7 @@ msgstr ""
 "ごとのメニューを割り当てます。デフォルト言語は常にテーマ本来の割り当てを使用"
 "します。"
 
-#: src/Admin/SettingsPage.php:559
+#: src/Admin/SettingsPage.php:823
 msgid ""
 "Block themes render their menus with Navigation blocks instead of theme "
 "locations. If your theme uses them, assign a Navigation block per language "
@@ -1236,7 +1440,7 @@ msgstr ""
 "す。お使いのテーマがナビゲーションブロックを使う場合は、下のブロック表で言語"
 "ごとにナビゲーションブロックを割り当ててください。"
 
-#: src/Admin/SettingsPage.php:574
+#: src/Admin/SettingsPage.php:838
 msgid ""
 "The active theme registers no classic menu locations, so there is nothing to "
 "assign here. For block themes, use the Navigation block table below."
@@ -1245,7 +1449,7 @@ msgstr ""
 "のはありません。ブロックテーマの場合は、下のナビゲーションブロック表を使って"
 "ください。"
 
-#: src/Admin/SettingsPage.php:584 src/Admin/SettingsPage.php:758
+#: src/Admin/SettingsPage.php:848 src/Admin/SettingsPage.php:1022
 msgid ""
 "Per-language menu assignment is currently disabled above. Assignments below "
 "are saved but not applied until you enable it."
@@ -1253,11 +1457,11 @@ msgstr ""
 "言語別メニュー割り当ては上で現在無効になっています。以下の割り当ては保存され"
 "ますが、有効にするまで適用されません。"
 
-#: src/Admin/SettingsPage.php:598
+#: src/Admin/SettingsPage.php:862
 msgid "Location"
 msgstr "メニュー位置"
 
-#: src/Admin/SettingsPage.php:621
+#: src/Admin/SettingsPage.php:885
 msgid ""
 "Only menus shown through a theme menu location are affected. Menus placed by "
 "a fixed menu id are left untouched."
@@ -1266,20 +1470,20 @@ msgstr ""
 "ID で配置されたメニューはそのままです。"
 
 #. translators: %s: menu name currently assigned by the theme.
-#: src/Admin/SettingsPage.php:641
+#: src/Admin/SettingsPage.php:905
 #, php-format
 msgid "Theme default (%s)"
 msgstr "テーマ既定（%s）"
 
-#: src/Admin/SettingsPage.php:642
+#: src/Admin/SettingsPage.php:906
 msgid "Theme default"
 msgstr "テーマ既定"
 
-#: src/Admin/SettingsPage.php:670
+#: src/Admin/SettingsPage.php:934
 msgid "— Theme default —"
 msgstr "— テーマ既定 —"
 
-#: src/Admin/SettingsPage.php:744
+#: src/Admin/SettingsPage.php:1008
 msgid ""
 "This site has no Navigation blocks yet. Add a Navigation block (Editor → "
 "Navigation), then return here to choose one per language."
@@ -1288,7 +1492,7 @@ msgstr ""
 "ション）でナビゲーションブロックを追加してから、ここに戻って言語ごとに選択し"
 "てください。"
 
-#: src/Admin/SettingsPage.php:769
+#: src/Admin/SettingsPage.php:1033
 msgid ""
 "No Navigation block on this site references a saved menu yet. In the Site "
 "Editor, select a menu on your Navigation block (header, footer, …); each one "
@@ -1298,16 +1502,16 @@ msgstr ""
 "サイトエディターでナビゲーションブロック（ヘッダー、フッターなど）にメニュー"
 "を選択すると、それぞれが下に表示され言語ごとに割り当てられます。"
 
-#: src/Admin/SettingsPage.php:794
+#: src/Admin/SettingsPage.php:1058
 msgid "Base navigation"
 msgstr "基準ナビゲーション"
 
 #. translators: marks the default-language (base) navigation.
-#: src/Admin/SettingsPage.php:808
+#: src/Admin/SettingsPage.php:1072
 msgid "(default)"
 msgstr "（既定）"
 
-#: src/Admin/SettingsPage.php:819
+#: src/Admin/SettingsPage.php:1083
 msgid ""
 "Each row is a navigation your site uses (set the menu on the Navigation "
 "block in the Site Editor). The default language keeps that menu; for each "
@@ -1320,20 +1524,16 @@ msgstr ""
 "す）。"
 
 #. translators: %d: wp_navigation post id.
-#: src/Admin/SettingsPage.php:857 src/Admin/SettingsPage.php:908
+#: src/Admin/SettingsPage.php:1121 src/Admin/SettingsPage.php:1172
 #, php-format
 msgid "Navigation #%d"
 msgstr "ナビゲーション #%d"
 
-#: src/Admin/SettingsPage.php:877
+#: src/Admin/SettingsPage.php:1141
 msgid "— Same as default —"
 msgstr "— 既定と同じ —"
 
-#: src/Admin/SettingsPage.php:1007
-msgid "General"
-msgstr "一般"
-
-#: src/Admin/SettingsPage.php:1018
+#: src/Admin/SettingsPage.php:1340
 msgid "Markdown Renderer"
 msgstr "Markdown Renderer"
 
@@ -1400,7 +1600,7 @@ msgstr "現在"
 msgid "Not linked"
 msgstr "未連携"
 
-#: src/Admin/ToolsCoveragePanel.php:54
+#: src/Admin/ToolsCoveragePanel.php:54 src/Admin/ToolsPage.php:328
 msgid "Translation coverage"
 msgstr "翻訳カバレッジ"
 
@@ -1417,112 +1617,158 @@ msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr ""
 "翻訳カバレッジを表示するには、デフォルト以外の有効な言語を追加してください。"
 
-#: src/Admin/ToolsCoveragePanel.php:76
+#: src/Admin/ToolsCoveragePanel.php:78
 msgid "Untranslated"
 msgstr "未翻訳"
 
-#: src/Admin/ToolsCoveragePanel.php:88
+#: src/Admin/ToolsCoveragePanel.php:92
 msgid "View untranslated"
 msgstr "未翻訳を表示"
 
-#: src/Admin/ToolsCoveragePanel.php:90
+#: src/Admin/ToolsCoveragePanel.php:94
 msgid "All translated"
 msgstr "すべて翻訳済み"
 
+#: src/Admin/ToolsCoveragePanel.php:97
+msgid "View needs update"
+msgstr "更新が必要な翻訳を表示"
+
 #. translators: %s: language name.
-#: src/Admin/ToolsCoveragePanel.php:133
+#: src/Admin/ToolsCoveragePanel.php:144
 #, php-format
 msgid "Untranslated into %s"
 msgstr "%s への未翻訳"
 
-#: src/Admin/ToolsCoveragePanel.php:139
+#: src/Admin/ToolsCoveragePanel.php:150
 msgid "Nothing to translate."
 msgstr "翻訳対象はありません。"
 
-#: src/Admin/ToolsCoveragePanel.php:150
+#. translators: %s: language name.
+#: src/Admin/ToolsCoveragePanel.php:186
+#, php-format
+msgid "Translations needing update in %s"
+msgstr "%s の更新が必要な翻訳"
+
+#: src/Admin/ToolsCoveragePanel.php:192
+msgid "No translations need update."
+msgstr "更新が必要な翻訳はありません。"
+
+#: src/Admin/ToolsCoveragePanel.php:216
 msgid "(no title)"
 msgstr "(タイトルなし)"
 
-#: src/Admin/ToolsCoveragePanel.php:184
+#: src/Admin/ToolsCoveragePanel.php:248
 msgid "&larr; Previous"
 msgstr "&larr; 前へ"
 
 #. translators: 1: current page number, 2: total page count.
-#: src/Admin/ToolsCoveragePanel.php:189
+#: src/Admin/ToolsCoveragePanel.php:253
 #, php-format
 msgid "Page %1$d of %2$d"
 msgstr "%2$d ページ中 %1$d ページ目"
 
-#: src/Admin/ToolsCoveragePanel.php:198
+#: src/Admin/ToolsCoveragePanel.php:262
 msgid "Next &rarr;"
 msgstr "次へ &rarr;"
 
-#: src/Admin/ToolsPage.php:120
+#: src/Admin/ToolsPage.php:140
 msgid "WakaLang Tools"
 msgstr "WakaLang ツール"
 
-#: src/Admin/ToolsPage.php:121
-msgid "Tools"
-msgstr "ツール"
-
-#: src/Admin/ToolsPage.php:261
-msgid "WakaLang — Tools"
-msgstr "WakaLang — ツール"
-
-#: src/Admin/ToolsPage.php:265
+#: src/Admin/ToolsPage.php:313 src/Admin/ToolsPage.php:451
 msgid "Rewrite rules"
 msgstr "リライトルール"
 
-#: src/Admin/ToolsPage.php:267
+#: src/Admin/ToolsPage.php:318 src/Admin/ToolsPage.php:467
+msgid "Translation records"
+msgstr "翻訳レコード"
+
+#: src/Admin/ToolsPage.php:323 src/Admin/ToolsPage.php:520
+msgid "Existing content language assignment"
+msgstr "既存コンテンツの言語割り当て"
+
+#: src/Admin/ToolsPage.php:333 src/Admin/ToolsPage.php:567
+msgid "String translations"
+msgstr "文字列翻訳"
+
+#: src/Admin/ToolsPage.php:341 src/Admin/ToolsPage.php:668
+msgid "Migrate from another plugin"
+msgstr "他のプラグインから移行"
+
+#: src/Admin/ToolsPage.php:348
+msgid "Import and export settings"
+msgstr "設定のインポート／エクスポート"
+
+#: src/Admin/ToolsPage.php:434
+msgid "WakaLang tools sections"
+msgstr "WakaLang ツールセクション"
+
+#: src/Admin/ToolsPage.php:453
 msgid "Rebuild the language URL rules if prefixed URLs stop resolving."
 msgstr ""
 "プレフィックス付き URL が解決できなくなった場合に言語 URL ルールを再構築しま"
 "す。"
 
-#: src/Admin/ToolsPage.php:269
+#: src/Admin/ToolsPage.php:455
 msgid "Flush rewrite rules"
 msgstr "リライトルールを再生成する"
 
-#: src/Admin/ToolsPage.php:271
-msgid "Translation records"
-msgstr "翻訳レコード"
-
 #. translators: 1: total link count, 2: orphaned link count.
-#: src/Admin/ToolsPage.php:276
+#: src/Admin/ToolsPage.php:472
 #, php-format
 msgid "Translation links: %1$d total, %2$d orphaned."
 msgstr "翻訳リンク: 合計 %1$d 件、孤立 %2$d 件。"
 
-#: src/Admin/ToolsPage.php:283
+#: src/Admin/ToolsPage.php:479
 msgid ""
 "Orphaned links point at posts that no longer exist. Removing them is safe."
 msgstr "孤立したリンクは存在しない投稿を指しています。削除しても安全です。"
 
-#: src/Admin/ToolsPage.php:285
+#: src/Admin/ToolsPage.php:481
 msgid "Delete orphaned records"
 msgstr "孤立レコードを削除する"
 
-#: src/Admin/ToolsPage.php:293
+#: src/Admin/ToolsPage.php:492
 msgid "Export settings"
 msgstr "設定をエクスポート"
 
-#: src/Admin/ToolsPage.php:295
+#: src/Admin/ToolsPage.php:494
 msgid "Copy this JSON to back up your languages and settings."
 msgstr "この JSON をコピーして言語と設定をバックアップしてください。"
 
-#: src/Admin/ToolsPage.php:299 src/Admin/ToolsPage.php:307
+#: src/Admin/ToolsPage.php:498 src/Admin/ToolsPage.php:507
 msgid "Import settings"
 msgstr "設定をインポート"
 
-#: src/Admin/ToolsPage.php:301
+#: src/Admin/ToolsPage.php:500
 msgid "Paste a previously exported JSON to restore languages and settings."
 msgstr "以前にエクスポートした JSON を貼り付けて言語と設定を復元してください。"
 
-#: src/Admin/ToolsPage.php:326
-msgid "String translations"
-msgstr "文字列翻訳"
+#: src/Admin/ToolsPage.php:522
+msgid ""
+"Assign the default language to published content that has no WakaLang "
+"language row yet. This tags existing content; it does not translate content."
+msgstr ""
+"WakaLang の言語行がまだない公開済みコンテンツにデフォルト言語を割り当てます。"
+"これは既存コンテンツにタグ付けするだけで、コンテンツは翻訳しません。"
 
-#: src/Admin/ToolsPage.php:328
+#. translators: 1: unassigned content count, 2: default language code.
+#: src/Admin/ToolsPage.php:528
+#, php-format
+msgid "%1$d published item(s) are unassigned and can be tagged as %2$s."
+msgstr "%1$d 件の公開済み項目が未割り当てで、%2$s としてタグ付けできます。"
+
+#. translators: 1: post type slug, 2: unassigned content count.
+#: src/Admin/ToolsPage.php:541
+#, php-format
+msgid "%1$s: %2$d"
+msgstr "%1$s: %2$d"
+
+#: src/Admin/ToolsPage.php:550
+msgid "Assign default language"
+msgstr "デフォルト言語を割り当てる"
+
+#: src/Admin/ToolsPage.php:569
 msgid ""
 "Translate the site title and tagline for each language. The default language "
 "keeps the values from Settings → General."
@@ -1530,28 +1776,24 @@ msgstr ""
 "言語ごとにサイトタイトルとキャッチフレーズを翻訳します。デフォルト言語は設定"
 "→ 一般設定の値をそのまま使用します。"
 
-#: src/Admin/ToolsPage.php:335
+#: src/Admin/ToolsPage.php:576
 msgid "Add an enabled, non-default language to translate these strings."
 msgstr ""
 "これらの文字列を翻訳するには、デフォルト以外の有効な言語を追加してください。"
 
-#: src/Admin/ToolsPage.php:360
+#: src/Admin/ToolsPage.php:602
 msgid "Site title"
 msgstr "サイトタイトル"
 
-#: src/Admin/ToolsPage.php:369
+#: src/Admin/ToolsPage.php:611
 msgid "Tagline"
 msgstr "キャッチフレーズ"
 
-#: src/Admin/ToolsPage.php:382
+#: src/Admin/ToolsPage.php:624
 msgid "Save string translations"
 msgstr "文字列翻訳を保存"
 
-#: src/Admin/ToolsPage.php:426
-msgid "Migrate from another plugin"
-msgstr "他のプラグインから移行"
-
-#: src/Admin/ToolsPage.php:428
+#: src/Admin/ToolsPage.php:670
 msgid ""
 "Import existing language assignments and translation groups into WakaLang. "
 "Post content and slugs are never moved, and nothing is sent anywhere."
@@ -1559,18 +1801,18 @@ msgstr ""
 "既存の言語割り当てと翻訳グループを WakaLang にインポートします。投稿本文とス"
 "ラッグは移動せず、どこにも送信されません。"
 
-#: src/Admin/ToolsPage.php:441
+#: src/Admin/ToolsPage.php:691
 msgid "Preview import"
 msgstr "インポートをプレビュー"
 
 #. translators: %s: source plugin name (e.g. Polylang).
-#: src/Admin/ToolsPage.php:449
+#: src/Admin/ToolsPage.php:699
 #, php-format
 msgid "Import from %s"
 msgstr "%s からインポート"
 
 #. translators: 1: translation group count, 2: importable link count, 3: new language count.
-#: src/Admin/ToolsPage.php:470
+#: src/Admin/ToolsPage.php:720
 #, php-format
 msgid ""
 "Detected %1$d translation group(s), %2$d importable link(s), and %3$d new "
@@ -1580,7 +1822,7 @@ msgstr ""
 "出しました。"
 
 #. translators: 1: already-linked link count, 2: unmapped-language link count.
-#: src/Admin/ToolsPage.php:482
+#: src/Admin/ToolsPage.php:732
 #, php-format
 msgid ""
 "%1$d already linked in WakaLang, %2$d in a language not registered here."
@@ -1588,65 +1830,85 @@ msgstr ""
 "%1$d 件は WakaLang で既にリンク済み、%2$d 件はここに登録されていない言語で"
 "す。"
 
-#: src/Admin/ToolsPage.php:560
+#: src/Admin/ToolsPage.php:814
 msgid "Rewrite rules flushed."
 msgstr "リライトルールを再生成しました。"
 
 #. translators: %d: number of orphaned records removed.
-#: src/Admin/ToolsPage.php:563
+#: src/Admin/ToolsPage.php:817
 #, php-format
 msgid "%d orphaned record removed."
 msgid_plural "%d orphaned records removed."
 msgstr[0] "%d 件の孤立レコードを削除しました。"
 
-#: src/Admin/ToolsPage.php:566
+#: src/Admin/ToolsPage.php:820
 msgid "Settings imported."
 msgstr "設定をインポートしました。"
 
-#: src/Admin/ToolsPage.php:567
+#: src/Admin/ToolsPage.php:821
 msgid "Import failed: the pasted text is not a valid WakaLang export."
 msgstr ""
 "インポートに失敗しました: 貼り付けたテキストは WakaLang の有効なエクスポート"
 "データではありません。"
 
-#: src/Admin/ToolsPage.php:568
+#: src/Admin/ToolsPage.php:822
 msgid "String translations saved."
 msgstr "文字列翻訳を保存しました。"
 
 #. translators: %d: number of translation links imported.
-#: src/Admin/ToolsPage.php:571
+#: src/Admin/ToolsPage.php:825
 #, php-format
 msgid "Imported %d translation link."
 msgid_plural "Imported %d translation links."
 msgstr[0] "%d 件の翻訳リンクをインポートしました。"
 
-#: src/Admin/ToolsPage.php:574
+#: src/Admin/ToolsPage.php:828
 msgid "Migration failed: the source plugin was not detected."
 msgstr "移行に失敗しました: 移行元プラグインを検出できませんでした。"
 
-#: src/Application/TranslationDraftService.php:68
+#. translators: 1: assigned count, 2: skipped count, 3: failed count.
+#: src/Admin/ToolsPage.php:831
+#, php-format
+msgid ""
+"Default-language assignment complete: assigned %1$d, skipped %2$d, failed "
+"%3$d."
+msgstr ""
+"デフォルト言語の割り当てが完了しました: 割り当て %1$d、スキップ %2$d、失敗 "
+"%3$d。"
+
+#: src/Admin/TranslationCandidateSearchController.php:65
+msgid "You are not allowed to search for posts."
+msgstr "投稿を検索する権限がありません。"
+
+#: src/Application/TranslationDraftService.php:78
 msgid "Unknown target language."
 msgstr "不明な対象言語です。"
 
-#: src/Application/TranslationDraftService.php:76
+#: src/Application/TranslationDraftService.php:86
 msgid "Source post not found."
 msgstr "元の投稿が見つかりません。"
 
-#: src/Application/TranslationDraftService.php:93
+#: src/Application/TranslationDraftService.php:103
 msgid "Could not prepare the translation group for the source post."
 msgstr "元の投稿の翻訳グループを準備できませんでした。"
 
-#: src/Application/TranslationDraftService.php:101
+#: src/Application/TranslationDraftService.php:111
 msgid "A translation for that language already exists in this group."
 msgstr "このグループには、その言語の翻訳が既に存在します。"
 
-#: src/Application/TranslationDraftService.php:117
+#: src/Application/TranslationDraftService.php:131
 msgid "Could not create the translation draft."
 msgstr "翻訳の下書きを作成できませんでした。"
 
-#: src/Application/TranslationDraftService.php:125
+#: src/Application/TranslationDraftService.php:145
 msgid "Created the draft but could not link it to the translation group."
 msgstr "下書きは作成しましたが、翻訳グループにリンクできませんでした。"
+
+#. translators: %s: current language label.
+#: src/Frontend/LanguageSwitcher.php:415
+#, php-format
+msgid "Current language: %s"
+msgstr "現在の言語: %s"
 
 #. translators: %s: comma-separated language URL prefixes.
 #: src/Integrations/MarkdownRendererIntegration.php:218
@@ -1704,7 +1966,7 @@ msgid "You are not allowed to manage languages."
 msgstr "言語を管理する権限がありません。"
 
 #: assets/blocks/language-switcher/src/edit.js:12
-#: assets/blocks/language-switcher/src/edit.js:42
+#: assets/blocks/language-switcher/src/edit.js:52
 msgid "Language Switcher"
 msgstr "言語スイッチャー"
 
@@ -1721,6 +1983,7 @@ msgid "Flag display"
 msgstr "国旗の表示"
 
 #: assets/blocks/language-switcher/src/edit.js:27
+#: assets/blocks/language-switcher/src/edit.js:38
 msgid "Use site setting"
 msgstr "サイト設定を使う"
 
@@ -1733,10 +1996,14 @@ msgid "Flag and name"
 msgstr "国旗と名称"
 
 #: assets/blocks/language-switcher/src/edit.js:35
+msgid "Switcher style"
+msgstr "スイッチャーのスタイル"
+
+#: assets/blocks/language-switcher/src/edit.js:45
 msgid "Hide current language"
 msgstr "現在の言語を非表示にする"
 
-#: assets/blocks/language-switcher/src/edit.js:43
+#: assets/blocks/language-switcher/src/edit.js:53
 msgid ""
 "The switcher is rendered on the front end using the current page language."
 msgstr "スイッチャーはフロントエンドで現在のページの言語を使って表示されます。"
@@ -1750,6 +2017,51 @@ msgstr "言語スイッチャー"
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr "有効な言語を切り替えるためのリンクを表示します。"
+
+#~ msgid "Post"
+#~ msgstr "投稿"
+
+#~ msgid "Page"
+#~ msgstr "固定ページ"
+
+#~ msgid "Published"
+#~ msgstr "公開済み"
+
+#~ msgid "Draft"
+#~ msgstr "下書き"
+
+#~ msgid "Pending review"
+#~ msgstr "レビュー待ち"
+
+#~ msgid "Private"
+#~ msgstr "非公開"
+
+#~ msgid "Scheduled"
+#~ msgstr "予約済み"
+
+#~ msgid "WakaLang — Guide"
+#~ msgstr "WakaLang — ガイド"
+
+#~ msgid "WakaLang — Languages"
+#~ msgstr "WakaLang — 言語"
+
+#~ msgid "WakaLang — Settings"
+#~ msgstr "WakaLang — 設定"
+
+#~ msgid "WakaLang — Tools"
+#~ msgstr "WakaLang — ツール"
+
+#~ msgid "Language & URL behaviour"
+#~ msgstr "言語と URL の挙動"
+
+#~ msgid ""
+#~ "Yes in normal setups. Clear caches after changing URL, menu, or switcher "
+#~ "settings, and temporarily disable optimization plugins when isolating a "
+#~ "conflict."
+#~ msgstr ""
+#~ "一般的な構成では併用できます。URL、メニュー、スイッチャー設定を変更した後"
+#~ "はキャッシュを削除し、競合を切り分けるときは最適化プラグインを一時的に無効"
+#~ "化します。"
 
 #~ msgid "Navigation menu"
 #~ msgstr "ナビゲーションメニュー"
@@ -1810,3 +2122,67 @@ msgstr "有効な言語を切り替えるためのリンクを表示します。
 #~ msgstr ""
 #~ "投稿本文内ではなくサイトレイアウトにスイッチャーを表示するには、ヘッダーま"
 #~ "たはフッターを選択します。"
+
+#: src/Admin/GuidePage.php:281
+msgid "Theme and plugin interface text"
+msgstr "テーマ・プラグインのインターフェース文字列"
+
+#: src/Admin/GuidePage.php:283
+msgid "WakaLang translates your content, URLs, and the two core site strings: the site title and the tagline. It does not scan or translate the interface text that comes from your theme and plugins — button labels, widget titles, and form messages. Those are gettext strings, and each language shows them from its own WordPress language pack."
+msgstr "WakaLang はコンテンツ・URL と、サイトの基本2項目（サイトタイトルとキャッチフレーズ）を翻訳します。テーマやプラグインが出力するインターフェース文字列（ボタンのラベル、ウィジェットのタイトル、フォームのメッセージなど）はスキャン・翻訳しません。これらは gettext 文字列で、各言語はそれぞれの WordPress 言語パックから表示します。"
+
+#: src/Admin/GuidePage.php:287
+msgid "Loco Translate is active on this site. WakaLang and Loco Translate do complementary work rather than the same job: keep using Loco Translate to edit theme and plugin strings, and WakaLang to manage languages, URLs, and content."
+msgstr "このサイトでは Loco Translate が有効です。WakaLang と Loco Translate は同じ仕事ではなく役割を分担します。テーマ・プラグインの文字列の編集は Loco Translate、言語・URL・コンテンツの管理は WakaLang をそのままお使いください。"
+
+#: src/Admin/GuidePage.php:296
+msgid "Install a WordPress language pack for each language so translated theme and plugin strings appear automatically. Set the Site Language under %s."
+msgstr "各言語の WordPress 言語パックをインストールすると、翻訳済みのテーマ・プラグイン文字列が自動的に表示されます。サイトの言語は %s で設定します。"
+
+#: src/Admin/GuidePage.php:297
+msgid "Settings → General"
+msgstr "設定 → 一般"
+
+#: src/Admin/GuidePage.php:305
+msgid "Loco Translate"
+msgstr "Loco Translate"
+
+#: src/Admin/GuidePage.php:306
+msgid "(opens WordPress.org in a new tab)"
+msgstr "（WordPress.org を新しいタブで開きます）"
+
+#: src/Admin/GuidePage.php:315
+msgid "WordPress internationalization documentation"
+msgstr "WordPress の国際化ドキュメント"
+
+#: src/Admin/GuidePage.php:316
+msgid "(opens an external site in a new tab)"
+msgstr "（外部サイトを新しいタブで開きます）"
+
+#: src/Admin/GuidePage.php:333
+msgid "Why is my theme or plugin interface text still in English?"
+msgstr "テーマやプラグインのインターフェース文字列が英語のままなのはなぜですか？"
+
+#: src/Admin/GuidePage.php:334
+msgid "WakaLang translates your content, URLs, and the site title and tagline, but not the gettext strings built into themes and plugins. Install a WordPress language pack for each language to translate those automatically, and use a dedicated tool such as Loco Translate to hand-edit any that lack an official translation. See the Usage tab for the neutral, external links."
+msgstr "WakaLang はコンテンツ・URL・サイトタイトル・キャッチフレーズを翻訳しますが、テーマやプラグインに組み込まれた gettext 文字列は翻訳しません。各言語の WordPress 言語パックをインストールすればこれらは自動的に翻訳され、公式の翻訳がない文字列は Loco Translate などの専用ツールで手動編集できます。中立的な外部リンクは「使い方」タブを参照してください。"
+
+#: src/Diagnostics/Checks/StringTranslationCheck.php:63
+msgid "Interface string translation"
+msgstr "インターフェース文字列の翻訳"
+
+#: src/Diagnostics/Checks/StringTranslationCheck.php:80
+msgid "Loco Translate handles interface strings"
+msgstr "インターフェース文字列は Loco Translate が担当します"
+
+#: src/Diagnostics/Checks/StringTranslationCheck.php:81
+msgid "Loco Translate is active. It and WakaLang do complementary work, not the same job: Loco Translate edits theme and plugin gettext strings, while WakaLang handles your content, URLs, and the site title and tagline. There is nothing to fix."
+msgstr "Loco Translate が有効です。WakaLang とは同じ仕事ではなく役割を分担します。Loco Translate はテーマ・プラグインの gettext 文字列を編集し、WakaLang はコンテンツ・URL・サイトタイトル・キャッチフレーズを担当します。修正すべき点はありません。"
+
+#: src/Diagnostics/Checks/StringTranslationCheck.php:84
+msgid "Theme and plugin text uses WordPress language packs"
+msgstr "テーマ・プラグインの文字列は WordPress 言語パックを利用します"
+
+#: src/Diagnostics/Checks/StringTranslationCheck.php:85
+msgid "WakaLang translates your content, URLs, and the site title and tagline, but not the interface text that comes from your theme and plugins (buttons, widget labels, form messages). Those gettext strings are supplied by each language pack; to hand-edit ones without an official translation, use a dedicated tool such as Loco Translate. See the Guide for neutral, external links."
+msgstr "WakaLang はコンテンツ・URL・サイトタイトル・キャッチフレーズを翻訳しますが、テーマやプラグインが出力するインターフェース文字列（ボタン、ウィジェットのラベル、フォームのメッセージ）は翻訳しません。これらの gettext 文字列は各言語パックが提供します。公式の翻訳がないものを手動編集するには Loco Translate などの専用ツールを使ってください。中立的な外部リンクは「ガイド」を参照してください。"

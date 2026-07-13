@@ -79,13 +79,24 @@ class HreflangRenderer {
 	 * @return array<int,mixed>
 	 */
 	public function build_entries( $current_url ) {
-		$entries = array();
+		$entries      = array();
+		$default_code = $this->repository->default_code();
+		$default_href = '';
+		$default_seen = false;
 
 		foreach ( $this->repository->enabled() as $language ) {
 			$href = $this->resolver->resolve_for_language( $current_url, $language->code() );
 
 			if ( '' === $href ) {
+				if ( '' !== $default_code && $language->code() === $default_code ) {
+					$default_seen = true;
+				}
 				continue;
+			}
+
+			if ( '' !== $default_code && $language->code() === $default_code ) {
+				$default_seen = true;
+				$default_href = $href;
 			}
 
 			$entries[] = array(
@@ -95,11 +106,23 @@ class HreflangRenderer {
 		}
 
 		$settings = $this->options->get_settings();
-		if ( ! empty( $settings['enable_x_default'] ) && '' !== (string) $settings['x_default_url'] ) {
-			$entries[] = array(
-				'hreflang' => 'x-default',
-				'href'     => (string) $settings['x_default_url'],
-			);
+		if ( ! empty( $settings['enable_x_default'] ) ) {
+			$x_default_url = (string) $settings['x_default_url'];
+
+			if ( '' === $x_default_url ) {
+				$x_default_url = $default_seen
+					? $default_href
+					: ( '' !== $default_code
+						? (string) $this->resolver->resolve_for_language( $current_url, $default_code )
+						: '' );
+			}
+
+			if ( '' !== $x_default_url ) {
+				$entries[] = array(
+					'hreflang' => 'x-default',
+					'href'     => $x_default_url,
+				);
+			}
 		}
 
 		/**

@@ -113,6 +113,17 @@ class Options {
 	}
 
 	/**
+	 * Which visual structure the language switcher should use.
+	 *
+	 * @return string One of `list`, `dropdown`.
+	 */
+	public function switcher_style() {
+		$settings = $this->get_settings();
+
+		return (string) $settings['switcher_style'];
+	}
+
+	/**
 	 * The configured URL mode.
 	 *
 	 * @return string One of `prefix_all`, `hide_default_prefix`.
@@ -223,12 +234,27 @@ class Options {
 	}
 
 	/**
+	 * Whether settings have ever been saved (vs. still on unstored defaults).
+	 *
+	 * The single home for this check; the Safe Start setup wizard
+	 * ({@see \WakaLang\Onboarding\SiteInspector}) reads it to warn before
+	 * overwriting a site that was already configured, and
+	 * {@see maybe_seed_settings()} reuses it rather than duplicating the same
+	 * `get_option()` test — no second, driftable "first run" signal.
+	 *
+	 * @return bool
+	 */
+	public function has_saved_settings() {
+		return false !== get_option( self::SETTINGS, false );
+	}
+
+	/**
 	 * Write default settings if none have been stored yet.
 	 *
 	 * @return void
 	 */
 	public function maybe_seed_settings() {
-		if ( false === get_option( self::SETTINGS, false ) ) {
+		if ( ! $this->has_saved_settings() ) {
 			update_option( self::SETTINGS, self::default_settings(), true );
 		}
 	}

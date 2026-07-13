@@ -75,6 +75,27 @@ class TranslationLink {
 	private $translation_status;
 
 	/**
+	 * Hash of the source fields used for freshness checks, or null.
+	 *
+	 * @var string|null
+	 */
+	private $content_hash;
+
+	/**
+	 * Whether this translation needs an update from its source.
+	 *
+	 * @var bool
+	 */
+	private $needs_update;
+
+	/**
+	 * Timestamp when the update marker was set.
+	 *
+	 * @var string|null
+	 */
+	private $needs_update_since;
+
+	/**
 	 * Creation timestamp (GMT, "Y-m-d H:i:s").
 	 *
 	 * @var string
@@ -98,6 +119,9 @@ class TranslationLink {
 	 * @param string      $language_code        Language code.
 	 * @param string|null $source_language_code Source language code or null.
 	 * @param string      $translation_status   Status (default "manual").
+	 * @param string|null $content_hash         Freshness hash or null.
+	 * @param bool        $needs_update         Whether the row needs an update.
+	 * @param string|null $needs_update_since   Marker timestamp or null.
 	 * @param int|null    $id                   Row id (null until persisted).
 	 * @param string      $created_at           Creation timestamp.
 	 * @param string      $updated_at           Update timestamp.
@@ -110,6 +134,9 @@ class TranslationLink {
 		$language_code,
 		$source_language_code,
 		$translation_status = 'manual',
+		$content_hash = null,
+		$needs_update = false,
+		$needs_update_since = null,
 		$id = null,
 		$created_at = '',
 		$updated_at = ''
@@ -121,6 +148,9 @@ class TranslationLink {
 		$this->language_code        = (string) $language_code;
 		$this->source_language_code = ( null === $source_language_code || '' === $source_language_code ) ? null : (string) $source_language_code;
 		$this->translation_status   = '' === (string) $translation_status ? 'manual' : (string) $translation_status;
+		$this->content_hash         = ( null === $content_hash || '' === $content_hash ) ? null : (string) $content_hash;
+		$this->needs_update         = (bool) $needs_update;
+		$this->needs_update_since   = ( null === $needs_update_since || '' === $needs_update_since ) ? null : (string) $needs_update_since;
 		$this->id                   = ( null === $id ) ? null : (int) $id;
 		$this->created_at           = (string) $created_at;
 		$this->updated_at           = (string) $updated_at;
@@ -141,6 +171,9 @@ class TranslationLink {
 			isset( $row['language_code'] ) ? $row['language_code'] : '',
 			isset( $row['source_language_code'] ) ? $row['source_language_code'] : null,
 			isset( $row['translation_status'] ) ? $row['translation_status'] : 'manual',
+			isset( $row['content_hash'] ) ? $row['content_hash'] : null,
+			! empty( $row['needs_update'] ),
+			isset( $row['needs_update_since'] ) ? $row['needs_update_since'] : null,
 			isset( $row['id'] ) ? $row['id'] : null,
 			isset( $row['created_at'] ) ? $row['created_at'] : '',
 			isset( $row['updated_at'] ) ? $row['updated_at'] : ''
@@ -164,6 +197,9 @@ class TranslationLink {
 			'language_code'        => $this->language_code,
 			'source_language_code' => $this->source_language_code,
 			'translation_status'   => $this->translation_status,
+			'content_hash'         => $this->content_hash,
+			'needs_update'         => $this->needs_update ? 1 : 0,
+			'needs_update_since'   => $this->needs_update_since,
 		);
 	}
 
@@ -228,6 +264,33 @@ class TranslationLink {
 	 */
 	public function language_code() {
 		return $this->language_code;
+	}
+
+	/**
+	 * Freshness content hash, or null before the first baseline save.
+	 *
+	 * @return string|null
+	 */
+	public function content_hash() {
+		return $this->content_hash;
+	}
+
+	/**
+	 * Whether this row needs a manual translation update.
+	 *
+	 * @return bool
+	 */
+	public function needs_update() {
+		return $this->needs_update;
+	}
+
+	/**
+	 * Marker timestamp, or null.
+	 *
+	 * @return string|null
+	 */
+	public function needs_update_since() {
+		return $this->needs_update_since;
 	}
 
 	/**

@@ -15,6 +15,9 @@
 		"flags": {
 			"type": "string"
 		},
+		"style": {
+			"type": "string"
+		},
 		"hideCurrent": {
 			"type": "boolean",
 			"default": false

@@ -75,22 +75,8 @@ class MigrateCommand {
 	 */
 	public function run( $args, $assoc_args ) {
 		$id     = isset( $args[0] ) ? (string) $args[0] : '';
-		$source = isset( $this->sources[ $id ] ) ? $this->sources[ $id ] : null;
-
-		if ( null === $source ) {
-			WP_CLI::error( sprintf( 'Unknown migration source "%s". Use one of: %s.', $id, implode( ', ', array_keys( $this->sources ) ) ) );
-		}
-
-		if ( ! $source->is_available() ) {
-			WP_CLI::error( sprintf( '%s data was not detected on this site.', $source->label() ) );
-		}
-
-		$opts = array(
-			'import_languages' => ! isset( $assoc_args['no-languages'] ),
-		);
-		if ( isset( $assoc_args['limit'] ) ) {
-			$opts['limit'] = (int) $assoc_args['limit'];
-		}
+		$source = MigrationSourceResolver::resolve( $this->sources, $id );
+		$opts   = MigrationSourceResolver::opts_from_args( $assoc_args );
 
 		$execute = isset( $assoc_args['execute'] );
 		$result  = $execute ? $this->migrator->migrate( $source, $opts ) : $this->migrator->plan( $source, $opts );

@@ -10,6 +10,7 @@ namespace WakaLang\Diagnostics;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\CoverageReport;
 use WakaLang\Translation\OrphanScanner;
+use WakaLang\Translation\StaticFrontPageCoverage;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,22 +44,31 @@ class HealthReport {
 	private $languages;
 
 	/**
+	 * Static front page / posts page translation coverage.
+	 *
+	 * @var StaticFrontPageCoverage
+	 */
+	private $static_front_page;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param CoverageReport     $coverage  Untranslated-coverage report.
-	 * @param OrphanScanner      $orphans   Orphaned-link scanner.
-	 * @param LanguageRepository $languages Language registry.
+	 * @param CoverageReport          $coverage          Untranslated-coverage report.
+	 * @param OrphanScanner           $orphans           Orphaned-link scanner.
+	 * @param LanguageRepository      $languages         Language registry.
+	 * @param StaticFrontPageCoverage $static_front_page Static front page / posts page translation coverage.
 	 */
-	public function __construct( CoverageReport $coverage, OrphanScanner $orphans, LanguageRepository $languages ) {
-		$this->coverage  = $coverage;
-		$this->orphans   = $orphans;
-		$this->languages = $languages;
+	public function __construct( CoverageReport $coverage, OrphanScanner $orphans, LanguageRepository $languages, StaticFrontPageCoverage $static_front_page ) {
+		$this->coverage          = $coverage;
+		$this->orphans           = $orphans;
+		$this->languages         = $languages;
+		$this->static_front_page = $static_front_page;
 	}
 
 	/**
 	 * Generate the health facts.
 	 *
-	 * @return array{default_language:string,enabled_languages:int,coverage:array<int,array{language:string,native_name:string,untranslated:int}>,links:array{total:int,orphaned:int}}
+	 * @return array{default_language:string,enabled_languages:int,coverage:array<int,array{language:string,native_name:string,untranslated:int}>,links:array{total:int,orphaned:int},static_front_page:array{enabled:bool,missing:array<int,array{language:string,role:string}>}}
 	 */
 	public function generate() {
 		$coverage = array();
@@ -80,6 +90,7 @@ class HealthReport {
 				'total'    => (int) $report['total'],
 				'orphaned' => (int) $report['orphans'],
 			),
+			'static_front_page' => $this->static_front_page->summary(),
 		);
 	}
 }

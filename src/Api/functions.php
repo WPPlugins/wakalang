@@ -85,6 +85,29 @@ if ( ! function_exists( 'wakalang_is_pro_active' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wakalang_content_schema' ) ) {
+	/**
+	 * The resolved declarative content schema as a diagnosable array.
+	 *
+	 * Returns the validated, conflict-resolved view of every `post_meta` /
+	 * `block_attribute` rule (from the `wakalang_content_schema` filter, built-in
+	 * defaults and any discovered wpml-config.xml) plus the diagnostic warnings
+	 * gathered while resolving them. Reading this builds the schema lazily.
+	 *
+	 * @return array<string,mixed> `array( 'post_meta' => ..., 'block_attribute' => ..., 'warnings' => ... )`.
+	 */
+	function wakalang_content_schema() {
+		$plugin = \WakaLang\Plugin::instance();
+		if ( ! $plugin ) {
+			// Only reachable if the function is called before the plugin booted; the
+			// honest answer is "defaults only, nothing resolved yet".
+			return \WakaLang\Schema\ContentSchema::built_in()->to_array();
+		}
+
+		return $plugin->content_schema()->content_schema()->to_array();
+	}
+}
+
 if ( ! function_exists( 'wakalang_get_language_switcher' ) ) {
 	/**
 	 * Get the language switcher HTML.

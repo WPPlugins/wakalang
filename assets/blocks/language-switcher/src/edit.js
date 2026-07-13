@@ -3,7 +3,7 @@ import { PanelBody, SelectControl, ToggleControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 
 export default function Edit( { attributes, setAttributes } ) {
-	const { show = 'native', flags, hideCurrent = false } = attributes;
+	const { show = 'native', flags, style, hideCurrent = false } = attributes;
 	const blockProps = useBlockProps( { className: 'wakalang-switcher-block-editor' } );
 
 	return (
@@ -30,6 +30,16 @@ export default function Edit( { attributes, setAttributes } ) {
 							{ label: __( 'Flag and name', 'wakalang' ), value: 'flag_and_name' },
 						] }
 						onChange={ ( value ) => setAttributes( { flags: value || undefined } ) }
+					/>
+					<SelectControl
+						label={ __( 'Switcher style', 'wakalang' ) }
+						value={ style ?? '' }
+						options={ [
+							{ label: __( 'Use site setting', 'wakalang' ), value: '' },
+							{ label: __( 'List', 'wakalang' ), value: 'list' },
+							{ label: __( 'Dropdown', 'wakalang' ), value: 'dropdown' },
+						] }
+						onChange={ ( value ) => setAttributes( { style: value || undefined } ) }
 					/>
 					<ToggleControl
 						label={ __( 'Hide current language', 'wakalang' ) }

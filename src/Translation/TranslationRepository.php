@@ -174,6 +174,88 @@ class TranslationRepository {
 	}
 
 	/**
+	 * The links for several groups, keyed by group id.
+	 *
+	 * Mirrors {@see find_for_objects()} at group granularity: cache hits are
+	 * returned directly, cache misses are fetched in one `group_id IN (...)`
+	 * query, and the result primes each group's cache entry (the same cache
+	 * {@see translations_in_group()} reads). Lets a page of Translation Hub rows
+	 * load every sibling of every row's group without one query per row.
+	 *
+	 * @param string[] $group_ids Group ids.
+	 * @return array<string,TranslationLink[]>
+	 */
+	public function find_for_groups( array $group_ids ) {
+		$ids = array();
+		foreach ( $group_ids as $group_id ) {
+			$group_id = (string) $group_id;
+			if ( '' !== $group_id ) {
+				$ids[] = $group_id;
+			}
+		}
+
+		$ids = array_values( array_unique( $ids ) );
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$result  = array();
+		$missing = array();
+
+		foreach ( $ids as $group_id ) {
+			$cached = wp_cache_get( $this->group_cache_key( $group_id ), self::CACHE_GROUP );
+
+			if ( is_array( $cached ) ) {
+				$result[ $group_id ] = $this->links_from_rows( $cached );
+				continue;
+			}
+
+			$missing[] = $group_id;
+		}
+
+		if ( ! empty( $missing ) ) {
+			$placeholders = implode( ', ', array_fill( 0, count( $missing ), '%s' ) );
+
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- custom table; name is a trusted constant; cached below; placeholders are built dynamically (one %s per $missing entry) so the sniff cannot see a literal token.
+			$rows = $this->wpdb->get_results(
+				$this->wpdb->prepare(
+					"SELECT * FROM {$this->table} WHERE group_id IN ( {$placeholders} ) ORDER BY group_id ASC, language_code ASC",
+					...$missing
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+
+			$rows          = is_array( $rows ) ? $rows : array();
+			$rows_by_group = array();
+
+			foreach ( $rows as $row ) {
+				if ( ! array_key_exists( 'group_id', $row ) ) {
+					continue;
+				}
+
+				$rows_by_group[ $row['group_id'] ][] = $row;
+			}
+
+			foreach ( $missing as $group_id ) {
+				$group_rows = isset( $rows_by_group[ $group_id ] ) ? $rows_by_group[ $group_id ] : array();
+
+				wp_cache_set( $this->group_cache_key( $group_id ), $group_rows, self::CACHE_GROUP );
+				$result[ $group_id ] = $this->links_from_rows( $group_rows );
+			}
+		}
+
+		$ordered = array();
+		foreach ( $ids as $group_id ) {
+			if ( isset( $result[ $group_id ] ) && ! empty( $result[ $group_id ] ) ) {
+				$ordered[ $group_id ] = $result[ $group_id ];
+			}
+		}
+
+		return $ordered;
+	}
+
+	/**
 	 * All links sharing a group id.
 	 *
 	 * @param string $group_id Group id.
@@ -277,6 +359,7 @@ class TranslationRepository {
 	 * @param string|null $object_subtype       Object subtype (post type), or null.
 	 * @param string|null $source_language_code Source language, or null.
 	 * @return string|null Group id on success, or null on a constraint violation/failure.
+	 * @phpstan-impure
 	 */
 	public function link( $object_type, $object_id, $language_code, $group_id = null, $object_subtype = null, $source_language_code = null ) {
 		$object_type = (string) $object_type;
@@ -309,10 +392,13 @@ class TranslationRepository {
 					'language_code'        => $language,
 					'source_language_code' => $source,
 					'translation_status'   => 'manual',
+					'content_hash'         => null,
+					'needs_update'         => 0,
+					'needs_update_since'   => null,
 					'created_at'           => $now,
 					'updated_at'           => $now,
 				),
-				array( '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+				array( '%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%d', '%s', '%s', '%s' )
 			);
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
@@ -393,6 +479,132 @@ class TranslationRepository {
 			$this->forget_group( $existing->group_id() );
 			$this->announce_group( $existing->group_id() );
 		}
+
+		return true;
+	}
+
+	/**
+	 * Store the content hash baseline for an object.
+	 *
+	 * @param string $object_type  Object type.
+	 * @param int    $object_id    Object id.
+	 * @param string $content_hash SHA-256 content hash.
+	 * @return bool
+	 */
+	public function update_content_hash( $object_type, $object_id, $content_hash ) {
+		$existing = $this->find_for_object( (string) $object_type, (int) $object_id );
+		if ( null === $existing ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$updated = $this->wpdb->update(
+			$this->table,
+			array(
+				'content_hash' => (string) $content_hash,
+				'updated_at'   => current_time( 'mysql', true ),
+			),
+			array(
+				'object_type' => (string) $object_type,
+				'object_id'   => (int) $object_id,
+			),
+			array( '%s', '%s' ),
+			array( '%s', '%d' )
+		);
+
+		if ( false === $updated ) {
+			return false;
+		}
+
+		$this->forget_object( (string) $object_type, (int) $object_id );
+		$this->forget_group( $existing->group_id() );
+
+		return true;
+	}
+
+	/**
+	 * Mark same-group sibling objects as needing a translation update.
+	 *
+	 * @param string $group_id         Translation group id.
+	 * @param string $object_type      Object type.
+	 * @param int    $source_object_id Source object id to exclude.
+	 * @return int Number of sibling rows marked.
+	 */
+	public function mark_group_siblings_needs_update( $group_id, $object_type, $source_object_id ) {
+		$count       = 0;
+		$object_type = (string) $object_type;
+		$source_id   = (int) $source_object_id;
+		$now         = current_time( 'mysql', true );
+
+		foreach ( $this->translations_in_group( (string) $group_id ) as $link ) {
+			if ( $link->object_type() !== $object_type || $link->object_id() === $source_id ) {
+				continue;
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+			$updated = $this->wpdb->update(
+				$this->table,
+				array(
+					'needs_update'       => 1,
+					'needs_update_since' => $now,
+					'updated_at'         => $now,
+				),
+				array(
+					'object_type' => $object_type,
+					'object_id'   => $link->object_id(),
+				),
+				array( '%d', '%s', '%s' ),
+				array( '%s', '%d' )
+			);
+
+			if ( false !== $updated ) {
+				++$count;
+				$this->forget_object( $object_type, $link->object_id() );
+			}
+		}
+
+		if ( $count > 0 ) {
+			$this->forget_group( (string) $group_id );
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Clear the manual update marker for one object.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @return bool
+	 */
+	public function clear_needs_update( $object_type, $object_id ) {
+		$existing = $this->find_for_object( (string) $object_type, (int) $object_id );
+		if ( null === $existing ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$updated = $this->wpdb->update(
+			$this->table,
+			array(
+				'needs_update'       => 0,
+				'needs_update_since' => null,
+				'updated_at'         => current_time( 'mysql', true ),
+			),
+			array(
+				'object_type' => (string) $object_type,
+				'object_id'   => (int) $object_id,
+			),
+			array( '%d', '%s', '%s' ),
+			array( '%s', '%d' )
+		);
+
+		if ( false === $updated ) {
+			return false;
+		}
+
+		$this->forget_object( (string) $object_type, (int) $object_id );
+		$this->forget_group( $existing->group_id() );
 
 		return true;
 	}

@@ -7,11 +7,13 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Application\DefaultLanguageAssignmentService;
+use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\CutoverGuard;
 use WakaLang\Migration\MigrationSource;
-use WakaLang\Migration\Migrator;
 use WakaLang\Translation\CoverageReport;
 use WakaLang\Translation\OrphanScanner;
 
@@ -65,11 +67,25 @@ class ToolsPage {
 	private $coverage_panel;
 
 	/**
-	 * Migration importer (Polylang / WPML), or null when unavailable.
+	 * "Multilingual Doctor" panel, or null when no doctor is wired.
 	 *
-	 * @var Migrator|null
+	 * @var ToolsDoctorPanel|null
 	 */
-	private $migrator;
+	private $doctor_panel;
+
+	/**
+	 * Existing-content default-language assignment service.
+	 *
+	 * @var DefaultLanguageAssignmentService
+	 */
+	private $assignment;
+
+	/**
+	 * Migration cutover guard (Polylang / WPML), or null when unavailable.
+	 *
+	 * @var CutoverGuard|null
+	 */
+	private $cutover_guard;
 
 	/**
 	 * Candidate migration sources.
@@ -79,23 +95,37 @@ class ToolsPage {
 	private $sources;
 
 	/**
+	 * Active sidebar section id during render(); empty outside a render pass.
+	 *
+	 * Set at the top of {@see render()} so the per-section form renderers can emit
+	 * the hidden `tab` field that keeps a POST's PRG redirect on the same section.
+	 *
+	 * @var string
+	 */
+	private $current_tab = '';
+
+	/**
 	 * Constructor.
 	 *
-	 * @param OrphanScanner              $scanner    Orphaned-record scanner.
-	 * @param SettingsTransfer           $transfer   Settings export/import service.
-	 * @param LanguageRepository         $repository Language registry.
-	 * @param StringTranslations         $strings    Site title / tagline translation store.
-	 * @param CoverageReport             $coverage   Untranslated-content coverage report.
-	 * @param Migrator|null              $migrator   Migration importer, or null to hide the section.
-	 * @param array<int,MigrationSource> $sources    Candidate migration sources.
+	 * @param OrphanScanner                    $scanner    Orphaned-record scanner.
+	 * @param SettingsTransfer                 $transfer   Settings export/import service.
+	 * @param LanguageRepository               $repository Language registry.
+	 * @param StringTranslations               $strings    Site title / tagline translation store.
+	 * @param CoverageReport                   $coverage   Untranslated-content coverage report.
+	 * @param DefaultLanguageAssignmentService $assignment    Existing-content default-language assignment service.
+	 * @param CutoverGuard|null                $cutover_guard Migration cutover guard, or null to hide the section.
+	 * @param array<int,MigrationSource>       $sources       Candidate migration sources.
+	 * @param MultilingualDoctor|null          $doctor        Multilingual doctor, or null to hide the Doctor section.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, Migrator $migrator = null, array $sources = array() ) {
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, CutoverGuard $cutover_guard = null, array $sources = array(), MultilingualDoctor $doctor = null ) {
 		$this->scanner        = $scanner;
 		$this->transfer       = $transfer;
 		$this->repository     = $repository;
 		$this->strings        = $strings;
 		$this->coverage_panel = new ToolsCoveragePanel( $coverage );
-		$this->migrator       = $migrator;
+		$this->doctor_panel   = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
+		$this->assignment     = $assignment;
+		$this->cutover_guard  = $cutover_guard;
 		$this->sources        = $sources;
 	}
 
@@ -154,16 +184,47 @@ class ToolsPage {
 			$this->handle_import();
 		} elseif ( 'save_string_translations' === $action ) {
 			$this->handle_string_translations();
+		} elseif ( 'assign_default_language' === $action ) {
+			$this->handle_default_language_assignment();
+		} elseif ( 'restore_migration_backup' === $action ) {
+			$this->handle_restore_backup();
 		} elseif ( 0 === strpos( $action, 'migrate_' ) ) {
 			$this->handle_migrate( substr( $action, strlen( 'migrate_' ) ) );
 		}
 	}
 
 	/**
-	 * Import translation relationships from a detected source plugin.
+	 * Assign the default language to published content with no language row.
 	 *
-	 * Nonce + capability are verified in handle_actions() before dispatching here.
-	 * Imported languages may add URL prefixes, so rewrite rules are refreshed.
+	 * @return void
+	 */
+	private function handle_default_language_assignment() {
+		$result = $this->assignment->assign();
+
+		$args = array(
+			'wakalang_tools' => 'default_language_assigned',
+			'assigned'       => (int) $result['assigned'],
+			'skipped'        => (int) $result['skipped'],
+			'failed'         => (int) $result['failed'],
+		);
+
+		$tab = $this->posted_tab();
+		if ( '' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+
+		wp_safe_redirect( add_query_arg( $args, menu_page_url( self::PAGE_SLUG, false ) ) );
+		exit;
+	}
+
+	/**
+	 * Cut over translation relationships from a detected source plugin.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching
+	 * here. {@see CutoverGuard::cutover()} snapshots settings/languages first
+	 * (see {@see handle_restore_backup()}), then imports exactly what
+	 * {@see Migrator::migrate()} would. Imported languages may add URL
+	 * prefixes, so rewrite rules are refreshed.
 	 *
 	 * @param string $source_id Source id (e.g. `polylang`).
 	 * @return void
@@ -171,15 +232,34 @@ class ToolsPage {
 	private function handle_migrate( $source_id ) {
 		$source = $this->available_source( (string) $source_id );
 
-		if ( null === $this->migrator || null === $source ) {
+		if ( null === $this->cutover_guard || null === $source ) {
 			$this->redirect( 'migrate_failed' );
 		}
 
-		$result = $this->migrator->migrate( $source );
+		$result = $this->cutover_guard->cutover( $source );
 
 		// Newly registered languages introduce URL prefixes — refresh rewrite rules.
 		flush_rewrite_rules();
 		$this->redirect( 'migrated', (int) $result['links']['imported'] );
+	}
+
+	/**
+	 * Restore settings + the language registry from the pre-cutover backup.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching
+	 * here. Does not touch translation links (see CutoverGuard's rollback
+	 * report — those are not tracked for automated rollback).
+	 *
+	 * @return void
+	 */
+	private function handle_restore_backup() {
+		if ( null === $this->cutover_guard || ! $this->cutover_guard->restore_backup() ) {
+			$this->redirect( 'migration_restore_failed' );
+		}
+
+		// The restored registry may reintroduce or drop URL prefixes.
+		flush_rewrite_rules();
+		$this->redirect( 'migration_restored' );
 	}
 
 	/**
@@ -241,12 +321,123 @@ class ToolsPage {
 			$args['count'] = (int) $count;
 		}
 
+		$tab = $this->posted_tab();
+		if ( '' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+
 		wp_safe_redirect( add_query_arg( $args, menu_page_url( self::PAGE_SLUG, false ) ) );
 		exit;
 	}
 
 	/**
-	 * Render the Tools screen.
+	 * The Tools sidebar sections: id => { label, icon, callback }.
+	 *
+	 * The `migrate` section is registered only when a cutover guard is wired and
+	 * at least one source is detected, so a normal site never sees an empty
+	 * migrate pane. The registry is the single source of truth for the sidebar, the
+	 * `?tab=` allowlist ({@see active_tab()}) and the PRG tab allowlist
+	 * ({@see posted_tab()}).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function sections() {
+		$sections = array(
+			'rewrite'  => array(
+				'label'    => __( 'Rewrite rules', 'wakalang' ),
+				'icon'     => 'update',
+				'callback' => array( $this, 'render_rewrite_section' ),
+			),
+			'records'  => array(
+				'label'    => __( 'Translation records', 'wakalang' ),
+				'icon'     => 'admin-links',
+				'callback' => array( $this, 'render_records_section' ),
+			),
+			'assign'   => array(
+				'label'    => __( 'Existing content language assignment', 'wakalang' ),
+				'icon'     => 'tag',
+				'callback' => array( $this, 'render_default_language_assignment' ),
+			),
+			'coverage' => array(
+				'label'    => __( 'Translation coverage', 'wakalang' ),
+				'icon'     => 'chart-bar',
+				'callback' => array( $this->coverage_panel, 'render' ),
+			),
+			'strings'  => array(
+				'label'    => __( 'String translations', 'wakalang' ),
+				'icon'     => 'translation',
+				'callback' => array( $this, 'render_string_translations' ),
+			),
+		);
+
+		if ( null !== $this->doctor_panel ) {
+			$sections['doctor'] = array(
+				'label'    => __( 'Multilingual Doctor', 'wakalang' ),
+				'icon'     => 'heart',
+				'callback' => array( $this->doctor_panel, 'render' ),
+			);
+		}
+
+		if ( null !== $this->cutover_guard && ! empty( $this->available_sources() ) ) {
+			$sections['migrate'] = array(
+				'label'    => __( 'Migrate from another plugin', 'wakalang' ),
+				'icon'     => 'migrate',
+				'callback' => array( $this, 'render_migration' ),
+			);
+		}
+
+		$sections['transfer'] = array(
+			'label'    => __( 'Import and export settings', 'wakalang' ),
+			'icon'     => 'database',
+			'callback' => array( $this, 'render_transfer_section' ),
+		);
+
+		return $sections;
+	}
+
+	/**
+	 * The active sidebar section, allowlisted from the read-only `tab` query var.
+	 *
+	 * @return string
+	 */
+	private function active_tab() {
+		$sections = $this->sections();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab selection for display; allowlisted below.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+
+		return isset( $sections[ $tab ] ) ? $tab : 'rewrite';
+	}
+
+	/**
+	 * The section id carried on a POST, allowlisted against the registry.
+	 *
+	 * Used to keep a PRG redirect on the same sidebar section. Nonce is verified
+	 * in handle_actions() before any handler reads this.
+	 *
+	 * @return string
+	 */
+	private function posted_tab() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
+		$tab = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : '';
+
+		return isset( $this->sections()[ $tab ] ) ? $tab : '';
+	}
+
+	/**
+	 * Emit the hidden `tab` field so a POST's PRG redirect keeps the section.
+	 *
+	 * @return void
+	 */
+	private function tab_field() {
+		if ( '' === $this->current_tab ) {
+			return;
+		}
+
+		printf( '<input type="hidden" name="tab" value="%s" />', esc_attr( $this->current_tab ) );
+	}
+
+	/**
+	 * Render the Tools screen (shared shell: left sidebar + content card).
 	 *
 	 * @return void
 	 */
@@ -255,58 +446,150 @@ class ToolsPage {
 			return;
 		}
 
-		$report = $this->scanner->report();
+		$sections          = $this->sections();
+		$active            = $this->active_tab();
+		$this->current_tab = $active;
+		$base              = menu_page_url( self::PAGE_SLUG, false );
+
+		$nav_items = array();
+		foreach ( $sections as $id => $section ) {
+			$nav_items[] = array(
+				'id'    => $id,
+				'label' => $section['label'],
+				'url'   => 'rewrite' === $id ? $base : add_query_arg( 'tab', $id, $base ),
+				'icon'  => $section['icon'],
+			);
+		}
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'WakaLang — Tools', 'wakalang' ); ?></h1>
+			<?php ( new AdminHeader() )->render( self::PAGE_SLUG ); ?>
+			<h1><?php esc_html_e( 'Tools', 'wakalang' ); ?></h1>
 
 			<?php $this->render_notice(); ?>
 
-			<h2><?php esc_html_e( 'Rewrite rules', 'wakalang' ); ?></h2>
-			<p class="description">
-				<?php esc_html_e( 'Rebuild the language URL rules if prefixed URLs stop resolving.', 'wakalang' ); ?>
-			</p>
-			<?php $this->render_action_form( 'flush_rewrite', __( 'Flush rewrite rules', 'wakalang' ), 'secondary' ); ?>
+			<hr class="wp-header-end" />
 
-			<h2><?php esc_html_e( 'Translation records', 'wakalang' ); ?></h2>
-			<p>
-				<?php
-				printf(
-					/* translators: 1: total link count, 2: orphaned link count. */
-					esc_html__( 'Translation links: %1$d total, %2$d orphaned.', 'wakalang' ),
-					(int) $report['total'],
-					(int) $report['orphans']
-				);
-				?>
-			</p>
-			<p class="description">
-				<?php esc_html_e( 'Orphaned links point at posts that no longer exist. Removing them is safe.', 'wakalang' ); ?>
-			</p>
-			<?php $this->render_action_form( 'purge_orphans', __( 'Delete orphaned records', 'wakalang' ), 'delete' ); ?>
-
-			<?php $this->coverage_panel->render(); ?>
-
-			<?php $this->render_string_translations(); ?>
-
-			<?php $this->render_migration(); ?>
-
-			<h2><?php esc_html_e( 'Export settings', 'wakalang' ); ?></h2>
-			<p class="description">
-				<?php esc_html_e( 'Copy this JSON to back up your languages and settings.', 'wakalang' ); ?>
-			</p>
-			<textarea class="large-text code" rows="8" readonly="readonly"><?php echo esc_textarea( $this->transfer->export_json() ); ?></textarea>
-
-			<h2><?php esc_html_e( 'Import settings', 'wakalang' ); ?></h2>
-			<p class="description">
-				<?php esc_html_e( 'Paste a previously exported JSON to restore languages and settings.', 'wakalang' ); ?>
-			</p>
-			<form method="post">
-				<?php wp_nonce_field( self::NONCE ); ?>
-				<input type="hidden" name="<?php echo esc_attr( self::ACTION ); ?>" value="import_settings" />
-				<textarea class="large-text code" rows="8" name="wakalang_import_json"></textarea>
-				<?php submit_button( __( 'Import settings', 'wakalang' ), 'secondary' ); ?>
-			</form>
+			<?php
+			AdminShell::render_layout(
+				$nav_items,
+				$active,
+				__( 'WakaLang tools sections', 'wakalang' ),
+				function () use ( $sections, $active ) {
+					call_user_func( $sections[ $active ]['callback'] );
+				}
+			);
+			?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Render the "Rewrite rules" section.
+	 *
+	 * @return void
+	 */
+	private function render_rewrite_section() {
+		?>
+		<h2><?php esc_html_e( 'Rewrite rules', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Rebuild the language URL rules if prefixed URLs stop resolving.', 'wakalang' ); ?>
+		</p>
+		<?php $this->render_action_form( 'flush_rewrite', __( 'Flush rewrite rules', 'wakalang' ), 'secondary' ); ?>
+		<?php
+	}
+
+	/**
+	 * Render the "Translation records" section.
+	 *
+	 * @return void
+	 */
+	private function render_records_section() {
+		$report = $this->scanner->report();
+		?>
+		<h2><?php esc_html_e( 'Translation records', 'wakalang' ); ?></h2>
+		<p>
+			<?php
+			printf(
+				/* translators: 1: total link count, 2: orphaned link count. */
+				esc_html__( 'Translation links: %1$d total, %2$d orphaned.', 'wakalang' ),
+				(int) $report['total'],
+				(int) $report['orphans']
+			);
+			?>
+		</p>
+		<p class="description">
+			<?php esc_html_e( 'Orphaned links point at posts that no longer exist. Removing them is safe.', 'wakalang' ); ?>
+		</p>
+		<?php $this->render_action_form( 'purge_orphans', __( 'Delete orphaned records', 'wakalang' ), 'delete' ); ?>
+		<?php
+	}
+
+	/**
+	 * Render the "Import and export settings" section.
+	 *
+	 * @return void
+	 */
+	private function render_transfer_section() {
+		?>
+		<h2><?php esc_html_e( 'Export settings', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Copy this JSON to back up your languages and settings.', 'wakalang' ); ?>
+		</p>
+		<textarea class="large-text code" rows="8" readonly="readonly"><?php echo esc_textarea( $this->transfer->export_json() ); ?></textarea>
+
+		<h2><?php esc_html_e( 'Import settings', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Paste a previously exported JSON to restore languages and settings.', 'wakalang' ); ?>
+		</p>
+		<form method="post">
+			<?php wp_nonce_field( self::NONCE ); ?>
+			<input type="hidden" name="<?php echo esc_attr( self::ACTION ); ?>" value="import_settings" />
+			<?php $this->tab_field(); ?>
+			<textarea class="large-text code" rows="8" name="wakalang_import_json"></textarea>
+			<?php submit_button( __( 'Import settings', 'wakalang' ), 'secondary' ); ?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Render the default-language assignment preview and action.
+	 *
+	 * @return void
+	 */
+	private function render_default_language_assignment() {
+		$preview = $this->assignment->preview();
+		?>
+		<h2><?php esc_html_e( 'Existing content language assignment', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Assign the default language to published content that has no WakaLang language row yet. This tags existing content; it does not translate content.', 'wakalang' ); ?>
+		</p>
+		<p>
+			<?php
+			printf(
+				/* translators: 1: unassigned content count, 2: default language code. */
+				esc_html__( '%1$d published item(s) are unassigned and can be tagged as %2$s.', 'wakalang' ),
+				(int) $preview['total'],
+				esc_html( $preview['default_language'] )
+			);
+			?>
+		</p>
+		<?php if ( ! empty( $preview['post_types'] ) ) : ?>
+			<ul>
+				<?php foreach ( $preview['post_types'] as $row ) : ?>
+					<li>
+						<?php
+						printf(
+							/* translators: 1: post type slug, 2: unassigned content count. */
+							esc_html__( '%1$s: %2$d', 'wakalang' ),
+							esc_html( $row['post_type'] ),
+							(int) $row['count']
+						);
+						?>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		<?php endif; ?>
+		<?php $this->render_action_form( 'assign_default_language', __( 'Assign default language', 'wakalang' ), 'primary' ); ?>
 		<?php
 	}
 
@@ -343,6 +626,7 @@ class ToolsPage {
 		<form method="post">
 			<?php wp_nonce_field( self::NONCE ); ?>
 			<input type="hidden" name="<?php echo esc_attr( self::ACTION ); ?>" value="save_string_translations" />
+			<?php $this->tab_field(); ?>
 			<table class="form-table" role="presentation">
 				<tbody>
 					<?php foreach ( $languages as $language ) : ?>
@@ -406,17 +690,21 @@ class ToolsPage {
 	 * Render the "Migrate from another plugin" section.
 	 *
 	 * For each detected source (Polylang / WPML) it shows an import button and a
-	 * "Preview" link. The dry-run plan — which walks the whole source translation
+	 * "Preview" link. The preflight — which walks the whole source translation
 	 * graph — runs only for the source the admin explicitly previews
 	 * (`?wakalang_migrate=<id>`), so opening the Tools page never triggers it. The
-	 * section is hidden entirely when no migrator is wired or no source is present.
+	 * section is hidden entirely when no cutover guard is wired or no source is
+	 * present. A "Restore last backup" action appears once a cutover has actually
+	 * run (see {@see handle_migrate()}), for undoing the settings/language part of
+	 * a cutover — {@see CutoverGuard}'s rollback report explains what that does
+	 * and does not cover.
 	 *
 	 * @return void
 	 */
 	private function render_migration() {
 		$sources = $this->available_sources();
 
-		if ( null === $this->migrator || empty( $sources ) ) {
+		if ( null === $this->cutover_guard || empty( $sources ) ) {
 			return;
 		}
 
@@ -437,7 +725,15 @@ class ToolsPage {
 			} else {
 				printf(
 					'<p><a href="%s">%s</a></p>',
-					esc_url( add_query_arg( 'wakalang_migrate', $source->id(), menu_page_url( self::PAGE_SLUG, false ) ) ),
+					esc_url(
+						add_query_arg(
+							array(
+								'tab'              => 'migrate',
+								'wakalang_migrate' => $source->id(),
+							),
+							menu_page_url( self::PAGE_SLUG, false )
+						)
+					),
 					esc_html__( 'Preview import', 'wakalang' )
 				);
 			}
@@ -452,16 +748,29 @@ class ToolsPage {
 				'primary'
 			);
 		}
+
+		if ( $this->cutover_guard->has_backup() ) {
+			?>
+			<h3><?php esc_html_e( 'Undo a cutover', 'wakalang' ); ?></h3>
+			<p class="description">
+				<?php esc_html_e( 'Restores settings and the language registry from immediately before the last cutover. Translation links that were imported are not removed — review them on the Translation records tab.', 'wakalang' ); ?>
+			</p>
+			<?php $this->render_action_form( 'restore_migration_backup', __( 'Restore last backup', 'wakalang' ), 'secondary' ); ?>
+			<?php
+		}
 	}
 
 	/**
-	 * Render the dry-run preview counts for one migration source.
+	 * Render the preflight report for one migration source: the base plan, a URL
+	 * diff summary, integrity findings, a downloadable redirect CSV, and the
+	 * rollback report — all from the single {@see CutoverGuard::preflight()} call
+	 * WP-CLI's `wakalang cutover` command also uses.
 	 *
 	 * @param MigrationSource $source Source to preview.
 	 * @return void
 	 */
 	private function render_migration_preview( MigrationSource $source ) {
-		$plan = $this->migrator->plan( $source );
+		$plan = $this->cutover_guard->preflight( $source );
 		?>
 		<p>
 			<?php
@@ -487,6 +796,52 @@ class ToolsPage {
 			</p>
 			<?php
 		endif;
+
+		$this->render_integrity_findings( $plan['integrity'] );
+
+		if ( (int) $plan['url_diffs_changed'] > 0 ) {
+			?>
+			<p>
+				<?php
+				printf(
+					/* translators: %d: number of URLs that would change. */
+					esc_html__( '%d URL(s) would change. Redirect CSV (old_url, new_url, status) for your redirect mechanism of choice:', 'wakalang' ),
+					(int) $plan['url_diffs_changed']
+				);
+				?>
+			</p>
+			<textarea class="large-text code" rows="6" readonly="readonly"><?php echo esc_textarea( $plan['redirect_csv'] ); ?></textarea>
+			<?php
+		}
+	}
+
+	/**
+	 * Render the duplicate / orphaned / incomplete-group findings of a preflight.
+	 *
+	 * @param array<string,array<int,array<string,mixed>>> $integrity CutoverGuard::preflight()'s `integrity` entry.
+	 * @return void
+	 */
+	private function render_integrity_findings( array $integrity ) {
+		$duplicates = count( $integrity['duplicates'] );
+		$orphaned   = count( $integrity['orphaned'] );
+		$incomplete = count( $integrity['incomplete_groups'] );
+
+		if ( 0 === $duplicates && 0 === $orphaned && 0 === $incomplete ) {
+			return;
+		}
+		?>
+		<p class="description">
+			<?php
+			printf(
+				/* translators: 1: duplicate reference count, 2: orphaned reference count, 3: incomplete group count. */
+				esc_html__( 'Source data findings: %1$d duplicate reference(s), %2$d reference(s) to content that no longer exists, %3$d translation group(s) missing a language.', 'wakalang' ),
+				$duplicates,
+				$orphaned,
+				$incomplete
+			);
+			?>
+		</p>
+		<?php
 	}
 
 	/**
@@ -535,6 +890,7 @@ class ToolsPage {
 		<form method="post">
 			<?php wp_nonce_field( self::NONCE ); ?>
 			<input type="hidden" name="<?php echo esc_attr( self::ACTION ); ?>" value="<?php echo esc_attr( $action ); ?>" />
+			<?php $this->tab_field(); ?>
 			<?php submit_button( $label, $type, 'submit', false ); ?>
 		</form>
 		<?php
@@ -554,31 +910,43 @@ class ToolsPage {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
-		$count = isset( $_GET['count'] ) ? (int) $_GET['count'] : 0;
+		$count    = isset( $_GET['count'] ) ? (int) $_GET['count'] : 0;
+		$assigned = isset( $_GET['assigned'] ) ? (int) $_GET['assigned'] : 0;
+		$skipped  = isset( $_GET['skipped'] ) ? (int) $_GET['skipped'] : 0;
+		$failed   = isset( $_GET['failed'] ) ? (int) $_GET['failed'] : 0;
 
 		$messages = array(
-			'flushed'        => __( 'Rewrite rules flushed.', 'wakalang' ),
-			'purged'         => sprintf(
+			'flushed'                   => __( 'Rewrite rules flushed.', 'wakalang' ),
+			'purged'                    => sprintf(
 				/* translators: %d: number of orphaned records removed. */
 				_n( '%d orphaned record removed.', '%d orphaned records removed.', $count, 'wakalang' ),
 				$count
 			),
-			'imported'       => __( 'Settings imported.', 'wakalang' ),
-			'import_failed'  => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
-			'strings_saved'  => __( 'String translations saved.', 'wakalang' ),
-			'migrated'       => sprintf(
+			'imported'                  => __( 'Settings imported.', 'wakalang' ),
+			'import_failed'             => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
+			'strings_saved'             => __( 'String translations saved.', 'wakalang' ),
+			'migrated'                  => sprintf(
 				/* translators: %d: number of translation links imported. */
 				_n( 'Imported %d translation link.', 'Imported %d translation links.', $count, 'wakalang' ),
 				$count
 			),
-			'migrate_failed' => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
+			'migrate_failed'            => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
+			'migration_restored'        => __( 'Settings and the language registry were restored from the pre-cutover backup.', 'wakalang' ),
+			'migration_restore_failed'  => __( 'Restore failed: no pre-cutover backup was found.', 'wakalang' ),
+			'default_language_assigned' => sprintf(
+				/* translators: 1: assigned count, 2: skipped count, 3: failed count. */
+				__( 'Default-language assignment complete: assigned %1$d, skipped %2$d, failed %3$d.', 'wakalang' ),
+				$assigned,
+				$skipped,
+				$failed
+			),
 		);
 
 		if ( ! isset( $messages[ $status ] ) ) {
 			return;
 		}
 
-		$class = in_array( $status, array( 'import_failed', 'migrate_failed' ), true ) ? 'notice-error' : 'notice-success';
+		$class = in_array( $status, array( 'import_failed', 'migrate_failed', 'migration_restore_failed' ), true ) || ( 'default_language_assigned' === $status && $failed > 0 ) ? 'notice-error' : 'notice-success';
 		printf(
 			'<div class="notice %s is-dismissible"><p>%s</p></div>',
 			esc_attr( $class ),

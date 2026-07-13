@@ -242,7 +242,7 @@ class PostTermSync {
 	 * @param string $language     Target language code.
 	 * @return int[]
 	 */
-	private function translated_term_ids( array $source_terms, $taxonomy, $language ) {
+	public function translated_term_ids( array $source_terms, $taxonomy, $language ) {
 		$ids = array();
 
 		foreach ( $source_terms as $source_term_id ) {

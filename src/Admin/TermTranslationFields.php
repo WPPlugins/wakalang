@@ -8,6 +8,8 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageValidator;
+use WakaLang\Translation\TranslationGroupResolver;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -245,13 +247,13 @@ class TermTranslationFields {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$language = isset( $_POST['wakalang_term_language'] ) ? sanitize_key( wp_unslash( $_POST['wakalang_term_language'] ) ) : '';
+		$language = isset( $_POST['wakalang_term_language'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['wakalang_term_language'] ) ) : '';
 		if ( ! $this->languages->is_valid_code( $language ) ) {
 			return;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$raw_group = isset( $_POST['wakalang_term_group_id'] ) ? sanitize_text_field( wp_unslash( $_POST['wakalang_term_group_id'] ) ) : '';
+		$raw_group = isset( $_POST['wakalang_term_group_id'] ) ? TranslationGroupResolver::sanitize_group_id( wp_unslash( $_POST['wakalang_term_group_id'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
 		$link_term = isset( $_POST['wakalang_link_term'] ) ? (int) $_POST['wakalang_link_term'] : 0;
 
@@ -269,16 +271,7 @@ class TermTranslationFields {
 	 * @return string|null
 	 */
 	public function target_group_for( $raw_group, $link_term, $current_term_id ) {
-		$link_term = $this->valid_link_term( $link_term, (int) $current_term_id );
-
-		if ( $link_term > 0 ) {
-			$target = $this->translations->find_for_object( 'term', $link_term );
-			if ( null !== $target ) {
-				return $target->group_id();
-			}
-		}
-
-		return $this->valid_group_id( (string) $raw_group );
+		return TranslationGroupResolver::resolve_target_group( $this->translations, 'term', $raw_group, $link_term, $current_term_id );
 	}
 
 	/**
@@ -394,32 +387,5 @@ class TermTranslationFields {
 		);
 
 		return array_values( array_map( 'strval', $taxonomies ) );
-	}
-
-	/**
-	 * A positive "link existing term" id that is not the current term.
-	 *
-	 * @param int $value           Raw id.
-	 * @param int $current_term_id Term being saved.
-	 * @return int
-	 */
-	private function valid_link_term( $value, $current_term_id ) {
-		$id = (int) $value;
-
-		return ( $id > 0 && $id !== (int) $current_term_id ) ? $id : 0;
-	}
-
-	/**
-	 * Validate a UUID v4 group id, returning it or null.
-	 *
-	 * @param string $value Candidate group id.
-	 * @return string|null
-	 */
-	private function valid_group_id( $value ) {
-		$value = (string) $value;
-
-		return preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $value )
-			? $value
-			: null;
 	}
 }

@@ -78,6 +78,7 @@ class LanguageSwitcherBlock {
 					'hide_current' => ! empty( $attributes['hideCurrent'] ),
 					'class'        => isset( $attributes['className'] ) ? $attributes['className'] : '',
 					'flags'        => isset( $attributes['flags'] ) ? $attributes['flags'] : null,
+					'style'        => isset( $attributes['style'] ) ? $attributes['style'] : null,
 				)
 			),
 			LanguageSwitcher::allowed_html()

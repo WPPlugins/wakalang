@@ -353,6 +353,45 @@ class LanguageRepository {
 	}
 
 	/**
+	 * Make the given code the registry default, if it isn't already.
+	 *
+	 * Starts from the live rows and only flips the `is_default` flag (forcing
+	 * the target enabled too), leaving every other field on every row
+	 * untouched — the single home for the "exactly one default, default
+	 * always enabled" invariant on an existing registry, shared by every
+	 * write surface (the Languages admin screen, the Safe Start wizard, …)
+	 * instead of each reimplementing the same rows-loop.
+	 *
+	 * @param string $code Target default language code.
+	 * @return bool Whether the default actually changed.
+	 */
+	public function set_default( $code ) {
+		if ( (string) $code === $this->default_code() ) {
+			return false;
+		}
+
+		$rows       = $this->rows();
+		$has_target = false;
+
+		foreach ( $rows as $index => $row ) {
+			$is_target                    = isset( $row['code'] ) && $row['code'] === $code;
+			$rows[ $index ]['is_default'] = $is_target;
+			if ( $is_target ) {
+				$rows[ $index ]['enabled'] = true;
+				$has_target                = true;
+			}
+		}
+
+		if ( ! $has_target ) {
+			return false;
+		}
+
+		$this->replace_all( $rows );
+
+		return true;
+	}
+
+	/**
 	 * Replace the entire registry.
 	 *
 	 * @param array<int,array<string,mixed>> $languages Raw language rows.

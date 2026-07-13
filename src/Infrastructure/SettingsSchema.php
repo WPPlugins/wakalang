@@ -19,6 +19,7 @@ class SettingsSchema {
 	const TYPE_BOOL   = 'boolean';
 	const TYPE_STRING = 'string';
 	const TYPE_ENUM   = 'enum';
+	const TYPE_LIST   = 'list';
 	const TYPE_URL    = 'url';
 
 	/**
@@ -70,6 +71,10 @@ class SettingsSchema {
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
+			'translatable_post_types'         => array(
+				'type'    => self::TYPE_LIST,
+				'default' => array(),
+			),
 			'switcher_location'               => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'manual', 'header', 'footer', 'post_start', 'post_end' ),
@@ -79,6 +84,11 @@ class SettingsSchema {
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'name', 'flag', 'flag_and_name' ),
 				'default' => 'name',
+			),
+			'switcher_style'                  => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'list', 'dropdown' ),
+				'default' => 'list',
 			),
 			'query_filter_enabled'            => array(
 				'type'    => self::TYPE_BOOL,
@@ -148,6 +158,11 @@ class SettingsSchema {
 					'type' => 'string',
 					'enum' => $def['choices'],
 				);
+			} elseif ( self::TYPE_LIST === $def['type'] ) {
+				$properties[ $key ] = array(
+					'type'  => 'array',
+					'items' => array( 'type' => 'string' ),
+				);
 			} else {
 				$properties[ $key ] = array( 'type' => 'string' );
 			}
@@ -173,6 +188,21 @@ class SettingsSchema {
 
 			case self::TYPE_URL:
 				return $has ? esc_url_raw( (string) $settings[ $key ] ) : $def['default'];
+
+			case self::TYPE_LIST:
+				if ( ! $has || ! is_array( $settings[ $key ] ) ) {
+					return $def['default'];
+				}
+
+				$clean = array();
+				foreach ( $settings[ $key ] as $value ) {
+					$value = sanitize_key( (string) $value );
+					if ( '' !== $value ) {
+						$clean[] = $value;
+					}
+				}
+
+				return array_values( array_unique( $clean ) );
 
 			case self::TYPE_ENUM:
 				$value = $has ? sanitize_key( (string) $settings[ $key ] ) : $def['default'];

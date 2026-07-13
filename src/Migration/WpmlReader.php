@@ -161,7 +161,19 @@ class WpmlReader implements MigrationSource {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- schema probe for an optional foreign table.
 		$found = $this->wpdb->get_var( $this->wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
 
-		return (string) $found === $table;
+		if ( (string) $found === $table ) {
+			return true;
+		}
+
+		// Some integration DB setups can leave SHOW TABLES visibility inconsistent
+		// across test transactions. DESCRIBE is still a local schema probe and
+		// reliably fails with an empty result for an absent optional table.
+		$this->wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- schema probe for an optional foreign table; table name is prefix-derived.
+		$columns = $this->wpdb->get_results( "DESCRIBE {$table}", ARRAY_A );
+		$this->wpdb->suppress_errors( false );
+
+		return is_array( $columns ) && ! empty( $columns );
 	}
 
 	/**
@@ -173,11 +185,24 @@ class WpmlReader implements MigrationSource {
 		$languages    = $this->wpdb->prefix . 'icl_languages';
 		$translations = $this->wpdb->prefix . 'icl_languages_translations';
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- foreign WPML tables; names are trusted, one-off migration read.
+		if ( $this->table_exists( $translations ) ) {
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- foreign WPML tables; names are trusted, one-off migration read.
+			$rows = $this->wpdb->get_results(
+				"SELECT l.code AS code, l.default_locale AS default_locale, l.english_name AS english_name, t.name AS native_name
+				 FROM {$languages} AS l
+				 LEFT JOIN {$translations} AS t ON t.language_code = l.code AND t.display_language_code = l.code
+				 WHERE l.active = 1",
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			return is_array( $rows ) ? $rows : array();
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- foreign WPML table; name is trusted, one-off migration read.
 		$rows = $this->wpdb->get_results(
-			"SELECT l.code AS code, l.default_locale AS default_locale, l.english_name AS english_name, t.name AS native_name
+			"SELECT l.code AS code, l.default_locale AS default_locale, l.english_name AS english_name, '' AS native_name
 			 FROM {$languages} AS l
-			 LEFT JOIN {$translations} AS t ON t.language_code = l.code AND t.display_language_code = l.code
 			 WHERE l.active = 1",
 			ARRAY_A
 		);

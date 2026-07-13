@@ -11,6 +11,7 @@ use WakaLang\Language\Flag;
 use WakaLang\Language\Language;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\TranslationRepository;
 
@@ -43,8 +44,6 @@ class PostListLanguageFlags {
 	/**
 	 * List tables the column, drop-down and language scoping apply to.
 	 */
-	const SUPPORTED_POST_TYPES = array( 'post', 'page' );
-
 	/**
 	 * Language registry.
 	 *
@@ -74,6 +73,13 @@ class PostListLanguageFlags {
 	private $clauses;
 
 	/**
+	 * Translatable post types.
+	 *
+	 * @var TranslatablePostTypes
+	 */
+	private $translatable_post_types;
+
+	/**
 	 * Language code carried from {@see filter_list_query()} to the one-shot
 	 * {@see filter_clauses()} injector for the active list-table filter.
 	 *
@@ -96,18 +102,27 @@ class PostListLanguageFlags {
 	private $group_members = array();
 
 	/**
+	 * Primed freshness markers, keyed by post id.
+	 *
+	 * @var array<int,bool>
+	 */
+	private $needs_update = array();
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageRepository    $languages    Language registry.
-	 * @param LanguageContext       $context      Current-language context.
-	 * @param TranslationRepository $translations Translation links repository.
-	 * @param LanguageQueryClauses  $clauses      Shared language-scoping SQL builder.
+	 * @param LanguageRepository         $languages    Language registry.
+	 * @param LanguageContext            $context      Current-language context.
+	 * @param TranslationRepository      $translations Translation links repository.
+	 * @param LanguageQueryClauses       $clauses      Shared language-scoping SQL builder.
+	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
 	 */
-	public function __construct( LanguageRepository $languages, LanguageContext $context, TranslationRepository $translations, LanguageQueryClauses $clauses ) {
-		$this->languages    = $languages;
-		$this->context      = $context;
-		$this->translations = $translations;
-		$this->clauses      = $clauses;
+	public function __construct( LanguageRepository $languages, LanguageContext $context, TranslationRepository $translations, LanguageQueryClauses $clauses, TranslatablePostTypes $translatable_post_types = null ) {
+		$this->languages               = $languages;
+		$this->context                 = $context;
+		$this->translations            = $translations;
+		$this->clauses                 = $clauses;
+		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
 	}
 
 	/**
@@ -116,13 +131,21 @@ class PostListLanguageFlags {
 	 * @return void
 	 */
 	public function register() {
-		add_filter( 'manage_posts_columns', array( $this, 'filter_columns' ) );
-		add_filter( 'manage_pages_columns', array( $this, 'filter_columns' ) );
+		foreach ( $this->translatable_post_types->all() as $post_type ) {
+			if ( 'post' === $post_type ) {
+				add_filter( 'manage_posts_columns', array( $this, 'filter_columns' ) );
+				add_action( 'manage_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
+			} elseif ( 'page' === $post_type ) {
+				add_filter( 'manage_pages_columns', array( $this, 'filter_columns' ) );
+				add_action( 'manage_pages_custom_column', array( $this, 'render_column' ), 10, 2 );
+			} else {
+				add_filter( 'manage_' . $post_type . '_posts_columns', array( $this, 'filter_columns' ) );
+				add_action( 'manage_' . $post_type . '_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
+			}
+		}
 		add_action( 'restrict_manage_posts', array( $this, 'render_language_dropdown' ) );
 		add_action( 'pre_get_posts', array( $this, 'filter_list_query' ) );
 		add_filter( 'the_posts', array( $this, 'prime_list_table_rows' ), 10, 2 );
-		add_action( 'manage_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
-		add_action( 'manage_pages_custom_column', array( $this, 'render_column' ), 10, 2 );
 	}
 
 	/**
@@ -258,6 +281,7 @@ class PostListLanguageFlags {
 	public function prime_list_table_rows( array $posts, $query ) {
 		$this->links         = array();
 		$this->group_members = array();
+		$this->needs_update  = array();
 
 		if ( ! $this->should_prime( $query, $posts ) ) {
 			return $posts;
@@ -398,7 +422,8 @@ class PostListLanguageFlags {
 				continue;
 			}
 
-			$members[ $member->language_code() ] = $member->object_id();
+			$members[ $member->language_code() ]        = $member->object_id();
+			$this->needs_update[ $member->object_id() ] = $member->needs_update();
 		}
 
 		return $members;
@@ -417,23 +442,63 @@ class PostListLanguageFlags {
 			return '';
 		}
 
-		$label = $language->display_name();
-		$edit  = get_edit_post_link( (int) $post_id, 'url' );
+		$needs_update = $this->post_needs_update( $post_id );
+		$label        = $this->language_item_label( $language, $needs_update );
+		$edit         = get_edit_post_link( (int) $post_id, 'url' );
 
 		if ( $edit ) {
 			return sprintf(
-				'<a class="wakalang-admin-language-flag" href="%1$s" aria-label="%2$s" title="%2$s">%3$s</a>',
+				'<a class="wakalang-admin-language-flag%4$s" href="%1$s" aria-label="%2$s" title="%2$s">%3$s</a>',
 				esc_url( $edit ),
 				esc_attr( $label ),
-				esc_html( $flag )
+				esc_html( $flag ),
+				$needs_update ? ' wakalang-admin-language-flag--needs-update' : ''
 			);
 		}
 
 		return sprintf(
-			'<span class="wakalang-admin-language-flag" aria-label="%1$s" title="%1$s">%2$s</span>',
+			'<span class="wakalang-admin-language-flag%3$s" aria-label="%1$s" title="%1$s">%2$s</span>',
 			esc_attr( $label ),
-			esc_html( $flag )
+			esc_html( $flag ),
+			$needs_update ? ' wakalang-admin-language-flag--needs-update' : ''
 		);
+	}
+
+	/**
+	 * Accessible label for a language item, including freshness state.
+	 *
+	 * @param Language $language     Language.
+	 * @param bool     $needs_update Whether the translation needs update.
+	 * @return string
+	 */
+	private function language_item_label( Language $language, $needs_update ) {
+		if ( ! $needs_update ) {
+			return $language->display_name();
+		}
+
+		return sprintf(
+			/* translators: %s: language name. */
+			__( '%s needs update', 'wakalang' ),
+			$language->display_name()
+		);
+	}
+
+	/**
+	 * Whether a post's translation row is marked stale.
+	 *
+	 * @param int $post_id Post id.
+	 * @return bool
+	 */
+	private function post_needs_update( $post_id ) {
+		$post_id = (int) $post_id;
+		if ( array_key_exists( $post_id, $this->needs_update ) ) {
+			return $this->needs_update[ $post_id ];
+		}
+
+		$link                           = $this->translations->find_for_object( 'post', (int) $post_id );
+		$this->needs_update[ $post_id ] = $link ? $link->needs_update() : false;
+
+		return $this->needs_update[ $post_id ];
 	}
 
 	/**
@@ -547,6 +612,6 @@ class PostListLanguageFlags {
 	 * @return bool
 	 */
 	private function is_supported_post_type( $post_type ) {
-		return in_array( (string) $post_type, self::SUPPORTED_POST_TYPES, true );
+		return $this->translatable_post_types->supports( $post_type );
 	}
 }

@@ -30,6 +30,7 @@ if ( $wakalang_should_delete ) {
 	delete_option( 'wakalang_languages' );
 	delete_option( 'wakalang_string_translations' );
 	delete_option( 'wakalang_menu_locations' );
+	delete_option( 'wakalang_seo_consistency' );
 	delete_option( 'wakalang_db_version' );
 
 	// Delete the settings option LAST so the opt-in decision survives until the

@@ -8,10 +8,13 @@
 namespace WakaLang\Cli;
 
 use WakaLang\Application\TranslationDraftService;
+use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Diagnostics\HealthReport;
+use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\CutoverGuard;
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
 use WakaLang\Seo\SeoMetaRepository;
@@ -52,6 +55,13 @@ class CliBootstrap {
 	private $health;
 
 	/**
+	 * Multilingual doctor rule engine (for the doctor command's findings).
+	 *
+	 * @var MultilingualDoctor
+	 */
+	private $doctor;
+
+	/**
 	 * Translation links repository.
 	 *
 	 * @var TranslationRepository
@@ -87,6 +97,13 @@ class CliBootstrap {
 	private $transfer;
 
 	/**
+	 * Existing-content default-language assignment service.
+	 *
+	 * @var DefaultLanguageAssignmentService
+	 */
+	private $assignment;
+
+	/**
 	 * Migration importer (Polylang / WPML), or null when not wired.
 	 *
 	 * @var Migrator|null
@@ -101,41 +118,57 @@ class CliBootstrap {
 	private $migration_sources;
 
 	/**
+	 * Migration cutover guard, or null when not wired.
+	 *
+	 * @var CutoverGuard|null
+	 */
+	private $cutover_guard;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageRepository         $languages    Language registry.
-	 * @param Options                    $options      Options gateway.
-	 * @param HealthReport               $health       Health-fact generator.
-	 * @param TranslationRepository      $translations Translation links repository.
-	 * @param TranslationResolver        $resolver     Translation target resolver.
-	 * @param TranslationDraftService    $drafts        Shared draft-creation logic.
-	 * @param SeoMetaRepository          $seo          SEO meta store.
-	 * @param SettingsTransfer           $transfer     Settings/languages transfer service.
-	 * @param Migrator|null              $migrator     Migration importer, or null to omit the command.
-	 * @param array<int,MigrationSource> $migration_sources Candidate migration sources.
+	 * @param LanguageRepository               $languages    Language registry.
+	 * @param Options                          $options      Options gateway.
+	 * @param HealthReport                     $health       Health-fact generator.
+	 * @param MultilingualDoctor               $doctor       Multilingual doctor rule engine.
+	 * @param TranslationRepository            $translations Translation links repository.
+	 * @param TranslationResolver              $resolver     Translation target resolver.
+	 * @param TranslationDraftService          $drafts        Shared draft-creation logic.
+	 * @param SeoMetaRepository                $seo          SEO meta store.
+	 * @param SettingsTransfer                 $transfer     Settings/languages transfer service.
+	 * @param DefaultLanguageAssignmentService $assignment   Existing-content default-language assignment service.
+	 * @param Migrator|null                    $migrator     Migration importer, or null to omit the command.
+	 * @param array<int,MigrationSource>       $migration_sources Candidate migration sources.
+	 * @param CutoverGuard|null                $cutover_guard Migration cutover guard, or null to omit the command.
 	 */
 	public function __construct(
 		LanguageRepository $languages,
 		Options $options,
 		HealthReport $health,
+		MultilingualDoctor $doctor,
 		TranslationRepository $translations,
 		TranslationResolver $resolver,
 		TranslationDraftService $drafts,
 		SeoMetaRepository $seo,
 		SettingsTransfer $transfer,
+		DefaultLanguageAssignmentService $assignment,
 		Migrator $migrator = null,
-		array $migration_sources = array()
+		array $migration_sources = array(),
+		CutoverGuard $cutover_guard = null
 	) {
 		$this->languages         = $languages;
 		$this->options           = $options;
 		$this->health            = $health;
+		$this->doctor            = $doctor;
 		$this->translations      = $translations;
 		$this->resolver          = $resolver;
 		$this->drafts            = $drafts;
 		$this->seo               = $seo;
 		$this->transfer          = $transfer;
+		$this->assignment        = $assignment;
 		$this->migrator          = $migrator;
 		$this->migration_sources = $migration_sources;
+		$this->cutover_guard     = $cutover_guard;
 	}
 
 	/**
@@ -180,11 +213,20 @@ class CliBootstrap {
 		WP_CLI::add_command( 'wakalang config export', array( $config, 'export' ) );
 		WP_CLI::add_command( 'wakalang config import', array( $config, 'import' ) );
 
-		WP_CLI::add_command( 'wakalang doctor', array( new DiagnosticsCommand( $this->health ), 'run' ) );
+		$content = new ContentCommand( $this->assignment );
+		WP_CLI::add_command( 'wakalang content assign-default-language', array( $content, 'assign_default_language' ) );
+
+		WP_CLI::add_command( 'wakalang doctor', array( new DiagnosticsCommand( $this->health, $this->doctor ), 'run' ) );
 
 		if ( null !== $this->migrator ) {
 			$migrate = new MigrateCommand( $this->migrator, $this->migration_sources );
 			WP_CLI::add_command( 'wakalang migrate', array( $migrate, 'run' ) );
+		}
+
+		if ( null !== $this->cutover_guard ) {
+			$cutover = new CutoverCommand( $this->cutover_guard, $this->migration_sources );
+			WP_CLI::add_command( 'wakalang cutover', array( $cutover, 'run' ) );
+			WP_CLI::add_command( 'wakalang cutover-restore', array( $cutover, 'restore' ) );
 		}
 	}
 }

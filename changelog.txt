@@ -6,6 +6,18 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-07-13
+### Added
+- Declarative content schema: extensions can now declare, per post meta key and
+  block attribute, whether a value should be copied, translated manually, or
+  ignored when a translation draft is created — through the
+  `wakalang_content_schema` filter or a theme's `wpml-config.xml`. Unknown or
+  unsafe declarations are ignored and reported, secret/authentication meta is
+  never copied, and with nothing declared the existing draft behavior is
+  unchanged. See docs/HOOKS.md.
+### Fixed
+- hreflang `x-default` now auto-derives from the current page's default-language URL when `x_default_url` is left empty and `enable_x_default` is on. Sites that explicitly set `x_default_url` keep the previous fixed-URL behavior.
+
 ## [0.2.6] - 2026-06-29
 ### Added
 - Block themes: assign a different navigation per language for each navigation

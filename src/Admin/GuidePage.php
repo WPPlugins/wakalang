@@ -7,6 +7,7 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Diagnostics\StringTranslationEnvironment;
 use WakaLang\Infrastructure\Options;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,12 +35,21 @@ class GuidePage {
 	private $options;
 
 	/**
+	 * String-translation environment seam (Loco Translate detection).
+	 *
+	 * @var StringTranslationEnvironment
+	 */
+	private $string_env;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Options $options Options gateway.
+	 * @param Options                           $options    Options gateway.
+	 * @param StringTranslationEnvironment|null $string_env String-translation environment seam.
 	 */
-	public function __construct( Options $options ) {
-		$this->options = $options;
+	public function __construct( Options $options, StringTranslationEnvironment $string_env = null ) {
+		$this->options    = $options;
+		$this->string_env = $string_env ? $string_env : new StringTranslationEnvironment();
 	}
 
 	/**
@@ -82,12 +92,22 @@ class GuidePage {
 		$active_tab = $this->active_tab();
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'WakaLang — Guide', 'wakalang' ); ?></h1>
+			<?php ( new AdminHeader() )->render( self::PAGE_SLUG ); ?>
+			<h1><?php esc_html_e( 'Guide', 'wakalang' ); ?></h1>
 			<p class="description"><?php esc_html_e( 'The user manual, FAQ, troubleshooting checklist, and support information live here inside WordPress.', 'wakalang' ); ?></p>
-			<?php $this->render_tabs( $active_tab ); ?>
-			<div class="wakalang-guide">
-				<?php $this->render_tab_content( $active_tab ); ?>
-			</div>
+
+			<hr class="wp-header-end" />
+
+			<?php
+			AdminShell::render_layout(
+				$this->nav_items(),
+				$active_tab,
+				__( 'WakaLang guide sections', 'wakalang' ),
+				function () use ( $active_tab ) {
+					$this->render_tab_content( $active_tab );
+				}
+			);
+			?>
 		</div>
 		<?php
 	}
@@ -105,43 +125,61 @@ class GuidePage {
 	}
 
 	/**
-	 * Tab definitions.
+	 * Tab definitions: slug => { label, icon (dashicon suffix) }.
 	 *
-	 * @return array<string,string>
+	 * @return array<string,array<string,string>>
 	 */
 	private function tabs() {
 		return array(
-			self::TAB_GETTING_STARTED => __( 'Getting Started', 'wakalang' ),
-			self::TAB_USAGE           => __( 'Usage', 'wakalang' ),
-			self::TAB_FAQ             => __( 'FAQ', 'wakalang' ),
-			self::TAB_TROUBLESHOOTING => __( 'Troubleshooting', 'wakalang' ),
-			self::TAB_SUPPORT         => __( 'Support', 'wakalang' ),
-			self::TAB_PRO             => __( 'Pro', 'wakalang' ),
-			self::TAB_SYSTEM_INFO     => __( 'System Information', 'wakalang' ),
+			self::TAB_GETTING_STARTED => array(
+				'label' => __( 'Getting Started', 'wakalang' ),
+				'icon'  => 'welcome-learn-more',
+			),
+			self::TAB_USAGE           => array(
+				'label' => __( 'Usage', 'wakalang' ),
+				'icon'  => 'book',
+			),
+			self::TAB_FAQ             => array(
+				'label' => __( 'FAQ', 'wakalang' ),
+				'icon'  => 'editor-help',
+			),
+			self::TAB_TROUBLESHOOTING => array(
+				'label' => __( 'Troubleshooting', 'wakalang' ),
+				'icon'  => 'sos',
+			),
+			self::TAB_SUPPORT         => array(
+				'label' => __( 'Support', 'wakalang' ),
+				'icon'  => 'email',
+			),
+			self::TAB_PRO             => array(
+				'label' => __( 'Pro', 'wakalang' ),
+				'icon'  => 'star-filled',
+			),
+			self::TAB_SYSTEM_INFO     => array(
+				'label' => __( 'System Information', 'wakalang' ),
+				'icon'  => 'info',
+			),
 		);
 	}
 
 	/**
-	 * Render the tab bar.
+	 * The sidebar items for the shared shell (one per guide tab).
 	 *
-	 * @param string $active_tab Active tab slug.
-	 * @return void
+	 * @return array<int,array<string,string>>
 	 */
-	private function render_tabs( $active_tab ) {
-		$base = menu_page_url( self::PAGE_SLUG, false );
-		?>
-		<h2 class="nav-tab-wrapper">
-			<?php foreach ( $this->tabs() as $tab => $label ) : ?>
-				<?php
-				$url     = self::TAB_GETTING_STARTED === $tab ? $base : add_query_arg( array( 'tab' => $tab ), $base );
-				$classes = 'nav-tab' . ( $active_tab === $tab ? ' nav-tab-active' : '' );
-				?>
-				<a class="<?php echo esc_attr( $classes ); ?>" href="<?php echo esc_url( $url ); ?>" <?php echo $active_tab === $tab ? 'aria-current="page"' : ''; ?>>
-					<?php echo esc_html( $label ); ?>
-				</a>
-			<?php endforeach; ?>
-		</h2>
-		<?php
+	private function nav_items() {
+		$base  = menu_page_url( self::PAGE_SLUG, false );
+		$items = array();
+		foreach ( $this->tabs() as $slug => $tab ) {
+			$items[] = array(
+				'id'    => $slug,
+				'label' => $tab['label'],
+				'url'   => self::TAB_GETTING_STARTED === $slug ? $base : add_query_arg( array( 'tab' => $slug ), $base ),
+				'icon'  => $tab['icon'],
+			);
+		}
+
+		return $items;
 	}
 
 	/**
@@ -220,6 +258,67 @@ class GuidePage {
 				),
 			)
 		);
+
+		$this->render_string_translation();
+	}
+
+	/**
+	 * Explain which strings WakaLang translates and where the rest come from.
+	 *
+	 * WakaLang handles content, URLs, and the two core site strings (title /
+	 * tagline). Interface text baked into themes and plugins (gettext strings)
+	 * is supplied by each language's WordPress language pack, and hand-editing
+	 * belongs to a dedicated tool such as Loco Translate — a complementary
+	 * product, not a duplicate of WakaLang. External links are marked so the
+	 * administrator knows they leave wp-admin, and none are auto-installed.
+	 *
+	 * @return void
+	 */
+	private function render_string_translation() {
+		$loco_url    = $this->string_env->loco_translate_url();
+		$loco_active = $this->string_env->loco_translate_active();
+		?>
+		<h2><?php esc_html_e( 'Theme and plugin interface text', 'wakalang' ); ?></h2>
+		<p>
+			<?php esc_html_e( 'WakaLang translates your content, URLs, and the two core site strings: the site title and the tagline. It does not scan or translate the interface text that comes from your theme and plugins — button labels, widget titles, and form messages. Those are gettext strings, and each language shows them from its own WordPress language pack.', 'wakalang' ); ?>
+		</p>
+		<?php if ( $loco_active ) : ?>
+			<p>
+				<?php esc_html_e( 'Loco Translate is active on this site. WakaLang and Loco Translate do complementary work rather than the same job: keep using Loco Translate to edit theme and plugin strings, and WakaLang to manage languages, URLs, and content.', 'wakalang' ); ?>
+			</p>
+		<?php endif; ?>
+		<ul>
+			<li>
+				<?php
+				printf(
+					/* translators: %s: link to the General Settings screen. */
+					esc_html__( 'Install a WordPress language pack for each language so translated theme and plugin strings appear automatically. Set the Site Language under %s.', 'wakalang' ),
+					'<a href="' . esc_url( admin_url( 'options-general.php' ) ) . '">' . esc_html__( 'Settings → General', 'wakalang' ) . '</a>'
+				);
+				?>
+			</li>
+			<li>
+				<?php
+				printf(
+					/* translators: 1: Loco Translate link, 2: external-link note. */
+					esc_html__( 'For strings that have no official translation yet, edit them with a dedicated string-translation plugin such as %1$s %2$s. WakaLang never installs or changes it for you.', 'wakalang' ),
+					'<a href="' . esc_url( $loco_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Loco Translate', 'wakalang' ) . '</a>',
+					'<span class="description">' . esc_html__( '(opens WordPress.org in a new tab)', 'wakalang' ) . '</span>'
+				);
+				?>
+			</li>
+			<li>
+				<?php
+				printf(
+					/* translators: 1: WordPress i18n documentation link, 2: external-link note. */
+					esc_html__( 'Learn how theme and plugin translations work in the %1$s %2$s.', 'wakalang' ),
+					'<a href="' . esc_url( 'https://developer.wordpress.org/apis/internationalization/' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'WordPress internationalization documentation', 'wakalang' ) . '</a>',
+					'<span class="description">' . esc_html__( '(opens an external site in a new tab)', 'wakalang' ) . '</span>'
+				);
+				?>
+			</li>
+		</ul>
+		<?php
 	}
 
 	/**
@@ -239,8 +338,12 @@ class GuidePage {
 					'answer'   => __( 'Flush rewrite rules from WakaLang → Tools, clear page and object caches, and confirm that you are viewing a URL with the expected language prefix.', 'wakalang' ),
 				),
 				array(
+					'question' => __( 'Why is my theme or plugin interface text still in English?', 'wakalang' ),
+					'answer'   => __( 'WakaLang translates your content, URLs, and the site title and tagline, but not the gettext strings built into themes and plugins. Install a WordPress language pack for each language to translate those automatically, and use a dedicated tool such as Loco Translate to hand-edit any that lack an official translation. See the Usage tab for the neutral, external links.', 'wakalang' ),
+				),
+				array(
 					'question' => __( 'Can WakaLang work with my theme or cache plugin?', 'wakalang' ),
-					'answer'   => __( 'Yes in normal setups. Clear caches after changing URL, menu, or switcher settings, and temporarily disable optimization plugins when isolating a conflict.', 'wakalang' ),
+					'answer'   => __( 'Yes in normal setups. Exclude the bare site root from full-page caching when root browser-language detection is enabled, or turn that detection off. Prefixed URLs such as /en/ and /ja/ remain safe to cache normally.', 'wakalang' ),
 				),
 				array(
 					'question' => __( 'What is the difference between Free and Pro?', 'wakalang' ),
@@ -265,6 +368,7 @@ class GuidePage {
 			array(
 				__( 'Confirm the page URL includes the intended language prefix.', 'wakalang' ),
 				__( 'Flush rewrite rules from WakaLang → Tools after changing prefixes or URL behavior.', 'wakalang' ),
+				__( 'If a page cache, host cache, or CDN is active, exclude the bare site root from full-page caching when root browser-language detection is enabled, or disable that detection in WakaLang → Settings.', 'wakalang' ),
 				__( 'Clear page cache, object cache, CDN cache, and browser cache.', 'wakalang' ),
 				__( 'Temporarily switch to a default theme or disable optimization plugins to isolate conflicts.', 'wakalang' ),
 				__( 'Confirm your account can manage options when changing plugin settings.', 'wakalang' ),
