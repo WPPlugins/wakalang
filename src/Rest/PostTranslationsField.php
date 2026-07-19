@@ -9,6 +9,7 @@ namespace WakaLang\Rest;
 
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\TranslationGraphBuilder;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -48,18 +49,12 @@ class PostTranslationsField {
 	const FIELD = 'wakalang';
 
 	/**
-	 * Translation links repository.
+	 * Shared, batchable payload builder (also backs the WPGraphQL companion
+	 * adapter's DataLoader — see docs/WPGRAPHQL_ADAPTER.md).
 	 *
-	 * @var TranslationRepository
+	 * @var TranslationGraphBuilder
 	 */
-	private $translations;
-
-	/**
-	 * Language registry (for the default language of unlinked content).
-	 *
-	 * @var LanguageRepository
-	 */
-	private $languages;
+	private $graph;
 
 	/**
 	 * Translatable post-type resolver.
@@ -80,9 +75,8 @@ class PostTranslationsField {
 		LanguageRepository $languages,
 		TranslatablePostTypes $post_types
 	) {
-		$this->translations = $translations;
-		$this->languages    = $languages;
-		$this->post_types   = $post_types;
+		$this->graph      = new TranslationGraphBuilder( $translations, $languages );
+		$this->post_types = $post_types;
 	}
 
 	/**
@@ -152,73 +146,7 @@ class PostTranslationsField {
 	 * @return array<string,mixed>
 	 */
 	public function build( $post_id ) {
-		$post_id = (int) $post_id;
-
-		$link = $post_id > 0 ? $this->translations->find_for_object( 'post', $post_id ) : null;
-
-		if ( null === $link ) {
-			// Unlinked (or missing) content: its language is the site default and
-			// it participates in no translation graph. No language is fabricated
-			// for a post that was never assigned one.
-			return array(
-				'language'     => $this->languages->default_code(),
-				'group_id'     => '',
-				'translations' => array(),
-			);
-		}
-
-		$group_id = $link->group_id();
-
-		return array(
-			'language'     => $link->language_code(),
-			'group_id'     => $group_id,
-			'translations' => $this->collect_translations( $group_id ),
-		);
-	}
-
-	/**
-	 * Collect the publicly-viewable, resolvable members of a translation group.
-	 *
-	 * @param string $group_id Translation group id.
-	 * @return array<int,array<string,mixed>>
-	 */
-	private function collect_translations( $group_id ) {
-		$out = array();
-
-		foreach ( $this->translations->translations_in_group( $group_id ) as $member ) {
-			if ( 'post' !== $member->object_type() ) {
-				continue;
-			}
-
-			$member_id = (int) $member->object_id();
-			if ( ! is_post_publicly_viewable( $member_id ) ) {
-				// Never expose a draft / private / non-public member's id or URL.
-				continue;
-			}
-
-			// Resolve each member's own canonical language URL through the
-			// guard-protected SSOT filter (backed by TranslationResolver). Routing
-			// through the filter — rather than the resolver directly — holds its
-			// re-entrancy guard, which suppresses the nested get_permalink()
-			// re-localization that WakaLang's front-end permalink filters would
-			// otherwise apply: those filters CAN be registered on a REST request that
-			// did not send an `Accept: application/json` header (they self-disable
-			// only for JSON requests), so without the guard a sibling's URL would be
-			// rewritten toward the request's language. '' means the member has no
-			// resolvable permalink, so it is dropped rather than faked.
-			$url = (string) apply_filters( 'wakalang_translate_post_url', '', $member_id, $member->language_code() );
-			if ( '' === $url ) {
-				continue;
-			}
-
-			$out[] = array(
-				'language' => $member->language_code(),
-				'id'       => $member_id,
-				'url'      => $url,
-			);
-		}
-
-		return $out;
+		return $this->graph->build( (int) $post_id );
 	}
 
 	/**

@@ -11,6 +11,7 @@ use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Permissions\TranslationRoles;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,6 +35,11 @@ class Activator {
 		}
 
 		$options->maybe_seed_settings();
+
+		// Minimal translation permission model (Issue #304): the Translation
+		// Contributor / Translation Editor roles. Idempotent — leaves an
+		// already-existing role untouched.
+		( new TranslationRoles() )->register();
 
 		// Create the custom translations table (current site only).
 		Database::install();

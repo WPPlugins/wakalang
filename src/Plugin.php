@@ -22,6 +22,7 @@ use WakaLang\Admin\TranslationHubPage;
 use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Api\ExtensionApi;
 use WakaLang\Blocks\LanguageSwitcherBlock;
+use WakaLang\Blocks\QueryLoopLanguageScopeEditorAssets;
 use WakaLang\Frontend\BlockLinkFilter;
 use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Frontend\HreflangRenderer;
@@ -32,6 +33,7 @@ use WakaLang\Frontend\MenuFilter;
 use WakaLang\Frontend\MenuLocationFilter;
 use WakaLang\Frontend\NavigationRefFilter;
 use WakaLang\Frontend\QueryLanguageFilter;
+use WakaLang\Frontend\QueryLoopLanguageScopeFilter;
 use WakaLang\Frontend\RedirectController;
 use WakaLang\Frontend\SitemapLanguageFilter;
 use WakaLang\Frontend\StaticPageFilter;
@@ -49,8 +51,10 @@ use WakaLang\Integrations\MarkdownRendererIntegration;
 use WakaLang\Language\BrowserLanguageDetector;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\QueryLoopLanguageScopeResolver;
 use WakaLang\Rest\LanguagesController;
 use WakaLang\Rest\PostTranslationsField;
+use WakaLang\Rest\QueryLoopLanguageScopeRestFilter;
 use WakaLang\Routing\FallbackResolver;
 use WakaLang\Routing\LinkLocalizer;
 use WakaLang\Routing\UrlBuilder;
@@ -159,6 +163,12 @@ class Plugin {
 		add_action( 'init', array( new PostDeletionHandler( $this->translations ), 'register' ) );
 		add_action( 'init', array( new TermDeletionHandler( $this->translations ), 'register' ) );
 
+		// Minimal translation permission model (Issue #304): narrows core post
+		// capabilities to a per-user assigned-language allow-list. Registered
+		// unconditionally (not admin-only) so it also covers REST/CLI requests.
+		$translation_permissions = new Permissions\TranslationPermissionService( $this->translations, $this->repository );
+		$translation_permissions->register();
+
 		// Category mirroring across translations, split by concern. The REST adapter
 		// and the picker filter both delegate back to the same PostTermSync instance
 		// so its recursion guard is shared (do not re-instantiate the core).
@@ -231,6 +241,16 @@ class Plugin {
 		// current language. Self-guards to front-end requests inside register().
 		$query_clauses = new LanguageQueryClauses( $wpdb, Database::table( $wpdb ), $this->repository );
 		add_action( 'init', array( new QueryLanguageFilter( $query_clauses, $parser, $this->repository, $options ), 'register' ) );
+
+		// Let a single Query Loop block override the language scope above
+		// (current / all / a specific language) without touching the main query
+		// (Issue #291). The front-end half self-guards to front-end requests
+		// inside register(); the REST half keeps the block editor's own preview
+		// in agreement (query_loop_block_query_vars does not reach it).
+		$query_loop_scope_resolver = new QueryLoopLanguageScopeResolver( $this->repository );
+		add_action( 'init', array( new QueryLoopLanguageScopeFilter( $query_clauses, $query_loop_scope_resolver, $this->context, $options ), 'register' ) );
+		( new QueryLoopLanguageScopeRestFilter( $query_clauses, $query_loop_scope_resolver, $this->translations, $this->repository, $options ) )->register();
+		( new QueryLoopLanguageScopeEditorAssets() )->register();
 
 		// Split WP core's wp-sitemap.xml by language: each /en/ sitemap lists only
 		// the posts/terms that belong in that language. Reuses the same clause
@@ -395,6 +415,10 @@ class Plugin {
 			( new Admin\GuidePage( $options ) )->init();
 			( new Admin\MenuAssignmentNotice( $this->repository, $menu_locations ) )->register();
 
+			// Assigned-language field on the core user-profile screen (Issue #304):
+			// the only UI for setting a restricted user's allow-list.
+			( new Permissions\UserLanguageProfileField( $translation_permissions, $this->repository ) )->register();
+
 			// Shared by the Safe Start wizard's content-count scan below and the
 			// editor meta-box wiring further down.
 			$translatable_post_types = new TranslatablePostTypes( $options );
@@ -407,7 +431,7 @@ class Plugin {
 				$this->translations,
 				$this->repository
 			);
-			( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types ) )->init();
+			( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types, $translation_permissions ) )->init();
 
 			// Safe Start setup wizard (issue #283): read-only site inspection, a
 			// write-plan preview with warnings, and the confirmed write step, plus

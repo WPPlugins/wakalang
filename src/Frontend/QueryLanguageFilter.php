@@ -49,6 +49,12 @@ defined( 'ABSPATH' ) || exit;
  * injector is not even attached for it (see {@see maybe_filter()}). Secondary
  * scoping is subordinate to `query_filter_enabled`: with the main filter off,
  * nothing is filtered. (Documented in HOOKS.md.)
+ *
+ * A query a Query Loop block has already resolved its own language scope for
+ * ({@see QueryLoopLanguageScopeFilter}) is unconditionally excluded from this
+ * class's own secondary-query scoping ({@see applies()}) — the block-level
+ * choice always wins, regardless of the `wakalang_filter_secondary_queries`
+ * filter or the `secondary_query_filter_enabled` setting.
  */
 class QueryLanguageFilter {
 
@@ -190,6 +196,16 @@ class QueryLanguageFilter {
 	 */
 	public function applies( $query ) {
 		if ( ! $query instanceof WP_Query ) {
+			return false;
+		}
+
+		// A Query Loop block that has already resolved its own explicit language
+		// scope (Issue #291, QueryLoopLanguageScopeFilter) always wins over the
+		// sitewide secondary-query setting. Checked directly here rather than via
+		// `wakalang_filter_secondary_queries` — that hook is a theme-facing opt-out
+		// whose own callback could clobber the block's choice depending on filter
+		// ordering, whereas this short-circuit is unconditional.
+		if ( $query->get( QueryLoopLanguageScopeFilter::QUERY_VAR ) ) {
 			return false;
 		}
 

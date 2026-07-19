@@ -8,6 +8,7 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Infrastructure\TranslatablePostTypes;
+use WakaLang\Permissions\TranslationPermissionService;
 use WakaLang\Translation\TranslationHubMatrix;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,6 +22,14 @@ defined( 'ABSPATH' ) || exit;
  * `$_GET` via a plain GET form, so every filtered view is a bookmarkable/
  * shareable URL. Row data comes from {@see TranslationHubMatrix}, which bounds
  * the query count regardless of page size (no N+1 across rows x languages).
+ *
+ * A user restricted by {@see TranslationPermissionService} (Issue #304) only
+ * ever sees the language columns in their assigned allow-list — both the
+ * table header/cells and the language filter dropdown, since both are driven
+ * off the same (filtered) language list — and an out-of-allow-list `language`
+ * GET filter is reset before it ever reaches the matrix query, so a crafted
+ * URL cannot be used to infer which content has a translation in a language
+ * outside the user's allow-list from row presence/absence alone.
  */
 class TranslationHubPage {
 
@@ -49,14 +58,23 @@ class TranslationHubPage {
 	private $post_types;
 
 	/**
+	 * Language allow-list permission service.
+	 *
+	 * @var TranslationPermissionService
+	 */
+	private $permissions;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationHubMatrix  $matrix     Matrix row builder.
-	 * @param TranslatablePostTypes $post_types Translatable post type resolver.
+	 * @param TranslationHubMatrix         $matrix      Matrix row builder.
+	 * @param TranslatablePostTypes        $post_types  Translatable post type resolver.
+	 * @param TranslationPermissionService $permissions Language allow-list permission service.
 	 */
-	public function __construct( TranslationHubMatrix $matrix, TranslatablePostTypes $post_types ) {
-		$this->matrix     = $matrix;
-		$this->post_types = $post_types;
+	public function __construct( TranslationHubMatrix $matrix, TranslatablePostTypes $post_types, TranslationPermissionService $permissions ) {
+		$this->matrix      = $matrix;
+		$this->post_types  = $post_types;
+		$this->permissions = $permissions;
 	}
 
 	/**
@@ -106,6 +124,47 @@ class TranslationHubPage {
 	}
 
 	/**
+	 * Reset the `language` filter to "all" when it names a language outside a
+	 * restricted user's allow-list, before the filters ever reach the matrix
+	 * query — an unrestricted user's filters are returned unchanged.
+	 *
+	 * @param array<string,mixed> $filters Filter state from {@see filters_from_request()}.
+	 * @param int                 $user_id Current user id.
+	 * @return array<string,mixed>
+	 */
+	private function scope_filters_to_allowed_languages( array $filters, $user_id ) {
+		if ( '' === $filters['language'] || $this->permissions->can_access_language( $user_id, $filters['language'] ) ) {
+			return $filters;
+		}
+
+		$filters['language'] = '';
+
+		return $filters;
+	}
+
+	/**
+	 * The language columns visible to the current user: every enabled language
+	 * for an unrestricted user (`can_access_language()` is unconditionally true
+	 * for one), or only the assigned allow-list for a restricted one.
+	 *
+	 * @param \WakaLang\Language\Language[] $languages Enabled languages from {@see TranslationHubMatrix::fetch()}.
+	 * @param int                           $user_id   Current user id.
+	 * @return \WakaLang\Language\Language[]
+	 */
+	private function visible_languages( array $languages, $user_id ) {
+		$permissions = $this->permissions;
+
+		return array_values(
+			array_filter(
+				$languages,
+				static function ( $language ) use ( $permissions, $user_id ) {
+					return $permissions->can_access_language( $user_id, $language->code() );
+				}
+			)
+		);
+	}
+
+	/**
 	 * Render the screen.
 	 *
 	 * @return void
@@ -115,8 +174,10 @@ class TranslationHubPage {
 			return;
 		}
 
-		$filters = $this->filters_from_request( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter state, the WP list-table convention; no state is written.
-		$result  = $this->matrix->fetch( $filters, $filters['paged'], self::PER_PAGE );
+		$filters             = $this->filters_from_request( $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter state, the WP list-table convention; no state is written.
+		$filters             = $this->scope_filters_to_allowed_languages( $filters, get_current_user_id() );
+		$result              = $this->matrix->fetch( $filters, $filters['paged'], self::PER_PAGE );
+		$result['languages'] = $this->visible_languages( $result['languages'], get_current_user_id() );
 		?>
 		<div class="wrap">
 			<?php ( new AdminHeader() )->render( self::PAGE_SLUG ); ?>

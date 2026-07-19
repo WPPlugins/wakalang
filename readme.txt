@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +41,10 @@ WakaLang Free does not connect to any third-party service, CDN, telemetry endpoi
 **Optional add-on**
 
 A separate paid add-on is planned for AI-assisted, Markdown-safe translation using an administrator-provided API key, glossary, translation memory, and differential translation. The free plugin contains none of that add-on code and works fully without it.
+
+**Try it first**
+
+Use the Live Preview button on this plugin page to try a bilingual (Japanese/English) demo of WakaLang in WordPress Playground — no install required.
 
 **Getting started**
 
@@ -88,6 +92,10 @@ No. WakaLang Free makes no external network calls, does not use a CDN, does not 
 
 To stay lightweight, WakaLang does not include a visual front-end translation editor, a full theme/plugin string-scanning panel, media/attachment translation, translated or shared slugs, per-language domains or subdomains, WooCommerce or page-builder specific integrations, translation-agency workflows, multisite language networks, or a visitor-facing machine-translation widget. The URL prefix stays the source of truth for the current language, WordPress slugs stay canonical, and no translation credits are sold.
 
+= Is WakaLang actually lightweight? =
+
+The additional database queries, autoload option payload, and TTFB impact WakaLang adds to a front-end page load are measured with a reproducible script and published at https://github.com/my-biz-dev/wakalang/blob/main/docs/benchmarks/frontend-performance.md — run it yourself against the project's local verification stack to confirm the numbers.
+
 == Screenshots ==
 
 1. Initial language setup screen after activating the plugin.
@@ -110,6 +118,15 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.3.1 =
+* Add per-block language scope override to Query Loop.
+* Add WPGraphQL companion adapter for translation graph.
+* Add per-language translation permission model.
+* Add Cloudflare translation Worker package (Issue #334).
+* Add WordPress Playground Live Preview blueprint.
+* Add frontend performance benchmark harness.
+* Pin Free AI translation spike findings for Cloudflare Workers AI.
 
 = 0.3.0 =
 * Declarative content schema: extensions can now declare, per post meta key and block attribute, whether a value should be copied, translated manually, or ignored when a translation draft is created — through the `wakalang_content_schema` filter or a theme's `wpml-config.xml`. Unknown or unsafe declarations are ignored and reported, secret/authentication meta is never copied, and with nothing declared the existing draft behavior is unchanged. See docs/HOOKS.md.

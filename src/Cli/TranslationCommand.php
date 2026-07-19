@@ -107,6 +107,8 @@ class TranslationCommand {
 			? sanitize_key( (string) $assoc_args['source_language_code'] )
 			: null;
 
+		$this->require_edit_post( $object_id );
+
 		if ( ! $this->languages->is_valid_code( $language ) ) {
 			WP_CLI::error( sprintf( 'Unknown language "%s".', $language ) );
 		}
@@ -140,6 +142,8 @@ class TranslationCommand {
 		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
 		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
 
+		$this->require_edit_post( $object_id );
+
 		if ( ! $this->translations->unlink( $object_type, $object_id ) ) {
 			WP_CLI::warning( sprintf( '%s #%d was not linked.', $object_type, $object_id ) );
 			return;
@@ -172,6 +176,8 @@ class TranslationCommand {
 		$object_type = isset( $assoc_args['object_type'] ) ? sanitize_key( (string) $assoc_args['object_type'] ) : 'post';
 		$object_id   = isset( $assoc_args['object_id'] ) ? (int) $assoc_args['object_id'] : 0;
 		$format      = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+
+		$this->require_edit_post( $object_id );
 
 		$link = $this->translations->find_for_object( $object_type, $object_id );
 		if ( null === $link ) {
@@ -213,6 +219,8 @@ class TranslationCommand {
 		$source = isset( $assoc_args['source_post_id'] ) ? (int) $assoc_args['source_post_id'] : 0;
 		$target = isset( $assoc_args['target_language'] ) ? sanitize_key( (string) $assoc_args['target_language'] ) : '';
 
+		$this->require_edit_post( $source );
+
 		$result = $this->drafts->create_draft( $source, $target );
 		if ( is_wp_error( $result ) ) {
 			WP_CLI::error( $result->get_error_message() );
@@ -250,6 +258,8 @@ class TranslationCommand {
 		$target      = isset( $assoc_args['target_language'] ) ? sanitize_key( (string) $assoc_args['target_language'] ) : '';
 		$format      = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
 
+		$this->require_edit_post( $object_id );
+
 		$resolved_id = $this->resolver->resolve_object_id( $object_type, $object_id, $target );
 
 		CliOutput::map(
@@ -260,5 +270,32 @@ class TranslationCommand {
 				'url'       => (string) $this->resolver->resolve_permalink( $object_type, $object_id, $target ),
 			)
 		);
+	}
+
+	/**
+	 * Gate a command on the same `edit_post` capability the post editor and the
+	 * Abilities surface use (`Abilities\TranslationAbilities`), so the language
+	 * allow-list ({@see \WakaLang\Permissions\TranslationPermissionService}) —
+	 * enforced once via `map_meta_cap` — denies a restricted user here too.
+	 *
+	 * Skipped when WP-CLI has no impersonated user (`--user` not passed, the
+	 * default for automation scripts): `current_user_can()` then resolves
+	 * against user id 0, which holds no capabilities at all and would fail
+	 * every invocation, breaking every existing script that relied on the
+	 * prior no-capability-check behaviour. Passing `--user=<id>` opts a command
+	 * into the same restriction a Translation Contributor/Editor gets
+	 * everywhere else.
+	 *
+	 * @param int $post_id Post id.
+	 * @return void
+	 */
+	private function require_edit_post( $post_id ) {
+		if ( ! get_current_user_id() ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_post', (int) $post_id ) ) {
+			WP_CLI::error( 'You are not allowed to edit this object.' );
+		}
 	}
 }
