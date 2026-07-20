@@ -205,6 +205,22 @@ class Options {
 	}
 
 	/**
+	 * Whether a 404 should offer a link to another language's existing
+	 * translation of the same content, when one is found.
+	 *
+	 * When enabled, {@see \WakaLang\Frontend\NotFoundLanguageFallbackNotice}
+	 * inserts a modest notice into the 404 page footer; it never redirects
+	 * automatically (PRODUCT_SPEC §2.1).
+	 *
+	 * @return bool
+	 */
+	public function not_found_language_fallback_enabled() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['not_found_language_fallback_enabled'] );
+	}
+
+	/**
 	 * Persist settings after sanitising.
 	 *
 	 * @param array<string,mixed> $settings Raw settings.

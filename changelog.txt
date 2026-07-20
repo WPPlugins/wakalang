@@ -6,6 +6,10 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-07-20
+### Added
+- Add cross-language 404 fallback resolution.
+
 ## [0.3.1] - 2026-07-20
 ### Added
 - Add per-block language scope override to Query Loop.

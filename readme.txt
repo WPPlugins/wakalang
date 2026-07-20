@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.3.1
+Stable tag: 0.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -118,6 +118,9 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.3.2 =
+* Add cross-language 404 fallback resolution.
 
 = 0.3.1 =
 * Add per-block language scope override to Query Loop.

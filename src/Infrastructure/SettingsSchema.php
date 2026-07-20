@@ -29,83 +29,87 @@ class SettingsSchema {
 	 */
 	public static function definitions() {
 		return array(
-			'default_language'                => array(
+			'default_language'                    => array(
 				'type'    => self::TYPE_STRING,
 				'default' => 'ja',
 			),
-			'url_mode'                        => array(
+			'url_mode'                            => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'prefix_all', 'hide_default_prefix' ),
 				'default' => 'prefix_all',
 			),
-			'fallback_mode'                   => array(
+			'fallback_mode'                       => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'hide', 'default_language', 'language_home' ),
 				'default' => 'hide',
 			),
-			'enable_x_default'                => array(
+			'enable_x_default'                    => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'x_default_url'                   => array(
+			'x_default_url'                       => array(
 				'type'    => self::TYPE_URL,
 				'default' => '',
 			),
-			'detect_browser_language_on_root' => array(
+			'detect_browser_language_on_root'     => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'enable_locale_switch'            => array(
+			'enable_locale_switch'                => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'store_preferred_language_cookie' => array(
+			'store_preferred_language_cookie'     => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'delete_data_on_uninstall'        => array(
+			'delete_data_on_uninstall'            => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
 			),
-			'show_switcher'                   => array(
+			'show_switcher'                       => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'translatable_post_types'         => array(
+			'translatable_post_types'             => array(
 				'type'    => self::TYPE_LIST,
 				'default' => array(),
 			),
-			'switcher_location'               => array(
+			'switcher_location'                   => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'manual', 'header', 'footer', 'post_start', 'post_end' ),
 				'default' => 'manual',
 			),
-			'switcher_display_mode'           => array(
+			'switcher_display_mode'               => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'name', 'flag', 'flag_and_name' ),
 				'default' => 'name',
 			),
-			'switcher_style'                  => array(
+			'switcher_style'                      => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'list', 'dropdown' ),
 				'default' => 'list',
 			),
-			'query_filter_enabled'            => array(
+			'query_filter_enabled'                => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
-			'query_filter_untagged'           => array(
+			'query_filter_untagged'               => array(
 				'type'    => self::TYPE_ENUM,
 				'choices' => array( 'show_in_default', 'show_everywhere', 'hide' ),
 				'default' => 'show_in_default',
 			),
-			'secondary_query_filter_enabled'  => array(
+			'secondary_query_filter_enabled'      => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
 			),
-			'menu_assignment_enabled'         => array(
+			'menu_assignment_enabled'             => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
+			),
+			'not_found_language_fallback_enabled' => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
 			),
 		);
 	}

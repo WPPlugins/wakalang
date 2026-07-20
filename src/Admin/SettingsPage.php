@@ -394,6 +394,18 @@ class SettingsPage {
 			)
 		);
 
+		add_settings_field(
+			'not_found_language_fallback_enabled',
+			__( 'Suggest another language on 404', 'wakalang' ),
+			array( $this, 'render_checkbox_field' ),
+			self::CONTENT_PAGE,
+			self::CONTENT_SECTION,
+			array(
+				'key'         => 'not_found_language_fallback_enabled',
+				'description' => __( 'When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically.', 'wakalang' ),
+			)
+		);
+
 		add_settings_section(
 			self::MENUS_SECTION,
 			__( 'Navigation menus', 'wakalang' ),
@@ -1325,7 +1337,7 @@ class SettingsPage {
 				'label'             => __( 'Content & queries', 'wakalang' ),
 				'icon'              => 'filter',
 				'settings_api_page' => self::CONTENT_PAGE,
-				'keys'              => array( 'translatable_post_types', 'query_filter_enabled', 'query_filter_untagged', 'secondary_query_filter_enabled' ),
+				'keys'              => array( 'translatable_post_types', 'query_filter_enabled', 'query_filter_untagged', 'secondary_query_filter_enabled', 'not_found_language_fallback_enabled' ),
 			),
 			self::TAB_MENUS    => array(
 				'label'             => __( 'Navigation menus', 'wakalang' ),

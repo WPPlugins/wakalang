@@ -32,6 +32,7 @@ use WakaLang\Frontend\LocaleSwitcher;
 use WakaLang\Frontend\MenuFilter;
 use WakaLang\Frontend\MenuLocationFilter;
 use WakaLang\Frontend\NavigationRefFilter;
+use WakaLang\Frontend\NotFoundLanguageFallbackNotice;
 use WakaLang\Frontend\QueryLanguageFilter;
 use WakaLang\Frontend\QueryLoopLanguageScopeFilter;
 use WakaLang\Frontend\RedirectController;
@@ -76,6 +77,7 @@ use WakaLang\Translation\TermDeletionHandler;
 use WakaLang\Translation\TranslationFreshnessTracker;
 use WakaLang\Translation\TranslationHubMatrix;
 use WakaLang\Translation\TranslationHubQuery;
+use WakaLang\Translation\NotFoundLanguageResolver;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
 use WakaLang\Translation\TranslationUrlFilter;
@@ -232,6 +234,13 @@ class Plugin {
 
 		// hreflang alternate links in wp_head.
 		( new HreflangRenderer( $this->repository, $resolver, $options ) )->register();
+
+		// 404 cross-language fallback notice (Issue #348): offer a link to
+		// another language's translation of the same content, when one exists.
+		// Off by default and never redirects. Self-guards to front-end requests
+		// inside register().
+		$not_found_resolver = new NotFoundLanguageResolver( $this->translations, $this->repository, new TranslatablePostTypes( $options ), $builder );
+		add_action( 'init', array( new NotFoundLanguageFallbackNotice( $not_found_resolver, $options, $this->context ), 'register' ) );
 
 		// WakaLang-owned SEO title / meta description for translated posts.
 		$seo_meta = new SeoMetaRepository();
