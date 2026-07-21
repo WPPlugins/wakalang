@@ -6,6 +6,8 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-07-21
+
 ## [0.3.2] - 2026-07-20
 ### Added
 - Add cross-language 404 fallback resolution.

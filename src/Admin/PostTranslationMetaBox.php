@@ -165,6 +165,22 @@ class PostTranslationMetaBox {
 				echo '<p>' . wp_kses_post( $notice ) . '</p>';
 			}
 
+			/**
+			 * Fires in place of {@see wakalang_post_translation_metabox_after_linking}
+			 * when another plugin owns this object's translations, so an add-on can
+			 * still append its own tools (e.g. an action that is not itself a
+			 * translation link) even though the grouping UI above stepped aside.
+			 * Unlike the notice filter above, this is a plain action — a callback
+			 * may echo arbitrary markup (forms, buttons, nonces) without going
+			 * through wp_kses_post().
+			 *
+			 * @since 0.1.0
+			 *
+			 * @param \WP_Post $post      Current post.
+			 * @param int      $object_id Post id.
+			 */
+			do_action( 'wakalang_post_translation_metabox_externally_managed', $post, $post_id );
+
 			return;
 		}
 
