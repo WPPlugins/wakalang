@@ -14,6 +14,7 @@ use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Migration\CutoverGuard;
 use WakaLang\Migration\MigrationSource;
+use WakaLang\Migration\RelationshipTransfer;
 use WakaLang\Translation\CoverageReport;
 use WakaLang\Translation\OrphanScanner;
 
@@ -30,6 +31,13 @@ class ToolsPage {
 	const PAGE_SLUG = 'wakalang-tools';
 	const NONCE     = 'wakalang_tools';
 	const ACTION    = 'wakalang_tools_action';
+
+	/**
+	 * Above this many translation links the relationship export is offered as a
+	 * download only: inlining a multi-megabyte payload into a readonly textarea
+	 * (escaped, pretty-printed) helps nobody who could not click Download.
+	 */
+	const MAX_INLINE_RELATIONS = 500;
 
 	/**
 	 * Orphaned-record scanner.
@@ -95,6 +103,13 @@ class ToolsPage {
 	private $sources;
 
 	/**
+	 * Translation relationship export/import service, or null to hide the section.
+	 *
+	 * @var RelationshipTransfer|null
+	 */
+	private $relations;
+
+	/**
 	 * Active sidebar section id during render(); empty outside a render pass.
 	 *
 	 * Set at the top of {@see render()} so the per-section form renderers can emit
@@ -116,8 +131,9 @@ class ToolsPage {
 	 * @param CutoverGuard|null                $cutover_guard Migration cutover guard, or null to hide the section.
 	 * @param array<int,MigrationSource>       $sources       Candidate migration sources.
 	 * @param MultilingualDoctor|null          $doctor        Multilingual doctor, or null to hide the Doctor section.
+	 * @param RelationshipTransfer|null        $relations     Translation relationship transfer, or null to hide that section.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, CutoverGuard $cutover_guard = null, array $sources = array(), MultilingualDoctor $doctor = null ) {
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, CutoverGuard $cutover_guard = null, array $sources = array(), MultilingualDoctor $doctor = null, RelationshipTransfer $relations = null ) {
 		$this->scanner        = $scanner;
 		$this->transfer       = $transfer;
 		$this->repository     = $repository;
@@ -127,6 +143,7 @@ class ToolsPage {
 		$this->assignment     = $assignment;
 		$this->cutover_guard  = $cutover_guard;
 		$this->sources        = $sources;
+		$this->relations      = $relations;
 	}
 
 	/**
@@ -182,6 +199,10 @@ class ToolsPage {
 			$this->redirect( 'purged', $this->scanner->purge_orphans() );
 		} elseif ( 'import_settings' === $action ) {
 			$this->handle_import();
+		} elseif ( null !== $this->relations && 'export_relations' === $action ) {
+			$this->handle_relations_export( $this->relations );
+		} elseif ( null !== $this->relations && ( 'preview_relations' === $action || 'import_relations' === $action ) ) {
+			$this->handle_relations_import( $this->relations, 'import_relations' === $action );
 		} elseif ( 'save_string_translations' === $action ) {
 			$this->handle_string_translations();
 		} elseif ( 'assign_default_language' === $action ) {
@@ -308,6 +329,117 @@ class ToolsPage {
 	}
 
 	/**
+	 * Send the translation relationship export as a JSON download.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching here.
+	 *
+	 * @param RelationshipTransfer $relations Translation relationship transfer.
+	 * @return void
+	 */
+	private function handle_relations_export( RelationshipTransfer $relations ) {
+		$this->send_download( 'wakalang-translation-relations.json', $relations->export_json() );
+	}
+
+	/**
+	 * Run a relationship import preview or a real import on the submitted payload.
+	 *
+	 * The payload comes from the pasted textarea, or from an uploaded file when one
+	 * was chosen. The resulting report is stashed for the redirected-to render pass
+	 * (PRG), keyed to the current user so two admins never read each other's report.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching here.
+	 *
+	 * @param RelationshipTransfer $relations Translation relationship transfer.
+	 * @param bool                 $execute   Whether to write (true) or only report (false).
+	 * @return void
+	 */
+	private function handle_relations_import( RelationshipTransfer $relations, $execute ) {
+		$json = $this->read_uploaded_file( 'wakalang_relations_file' );
+
+		if ( '' === $json ) {
+			// Raw JSON: only unslash here — running sanitize_text_field over the whole
+			// blob would corrupt it. Every decoded value is validated by the transfer.
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing -- see note above; nonce verified in handle_actions().
+			$json = isset( $_POST['wakalang_relations_json'] ) ? (string) wp_unslash( $_POST['wakalang_relations_json'] ) : '';
+		}
+
+		$report = $execute ? $relations->import( $json ) : $relations->preview( $json );
+
+		if ( is_wp_error( $report ) ) {
+			$this->redirect( 'relations_failed' );
+		}
+
+		set_transient( $this->relations_report_key(), $report, 5 * MINUTE_IN_SECONDS );
+		$this->redirect( $execute ? 'relations_imported' : 'relations_previewed' );
+	}
+
+	/**
+	 * An uploaded file's contents, or '' when none was chosen.
+	 *
+	 * Overridable seam: reading a real upload needs `is_uploaded_file()` to be true,
+	 * which it never is for a file a test writes — so the unit suite replaces this
+	 * method wholesale and the body is excluded from coverage rather than faked.
+	 *
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $field Upload field name.
+	 * @return string
+	 */
+	protected function read_uploaded_file( $field ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
+		if ( ! isset( $_FILES[ $field ]['tmp_name'] ) || ! isset( $_FILES[ $field ]['error'] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- upload metadata; nonce verified in handle_actions().
+		if ( UPLOAD_ERR_OK !== (int) $_FILES[ $field ]['error'] ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated as a genuine upload below; nonce verified in handle_actions().
+		$tmp_name = (string) $_FILES[ $field ]['tmp_name'];
+
+		if ( ! is_uploaded_file( $tmp_name ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a local upload, not a remote request.
+		$content = file_get_contents( $tmp_name );
+
+		return false === $content ? '' : (string) $content;
+	}
+
+	/**
+	 * Stream a generated file to the browser and stop.
+	 *
+	 * Overridable seam: sending real headers and ending the request can never run
+	 * inside the test process, so the unit suite captures the download instead of
+	 * executing this body.
+	 *
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $filename Download filename.
+	 * @param string $body     File contents.
+	 * @return void
+	 */
+	protected function send_download( $filename, $body ) {
+		nocache_headers();
+		header( 'Content-Type: application/json; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
+		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- raw file download body, not HTML.
+		exit;
+	}
+
+	/**
+	 * Transient key holding the current user's last relationship import report.
+	 *
+	 * @return string
+	 */
+	private function relations_report_key() {
+		return 'wakalang_relations_report_' . get_current_user_id();
+	}
+
+	/**
 	 * Redirect back to the Tools screen with a status notice (and exit).
 	 *
 	 * @param string   $status Status slug for the notice.
@@ -391,6 +523,14 @@ class ToolsPage {
 			'icon'     => 'database',
 			'callback' => array( $this, 'render_transfer_section' ),
 		);
+
+		if ( null !== $this->relations ) {
+			$sections['relations'] = array(
+				'label'    => __( 'Import and export translation relationships', 'wakalang' ),
+				'icon'     => 'share',
+				'callback' => array( $this, 'render_relations_section' ),
+			);
+		}
 
 		return $sections;
 	}
@@ -549,6 +689,223 @@ class ToolsPage {
 			<?php submit_button( __( 'Import settings', 'wakalang' ), 'secondary' ); ?>
 		</form>
 		<?php
+	}
+
+	/**
+	 * Render the "Import and export translation relationships" section.
+	 *
+	 * Language assignments and translation groups live in a WakaLang table, so a
+	 * WordPress WXR export does not carry them (issue #347). This section moves
+	 * them between sites: objects travel by post type + slug, never by id.
+	 *
+	 * @return void
+	 */
+	private function render_relations_section() {
+		// Registered only when the transfer is wired (see sections()).
+		$export = $this->relations->export();
+		$links  = 0;
+		foreach ( $export['groups'] as $group ) {
+			$links += count( $group['members'] );
+		}
+		?>
+		<h2><?php esc_html_e( 'Export translation relationships', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Language assignments and translation groups are stored in a WakaLang database table, so a WordPress export (WXR) does not carry them. Move the content with WordPress first, then bring the relationships over with this file.', 'wakalang' ); ?>
+		</p>
+		<p>
+			<?php
+			printf(
+				/* translators: 1: translation link count, 2: translation group count. */
+				esc_html__( '%1$d translation link(s) in %2$d group(s) can be exported.', 'wakalang' ),
+				(int) $links,
+				count( $export['groups'] )
+			);
+
+			if ( (int) $export['skipped'] > 0 ) {
+				echo ' ';
+				printf(
+					/* translators: %d: number of links whose post or term no longer exists. */
+					esc_html__( '%d link(s) point at content that no longer exists and are left out.', 'wakalang' ),
+					(int) $export['skipped']
+				);
+			}
+			?>
+		</p>
+		<?php $this->render_action_form( 'export_relations', __( 'Download translation relationships', 'wakalang' ), 'primary' ); ?>
+		<?php if ( $links <= self::MAX_INLINE_RELATIONS ) : ?>
+			<textarea class="large-text code" rows="8" readonly="readonly"><?php echo esc_textarea( RelationshipTransfer::encode( $export ) ); ?></textarea>
+		<?php else : ?>
+			<p class="description">
+				<?php esc_html_e( 'Too many links to show here — use the download button above.', 'wakalang' ); ?>
+			</p>
+		<?php endif; ?>
+
+		<h2><?php esc_html_e( 'Import translation relationships', 'wakalang' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Posts and terms are matched by post type and slug, never by ID, so import the content on this site first. Preview reports what would happen without writing anything.', 'wakalang' ); ?>
+		</p>
+		<form method="post" enctype="multipart/form-data">
+			<?php wp_nonce_field( self::NONCE ); ?>
+			<?php $this->tab_field(); ?>
+			<p>
+				<label for="wakalang-relations-file"><?php esc_html_e( 'Exported file', 'wakalang' ); ?></label><br />
+				<input type="file" id="wakalang-relations-file" name="wakalang_relations_file" accept="application/json,.json" />
+			</p>
+			<p class="description"><?php esc_html_e( 'Or paste the exported JSON:', 'wakalang' ); ?></p>
+			<textarea class="large-text code" rows="8" name="wakalang_relations_json"></textarea>
+			<p class="submit">
+				<button type="submit" class="button" name="<?php echo esc_attr( self::ACTION ); ?>" value="preview_relations">
+					<?php esc_html_e( 'Preview import', 'wakalang' ); ?>
+				</button>
+				<button type="submit" class="button button-primary" name="<?php echo esc_attr( self::ACTION ); ?>" value="import_relations">
+					<?php esc_html_e( 'Import translation relationships', 'wakalang' ); ?>
+				</button>
+			</p>
+		</form>
+		<?php
+		$this->render_relations_report();
+	}
+
+	/**
+	 * Render the report stashed by the last preview/import, then forget it.
+	 *
+	 * @return void
+	 */
+	private function render_relations_report() {
+		$report = get_transient( $this->relations_report_key() );
+
+		if ( ! is_array( $report ) || ! isset( $report['links'] ) ) {
+			return;
+		}
+
+		delete_transient( $this->relations_report_key() );
+		?>
+		<h3><?php esc_html_e( 'Last import report', 'wakalang' ); ?></h3>
+		<p>
+			<?php
+			printf(
+				empty( $report['executed'] )
+					/* translators: 1: matched link count, 2: total link count, 3: group count. */
+					? esc_html__( 'Preview only, nothing was written: %1$d of %2$d link(s) in the file match content on this site, across %3$d group(s).', 'wakalang' )
+					/* translators: 1: matched link count, 2: total link count, 3: group count. */
+					: esc_html__( 'Import complete: %1$d of %2$d link(s) matched content on this site, across %3$d group(s).', 'wakalang' ),
+				(int) $report['links']['matched'],
+				(int) $report['links']['total'],
+				(int) $report['groups']['total']
+			);
+			?>
+		</p>
+		<p>
+			<?php
+			printf(
+				empty( $report['executed'] )
+					/* translators: %d: number of links that would be linked. */
+					? esc_html__( '%d link(s) would be linked.', 'wakalang' )
+					/* translators: %d: number of links that were linked. */
+					: esc_html__( '%d link(s) were linked.', 'wakalang' ),
+				(int) $report['links']['imported']
+			);
+			?>
+		</p>
+		<?php
+		$this->render_relations_reasons( isset( $report['reasons'] ) ? (array) $report['reasons'] : array() );
+		$this->render_relations_unmatched(
+			isset( $report['unmatched'] ) ? (array) $report['unmatched'] : array(),
+			! empty( $report['unmatched_truncated'] )
+		);
+	}
+
+	/**
+	 * Render the per-reason breakdown of everything that was not linked.
+	 *
+	 * @param array<string,int> $reasons Counts keyed by reason code.
+	 * @return void
+	 */
+	private function render_relations_reasons( array $reasons ) {
+		$reported = array_filter(
+			$this->relations_reason_labels(),
+			static function ( $reason ) use ( $reasons ) {
+				return isset( $reasons[ $reason ] ) && (int) $reasons[ $reason ] > 0;
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+
+		if ( empty( $reported ) ) {
+			return;
+		}
+		?>
+		<ul>
+			<?php foreach ( $reported as $reason => $label ) : ?>
+				<li>
+					<?php
+					printf(
+						/* translators: 1: reason description, 2: number of links. */
+						esc_html__( '%1$s: %2$d', 'wakalang' ),
+						esc_html( $label ),
+						(int) $reasons[ $reason ]
+					);
+					?>
+				</li>
+			<?php endforeach; ?>
+		</ul>
+		<?php
+	}
+
+	/**
+	 * Render the individual rows that could not be matched to local content.
+	 *
+	 * @param array<int,array<string,string>> $unmatched Unmatched detail rows.
+	 * @param bool                            $truncated Whether the list was capped.
+	 * @return void
+	 */
+	private function render_relations_unmatched( array $unmatched, $truncated ) {
+		if ( empty( $unmatched ) ) {
+			return;
+		}
+
+		$labels = $this->relations_reason_labels();
+		?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Type', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Slug', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Language', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Reason', 'wakalang' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $unmatched as $row ) : ?>
+					<?php $reason = isset( $row['reason'] ) ? (string) $row['reason'] : ''; ?>
+					<tr>
+						<td><?php echo esc_html( isset( $row['object_subtype'] ) ? (string) $row['object_subtype'] : '' ); ?></td>
+						<td><?php echo esc_html( isset( $row['slug'] ) ? (string) $row['slug'] : '' ); ?></td>
+						<td><?php echo esc_html( isset( $row['language_code'] ) ? (string) $row['language_code'] : '' ); ?></td>
+						<td><?php echo esc_html( isset( $labels[ $reason ] ) ? $labels[ $reason ] : $reason ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php if ( $truncated ) : ?>
+			<p class="description"><?php esc_html_e( 'Only the first rows are listed; the counts above cover every row.', 'wakalang' ); ?></p>
+			<?php
+		endif;
+	}
+
+	/**
+	 * Human-readable labels for the relationship import reason codes.
+	 *
+	 * @return array<string,string>
+	 */
+	private function relations_reason_labels() {
+		return array(
+			'not_found'        => __( 'No post or term with that type and slug on this site', 'wakalang' ),
+			'unknown_language' => __( 'Language is not registered on this site', 'wakalang' ),
+			'unsupported'      => __( 'The record in the file is incomplete', 'wakalang' ),
+			'already_linked'   => __( 'Already linked here and left unchanged', 'wakalang' ),
+			'failed'           => __( 'Could not be linked: another object already holds that language', 'wakalang' ),
+			'limit_reached'    => __( 'Not processed in this run; import again to continue', 'wakalang' ),
+		);
 	}
 
 	/**
@@ -925,6 +1282,9 @@ class ToolsPage {
 			'imported'                  => __( 'Settings imported.', 'wakalang' ),
 			'import_failed'             => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
 			'strings_saved'             => __( 'String translations saved.', 'wakalang' ),
+			'relations_previewed'       => __( 'Preview complete. Nothing was written.', 'wakalang' ),
+			'relations_imported'        => __( 'Translation relationships imported.', 'wakalang' ),
+			'relations_failed'          => __( 'Import failed: the pasted text is not a WakaLang translation relationship export.', 'wakalang' ),
 			'migrated'                  => sprintf(
 				/* translators: %d: number of translation links imported. */
 				_n( 'Imported %d translation link.', 'Imported %d translation links.', $count, 'wakalang' ),
@@ -946,7 +1306,7 @@ class ToolsPage {
 			return;
 		}
 
-		$class = in_array( $status, array( 'import_failed', 'migrate_failed', 'migration_restore_failed' ), true ) || ( 'default_language_assigned' === $status && $failed > 0 ) ? 'notice-error' : 'notice-success';
+		$class = in_array( $status, array( 'import_failed', 'migrate_failed', 'migration_restore_failed', 'relations_failed' ), true ) || ( 'default_language_assigned' === $status && $failed > 0 ) ? 'notice-error' : 'notice-success';
 		printf(
 			'<div class="notice %s is-dismissible"><p>%s</p></div>',
 			esc_attr( $class ),

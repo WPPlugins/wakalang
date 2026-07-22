@@ -14,9 +14,12 @@ defined( 'ABSPATH' ) || exit;
  * multilingual plugin (Polylang, WPML, …) into a WakaLang-neutral shape so the
  * {@see Migrator} can import them locally, with no external communication.
  *
- * Implementations must degrade safely: {@see is_available()} returns false when
- * the source plugin's data is not present, and the importer never registers a
- * surface for an unavailable source.
+ * An implementation backed by another plugin's data must degrade safely:
+ * {@see is_available()} returns false when that plugin's data is not present, and
+ * the importer never registers a surface for an unavailable source. An in-memory
+ * implementation built from an already-normalised payload
+ * ({@see ArrayMigrationSource}) is always available and is never registered as a
+ * detected source.
  *
  * Normalised shapes:
  *

@@ -2613,3 +2613,150 @@ msgstr ""
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr ""
+
+#. translators: 1: translation link count, 2: translation group count.
+#: src/Admin/ToolsPage.php:716
+#, php-format
+msgid "%1$d translation link(s) in %2$d group(s) can be exported."
+msgstr ""
+
+#. translators: %d: number of links whose post or term no longer exists.
+#: src/Admin/ToolsPage.php:725
+#, php-format
+msgid "%d link(s) point at content that no longer exists and are left out."
+msgstr ""
+
+#. translators: %d: number of links that were linked.
+#: src/Admin/ToolsPage.php:796
+#, php-format
+msgid "%d link(s) were linked."
+msgstr ""
+
+#. translators: %d: number of links that would be linked.
+#: src/Admin/ToolsPage.php:794
+#, php-format
+msgid "%d link(s) would be linked."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:897
+msgid "Already linked here and left unchanged"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:898
+msgid "Could not be linked: another object already holds that language"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:731
+msgid "Download translation relationships"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:708
+msgid "Export translation relationships"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:742
+msgid "Exported file"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:523
+msgid "Import and export translation relationships"
+msgstr ""
+
+#. translators: 1: matched link count, 2: total link count, 3: group count.
+#: src/Admin/ToolsPage.php:782
+#, php-format
+msgid "Import complete: %1$d of %2$d link(s) matched content on this site, across %3$d group(s)."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:1279
+msgid "Import failed: the pasted text is not a WakaLang translation relationship export."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:734
+#: src/Admin/ToolsPage.php:752
+msgid "Import translation relationships"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:710
+msgid "Language assignments and translation groups are stored in a WakaLang database table, so a WordPress export (WXR) does not carry them. Move the content with WordPress first, then bring the relationships over with this file."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:895
+msgid "Language is not registered on this site"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:774
+msgid "Last import report"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:894
+msgid "No post or term with that type and slug on this site"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:899
+msgid "Not processed in this run; import again to continue"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:882
+msgid "Only the first rows are listed; the counts above cover every row."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:745
+msgid "Or paste the exported JSON:"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:736
+msgid "Posts and terms are matched by post type and slug, never by ID, so import the content on this site first. Preview reports what would happen without writing anything."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:1277
+msgid "Preview complete. Nothing was written."
+msgstr ""
+
+#. translators: 1: matched link count, 2: total link count, 3: group count.
+#: src/Admin/ToolsPage.php:780
+#, php-format
+msgid "Preview only, nothing was written: %1$d of %2$d link(s) in the file match content on this site, across %3$d group(s)."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:866
+msgid "Reason"
+msgstr ""
+
+#: src/Migration/RelationshipTransfer.php:191
+msgid "The pasted text is not a WakaLang translation relationship export."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:896
+msgid "The record in the file is incomplete"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:1278
+msgid "Translation relationships imported."
+msgstr ""
+
+#: src/Admin/ToolsPage.php:863
+msgid "Type"
+msgstr ""
+
+#: src/Migration/RelationshipTransfer.php:231
+msgid "WakaLang translation relationships"
+msgstr ""
+
+#: src/Admin/ToolsPage.php:733
+msgid "Too many links to show here — use the download button above."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:399
+msgid "Suggest another language on 404"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:405
+msgid "When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically."
+msgstr ""
+
+#. translators: %s: language name the content is available in, e.g. "Japanese".
+#: src/Frontend/NotFoundLanguageFallbackNotice.php:111
+#, php-format
+msgid "This page is also available in %s."
+msgstr ""

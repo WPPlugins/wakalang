@@ -391,6 +391,17 @@ class Plugin {
 		// reports `available: false` for a source that is not detected.
 		$cutover_guard = new Migration\CutoverGuard( $migrator, $this->repository, $options );
 
+		// Site-to-site translation relationship transfer (issue #347): the custom
+		// translations table never travels in a WXR export, so the Tools screen
+		// exports the relationships keyed by post type + slug and rebuilds them on
+		// the receiving site through the same Migrator walk. Local only.
+		$relationship_transfer = new Migration\RelationshipTransfer(
+			$this->translations,
+			new Translation\RelationshipIdentityResolver(),
+			$migrator,
+			$this->repository
+		);
+
 		// AI-native surface: register WordPress Abilities (WP 6.9+; a no-op on older
 		// core). Thin adapters over the same services as the REST/admin paths; the
 		// optional, never-bundled wordpress/mcp-adapter bridges them to MCP. See
@@ -495,7 +506,8 @@ class Plugin {
 				$assignment,
 				$cutover_guard,
 				$migration_sources,
-				$doctor
+				$doctor,
+				$relationship_transfer
 			) )->init();
 
 			// Surface the Multilingual Doctor findings on WordPress Site Health

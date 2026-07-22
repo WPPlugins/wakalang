@@ -230,7 +230,10 @@ class Migrator {
 
 		foreach ( $source->relationships() as $group ) {
 			++$result['groups']['total'];
-			$group_id      = null;
+			// Resolved up front, not while walking: a member that is already linked
+			// here may appear anywhere in the group, and the group it belongs to has
+			// to be known before the first new member is written.
+			$group_id      = $this->existing_group_id( $group );
 			$group_touched = false;
 
 			foreach ( $group as $member ) {
@@ -290,5 +293,39 @@ class Migrator {
 				++$result['groups']['imported'];
 			}
 		}
+	}
+
+	/**
+	 * The WakaLang group a source group's members already belong to, if any.
+	 *
+	 * Lets the members that are not linked yet join that existing group instead of
+	 * forming a second, split one — which is what makes a repeated import a no-op
+	 * rather than a reshuffle, whatever order the source lists its members in. The
+	 * lookups are batched per object type and prime the same per-object cache the
+	 * walk itself reads.
+	 *
+	 * @param array<int,array<string,mixed>> $group Source group members.
+	 * @return string|null Existing group id, or null when no member is linked yet.
+	 */
+	private function existing_group_id( array $group ) {
+		$ids_by_type = array();
+
+		foreach ( $group as $row ) {
+			$member = MigrationMember::from_row( $row );
+
+			if ( $member->is_identifiable() ) {
+				$ids_by_type[ $member->object_type ][] = $member->object_id;
+			}
+		}
+
+		foreach ( $ids_by_type as $type => $ids ) {
+			// One query per object type, which also primes the per-object cache the
+			// walk below reads — cheaper than a lookup per member, twice.
+			foreach ( $this->translations->find_for_objects( $type, $ids ) as $link ) {
+				return $link->group_id();
+			}
+		}
+
+		return null;
 	}
 }

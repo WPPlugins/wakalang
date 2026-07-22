@@ -107,8 +107,9 @@ class TranslationUrlFilter {
 	 */
 	public function register() {
 		add_filter( 'wakalang_translate_post_url', array( $this, 'filter_translate_post_url' ), 10, 3 );
-		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 3 );
+		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 4 );
 		add_filter( 'wakalang_localized_term_url', array( $this, 'filter_localized_term_url' ), 10, 4 );
+		add_filter( 'the_posts', array( $this, 'prime_main_loop_posts' ), 10, 2 );
 	}
 
 	/**
@@ -147,11 +148,24 @@ class TranslationUrlFilter {
 	 * @param string $url             Prefix-localized (or unchanged) URL.
 	 * @param string $original_url    Original URL before localization.
 	 * @param string $target_language Target language code.
+	 * @param mixed  $post            Known source post for core permalink filters.
 	 * @return string Real translation URL, a fallback URL, or $url unchanged.
 	 */
-	public function filter_localized_url( $url, $original_url, $target_language ) {
+	public function filter_localized_url( $url, $original_url, $target_language, $post = null ) {
 		if ( $this->resolving ) {
 			return $url;
+		}
+
+		if ( ! $this->resolver_has_translations() ) {
+			return $url;
+		}
+
+		if ( null !== $post ) {
+			$post_id = is_object( $post ) && isset( $post->ID ) ? (int) $post->ID : (int) $post;
+
+			return $post_id > 0
+				? $this->resolve_localized_post_url( $url, $original_url, $target_language, $post_id )
+				: $url;
 		}
 
 		$post_id = $this->url_to_post_id( (string) $original_url );
@@ -159,27 +173,33 @@ class TranslationUrlFilter {
 			return $url;
 		}
 
-		$this->resolving = true;
+		return $this->resolve_localized_post_url( $url, $original_url, $target_language, $post_id );
+	}
 
-		try {
-			$resolved = $this->resolver->resolve_post_url( 'post', $post_id, (string) $target_language );
-
-			// null → not in any translation group: keep the prefix-swapped URL
-			// (normal localization for an ordinary post).
-			if ( null === $resolved ) {
-				return (string) $url;
-			}
-
-			// A real translation in the target language → use it.
-			if ( '' !== $resolved ) {
-				return $resolved;
-			}
-
-			// Linked but no translation in the target language → fallback policy.
-			return $this->fallback_for_missing_link( $post_id, (string) $target_language, (string) $original_url );
-		} finally {
-			$this->resolving = false;
+	/**
+	 * Batch-prime translation links for the front-end main loop.
+	 *
+	 * @param mixed $posts Query result posts.
+	 * @param mixed $query Query that produced the posts.
+	 * @return mixed
+	 */
+	public function prime_main_loop_posts( $posts, $query ) {
+		if ( ! is_array( $posts ) || empty( $posts ) || ( function_exists( 'is_admin' ) && is_admin() ) || ! $this->is_main_query( $query ) || ! $this->resolver_has_translations() ) {
+			return $posts;
 		}
+
+		$ids = array();
+		foreach ( $posts as $post ) {
+			if ( is_object( $post ) && isset( $post->ID ) && (int) $post->ID > 0 ) {
+				$ids[] = (int) $post->ID;
+			}
+		}
+
+		if ( ! empty( $ids ) ) {
+			$this->resolver->prime_post_links( $ids );
+		}
+
+		return $posts;
 	}
 
 	/**
@@ -194,7 +214,7 @@ class TranslationUrlFilter {
 	public function filter_localized_term_url( $url, $original_url, $target_language, $term ) {
 		unset( $original_url );
 
-		if ( $this->resolving || empty( $term->term_id ) ) {
+		if ( $this->resolving || empty( $term->term_id ) || ! $this->resolver_has_translations() ) {
 			return $url;
 		}
 
@@ -239,6 +259,56 @@ class TranslationUrlFilter {
 		}
 
 		return $original_url;
+	}
+
+	/**
+	 * Resolve a known post id, keeping the shared re-entrancy and fallback rules
+	 * identical for permalink and arbitrary-URL callers.
+	 *
+	 * @param string $url             Prefix-localized URL.
+	 * @param string $original_url    Original URL before localization.
+	 * @param string $target_language Target language code.
+	 * @param int    $post_id         Known source post id.
+	 * @return string
+	 */
+	private function resolve_localized_post_url( $url, $original_url, $target_language, $post_id ) {
+		$this->resolving = true;
+
+		try {
+			$resolved = $this->resolver->resolve_post_url( 'post', (int) $post_id, (string) $target_language );
+
+			if ( null === $resolved ) {
+				return (string) $url;
+			}
+
+			if ( '' !== $resolved ) {
+				return $resolved;
+			}
+
+			return $this->fallback_for_missing_link( (int) $post_id, (string) $target_language, (string) $original_url );
+		} finally {
+			$this->resolving = false;
+		}
+	}
+
+	/**
+	 * Whether the translations table has any rows to resolve.
+	 *
+	 * @return bool
+	 */
+	private function resolver_has_translations() {
+		return $this->resolver->has_translations();
+	}
+
+	/**
+	 * Whether this is the main query. A missing method is treated as false so a
+	 * non-WP query double cannot accidentally prime a secondary query.
+	 *
+	 * @param mixed $query Query object.
+	 * @return bool
+	 */
+	private function is_main_query( $query ) {
+		return is_object( $query ) && method_exists( $query, 'is_main_query' ) && $query->is_main_query();
 	}
 
 	/**

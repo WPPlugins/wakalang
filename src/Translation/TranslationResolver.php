@@ -168,6 +168,25 @@ class TranslationResolver {
 	}
 
 	/**
+	 * Whether any translation links exist on this site.
+	 *
+	 * @return bool
+	 */
+	public function has_translations() {
+		return $this->repository->has_links();
+	}
+
+	/**
+	 * Prime several source post links in one repository query.
+	 *
+	 * @param int[] $post_ids Post ids from the main loop.
+	 * @return void
+	 */
+	public function prime_post_links( array $post_ids ) {
+		$this->repository->find_for_objects( 'post', $post_ids );
+	}
+
+	/**
 	 * Warm the WP_Post cache for every post member of a translation group.
 	 *
 	 * Only post-backed members are primed (the sole translatable object_type

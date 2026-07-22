@@ -57,23 +57,25 @@ class LinkFilter {
 			return;
 		}
 
-		add_filter( 'post_link', array( $this, 'filter' ) );
-		add_filter( 'page_link', array( $this, 'filter' ) );
-		add_filter( 'post_type_link', array( $this, 'filter' ) );
+		add_filter( 'post_link', array( $this, 'filter' ), 10, 2 );
+		add_filter( 'page_link', array( $this, 'filter' ), 10, 2 );
+		add_filter( 'post_type_link', array( $this, 'filter' ), 10, 2 );
 		add_filter( 'term_link', array( $this, 'filter_term' ), 10, 3 );
 	}
 
 	/**
 	 * Localize a permalink to the current language.
 	 *
-	 * Registered with accepted_args=1, so WordPress trims the post/term argument
-	 * that these filters otherwise pass — only the URL is needed for a prefix swap.
+	 * Carries WordPress' known post (or page id) through to the translation
+	 * resolver. This avoids a url_to_postid() rewrite lookup for every permalink
+	 * rendered in a loop.
 	 *
-	 * @param string $url Permalink.
+	 * @param string            $url  Permalink.
+	 * @param \WP_Post|int|null $post Source post object (or page id).
 	 * @return string
 	 */
-	public function filter( $url ) {
-		return $this->localizer->localize( (string) $url, $this->context->get_current_language() );
+	public function filter( $url, $post = null ) {
+		return $this->localizer->localize_post( (string) $url, $this->context->get_current_language(), $post );
 	}
 
 	/**

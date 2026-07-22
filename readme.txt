@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.3.3
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,10 @@ Add your languages under **WakaLang → Languages**, set the default language, c
 
 Flush rewrite rules from **WakaLang → Tools**, clear page/object/CDN caches, and confirm you are viewing a URL with the expected language prefix.
 
+= My translations lost their language after moving the site. What happened? =
+
+Language assignments and translation groups are stored in a WakaLang database table, so a WordPress export (WXR) does not carry them. Move the content first, then use **WakaLang → Tools → Import and export translation relationships** on the old site to download the relationships and on the new site to import them. Objects are matched by post type and slug (never by ID), a preview reports what would happen before anything is written, and rows that cannot be matched are listed with a reason.
+
 = Why is my theme or plugin interface text still in English? =
 
 WakaLang translates your content, URLs, and the two core site strings (site title and tagline). It does not scan or translate the gettext strings built into themes and plugins (button labels, widget titles, form messages). Install a WordPress language pack for each language under **Settings → General** to translate those automatically. For strings without an official translation, hand-edit them with a dedicated string-translation plugin such as Loco Translate — a complementary tool that WakaLang never installs or changes for you. WakaLang and Loco Translate share the work rather than duplicating it.
@@ -118,6 +122,9 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.4.0 =
+* Add site-to-site export and import of translation relationships, so language assignments and translation groups survive a WordPress (WXR) content move.
 
 = 0.3.2 =
 * Add cross-language 404 fallback resolution.

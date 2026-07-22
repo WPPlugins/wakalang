@@ -3005,6 +3005,153 @@ msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr "有効な言語を切り替えるためのリンクを表示します。"
 
+#. translators: 1: translation link count, 2: translation group count.
+#: src/Admin/ToolsPage.php:716
+#, php-format
+msgid "%1$d translation link(s) in %2$d group(s) can be exported."
+msgstr "%2$d 件のグループにある %1$d 件の翻訳リンクをエクスポートできます。"
+
+#. translators: %d: number of links whose post or term no longer exists.
+#: src/Admin/ToolsPage.php:725
+#, php-format
+msgid "%d link(s) point at content that no longer exists and are left out."
+msgstr "%d 件のリンクは存在しないコンテンツを指しているため除外されます。"
+
+#. translators: %d: number of links that were linked.
+#: src/Admin/ToolsPage.php:796
+#, php-format
+msgid "%d link(s) were linked."
+msgstr "%d 件のリンクを紐づけました。"
+
+#. translators: %d: number of links that would be linked.
+#: src/Admin/ToolsPage.php:794
+#, php-format
+msgid "%d link(s) would be linked."
+msgstr "%d 件のリンクが紐づけられます。"
+
+#: src/Admin/ToolsPage.php:897
+msgid "Already linked here and left unchanged"
+msgstr "このサイトで既に紐づけ済みのため変更していません"
+
+#: src/Admin/ToolsPage.php:898
+msgid "Could not be linked: another object already holds that language"
+msgstr "紐づけできません: その言語の枠を別のオブジェクトが使用しています"
+
+#: src/Admin/ToolsPage.php:731
+msgid "Download translation relationships"
+msgstr "翻訳関係をダウンロード"
+
+#: src/Admin/ToolsPage.php:708
+msgid "Export translation relationships"
+msgstr "翻訳関係のエクスポート"
+
+#: src/Admin/ToolsPage.php:742
+msgid "Exported file"
+msgstr "エクスポートしたファイル"
+
+#: src/Admin/ToolsPage.php:523
+msgid "Import and export translation relationships"
+msgstr "翻訳関係のインポートとエクスポート"
+
+#. translators: 1: matched link count, 2: total link count, 3: group count.
+#: src/Admin/ToolsPage.php:782
+#, php-format
+msgid "Import complete: %1$d of %2$d link(s) matched content on this site, across %3$d group(s)."
+msgstr "インポートが完了しました: ファイル内 %2$d 件中 %1$d 件のリンクがこのサイトのコンテンツと一致しました (%3$d 件のグループ)。"
+
+#: src/Admin/ToolsPage.php:1279
+msgid "Import failed: the pasted text is not a WakaLang translation relationship export."
+msgstr "インポートに失敗しました: 貼り付けられた内容は WakaLang の翻訳関係エクスポートではありません。"
+
+#: src/Admin/ToolsPage.php:734
+#: src/Admin/ToolsPage.php:752
+msgid "Import translation relationships"
+msgstr "翻訳関係のインポート"
+
+#: src/Admin/ToolsPage.php:710
+msgid "Language assignments and translation groups are stored in a WakaLang database table, so a WordPress export (WXR) does not carry them. Move the content with WordPress first, then bring the relationships over with this file."
+msgstr "言語割り当てと翻訳グループは WakaLang のデータベーステーブルに保存されているため、WordPress のエクスポート (WXR) では移送されません。先に WordPress でコンテンツを移送し、その後このファイルで翻訳関係を移送してください。"
+
+#: src/Admin/ToolsPage.php:895
+msgid "Language is not registered on this site"
+msgstr "この言語はこのサイトに登録されていません"
+
+#: src/Admin/ToolsPage.php:774
+msgid "Last import report"
+msgstr "最新のインポートレポート"
+
+#: src/Admin/ToolsPage.php:894
+msgid "No post or term with that type and slug on this site"
+msgstr "その投稿タイプと slug に一致する投稿または term がこのサイトにありません"
+
+#: src/Admin/ToolsPage.php:899
+msgid "Not processed in this run; import again to continue"
+msgstr "今回の実行では処理されていません。続きはもう一度インポートしてください"
+
+#: src/Admin/ToolsPage.php:882
+msgid "Only the first rows are listed; the counts above cover every row."
+msgstr "先頭の行のみを表示しています。上の件数はすべての行を含みます。"
+
+#: src/Admin/ToolsPage.php:745
+msgid "Or paste the exported JSON:"
+msgstr "またはエクスポートした JSON を貼り付けます:"
+
+#: src/Admin/ToolsPage.php:736
+msgid "Posts and terms are matched by post type and slug, never by ID, so import the content on this site first. Preview reports what would happen without writing anything."
+msgstr "投稿と term は ID ではなく投稿タイプと slug で突き合わせるため、先にこのサイトへコンテンツをインポートしてください。プレビューは何も書き込まずに結果だけを表示します。"
+
+#: src/Admin/ToolsPage.php:1277
+msgid "Preview complete. Nothing was written."
+msgstr "プレビューが完了しました。何も書き込まれていません。"
+
+#. translators: 1: matched link count, 2: total link count, 3: group count.
+#: src/Admin/ToolsPage.php:780
+#, php-format
+msgid "Preview only, nothing was written: %1$d of %2$d link(s) in the file match content on this site, across %3$d group(s)."
+msgstr "プレビューのみで何も書き込まれていません: ファイル内 %2$d 件中 %1$d 件のリンクがこのサイトのコンテンツと一致します (%3$d 件のグループ)。"
+
+#: src/Admin/ToolsPage.php:866
+msgid "Reason"
+msgstr "理由"
+
+#: src/Migration/RelationshipTransfer.php:191
+msgid "The pasted text is not a WakaLang translation relationship export."
+msgstr "貼り付けられた内容は WakaLang の翻訳関係エクスポートではありません。"
+
+#: src/Admin/ToolsPage.php:896
+msgid "The record in the file is incomplete"
+msgstr "ファイル内のレコードが不完全です"
+
+#: src/Admin/ToolsPage.php:1278
+msgid "Translation relationships imported."
+msgstr "翻訳関係をインポートしました。"
+
+#: src/Admin/ToolsPage.php:863
+msgid "Type"
+msgstr "種類"
+
+#: src/Migration/RelationshipTransfer.php:231
+msgid "WakaLang translation relationships"
+msgstr "WakaLang の翻訳関係"
+
+#: src/Admin/ToolsPage.php:733
+msgid "Too many links to show here — use the download button above."
+msgstr "ここに表示するにはリンクが多すぎます。上のダウンロードボタンを使用してください。"
+
+#: src/Admin/SettingsPage.php:399
+msgid "Suggest another language on 404"
+msgstr "404 で別言語版を案内する"
+
+#: src/Admin/SettingsPage.php:405
+msgid "When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically."
+msgstr "URL が 404 を返し、同じ内容が別の言語に存在する場合、そのページへの控えめなリンクを表示します。自動的にリダイレクトすることはありません。"
+
+#. translators: %s: language name the content is available in, e.g. "Japanese".
+#: src/Frontend/NotFoundLanguageFallbackNotice.php:111
+#, php-format
+msgid "This page is also available in %s."
+msgstr "このページは %s でも表示できます。"
+
 #~ msgid ""
 #~ "Report untranslated coverage per language, orphaned translation links, and "
 #~ "the default language. Read-only."

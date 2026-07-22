@@ -34,6 +34,11 @@ class TranslationRepository {
 	const CACHE_GROUP = 'wakalang_translations';
 
 	/**
+	 * Cache key for the request/site-wide existence sentinel.
+	 */
+	const CACHE_ANY = 'any';
+
+	/**
 	 * Sentinel cached for an object that has no link (distinguishes a known
 	 * absence from a cache miss, so negative lookups are not re-queried).
 	 */
@@ -81,6 +86,31 @@ class TranslationRepository {
 		$links = $this->find_for_objects( $object_type, array( $object_id ) );
 
 		return isset( $links[ $object_id ] ) ? $links[ $object_id ] : null;
+	}
+
+	/**
+	 * Whether at least one translation link exists.
+	 *
+	 * This deliberately uses a tiny, cacheable existence probe instead of a
+	 * table scan. Fresh installations then skip all URL-resolution work after
+	 * one inexpensive query, while link writes invalidate the sentinel.
+	 *
+	 * @return bool
+	 */
+	public function has_links() {
+		$cached = wp_cache_get( self::CACHE_ANY, self::CACHE_GROUP );
+		if ( 'yes' === $cached || 'no' === $cached ) {
+			return 'yes' === $cached;
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; cached existence probe.
+		$rows = $this->wpdb->get_results( "SELECT object_id FROM {$this->table} LIMIT 1", ARRAY_A );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$exists = ! empty( $rows );
+		wp_cache_set( self::CACHE_ANY, $exists ? 'yes' : 'no', self::CACHE_GROUP );
+
+		return $exists;
 	}
 
 	/**
@@ -427,6 +457,7 @@ class TranslationRepository {
 		}
 
 		$this->forget_object( $object_type, $object_id );
+		$this->forget_any();
 		$this->forget_group( $group );
 		if ( null !== $existing && $existing->group_id() !== $group ) {
 			// The object moved out of its previous group; refresh that group too.
@@ -474,6 +505,7 @@ class TranslationRepository {
 		}
 
 		$this->forget_object( (string) $object_type, (int) $object_id );
+		$this->forget_any();
 
 		if ( null !== $existing ) {
 			$this->forget_group( $existing->group_id() );
@@ -747,5 +779,14 @@ class TranslationRepository {
 	 */
 	private function forget_group( $group_id ) {
 		wp_cache_delete( $this->group_cache_key( $group_id ), self::CACHE_GROUP );
+	}
+
+	/**
+	 * Drop the cached table-existence sentinel after membership changes.
+	 *
+	 * @return void
+	 */
+	private function forget_any() {
+		wp_cache_delete( self::CACHE_ANY, self::CACHE_GROUP );
 	}
 }

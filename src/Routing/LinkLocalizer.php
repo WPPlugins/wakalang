@@ -97,6 +97,37 @@ class LinkLocalizer {
 	}
 
 	/**
+	 * Localize a core permalink while preserving its already-known source post.
+	 *
+	 * Unlike {@see localize()}, this takes the post-aware path directly so the
+	 * translation resolver does not need to reverse-map a unique permalink with
+	 * url_to_postid().
+	 *
+	 * @param string            $url  Source permalink.
+	 * @param string            $code Target language code.
+	 * @param \WP_Post|int|null $post Source post object (or page id).
+	 * @return string
+	 */
+	public function localize_post( $url, $code, $post = null ) {
+		$original  = (string) $url;
+		$localized = $this->apply_prefix( $original, (string) $code );
+
+		/**
+		 * Filter a localized URL. Core permalink callers pass the known source
+		 * post as a fourth argument, preserving the existing extension point while
+		 * letting WakaLang avoid a url_to_postid() reverse lookup.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string            $url          Localized URL.
+		 * @param string            $original_url Original URL.
+		 * @param string            $code         Target language code.
+		 * @param \WP_Post|int|null $post         Source post object (or page id).
+		 */
+		return (string) apply_filters( 'wakalang_localized_url', $localized, $original, (string) $code, $post );
+	}
+
+	/**
 	 * The exclusion policy. Returns the prefixed URL, or the original unchanged.
 	 *
 	 * @param string $url  Source URL.
