@@ -12,14 +12,16 @@
 
 	// Scoped to the Settings screen (this script only enqueues there): the
 	// shared .wakalang-shell__content class is also used by other screens' cards.
-	var form = document.querySelector( '.wakalang-settings .wakalang-shell__content form' );
+	const form = document.querySelector(
+		'.wakalang-settings .wakalang-shell__content form'
+	);
 
 	if ( ! form ) {
 		return;
 	}
 
-	var dirty = false;
-	var submitting = false;
+	let dirty = false;
+	let submitting = false;
 
 	function markDirty() {
 		dirty = true;
@@ -42,4 +44,4 @@
 
 		return '';
 	} );
-}() );
+} )();

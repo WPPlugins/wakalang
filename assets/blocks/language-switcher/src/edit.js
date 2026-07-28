@@ -4,7 +4,9 @@ import { __ } from '@wordpress/i18n';
 
 export default function Edit( { attributes, setAttributes } ) {
 	const { show = 'native', flags, style, hideCurrent = false } = attributes;
-	const blockProps = useBlockProps( { className: 'wakalang-switcher-block-editor' } );
+	const blockProps = useBlockProps( {
+		className: 'wakalang-switcher-block-editor',
+	} );
 
 	return (
 		<>
@@ -14,43 +16,80 @@ export default function Edit( { attributes, setAttributes } ) {
 						label={ __( 'Label display', 'wakalang' ) }
 						value={ show }
 						options={ [
-							{ label: __( 'Native name', 'wakalang' ), value: 'native' },
+							{
+								label: __( 'Native name', 'wakalang' ),
+								value: 'native',
+							},
 							{ label: __( 'Name', 'wakalang' ), value: 'name' },
-							{ label: __( 'Language code', 'wakalang' ), value: 'code' },
+							{
+								label: __( 'Language code', 'wakalang' ),
+								value: 'code',
+							},
 						] }
-						onChange={ ( value ) => setAttributes( { show: value } ) }
+						onChange={ ( value ) =>
+							setAttributes( { show: value } )
+						}
 					/>
 					<SelectControl
 						label={ __( 'Flag display', 'wakalang' ) }
 						value={ flags ?? '' }
 						options={ [
-							{ label: __( 'Use site setting', 'wakalang' ), value: '' },
-							{ label: __( 'Language name only', 'wakalang' ), value: 'name' },
-							{ label: __( 'Flag only', 'wakalang' ), value: 'flag' },
-							{ label: __( 'Flag and name', 'wakalang' ), value: 'flag_and_name' },
+							{
+								label: __( 'Use site setting', 'wakalang' ),
+								value: '',
+							},
+							{
+								label: __( 'Language name only', 'wakalang' ),
+								value: 'name',
+							},
+							{
+								label: __( 'Flag only', 'wakalang' ),
+								value: 'flag',
+							},
+							{
+								label: __( 'Flag and name', 'wakalang' ),
+								value: 'flag_and_name',
+							},
 						] }
-						onChange={ ( value ) => setAttributes( { flags: value || undefined } ) }
+						onChange={ ( value ) =>
+							setAttributes( { flags: value || undefined } )
+						}
 					/>
 					<SelectControl
 						label={ __( 'Switcher style', 'wakalang' ) }
 						value={ style ?? '' }
 						options={ [
-							{ label: __( 'Use site setting', 'wakalang' ), value: '' },
+							{
+								label: __( 'Use site setting', 'wakalang' ),
+								value: '',
+							},
 							{ label: __( 'List', 'wakalang' ), value: 'list' },
-							{ label: __( 'Dropdown', 'wakalang' ), value: 'dropdown' },
+							{
+								label: __( 'Dropdown', 'wakalang' ),
+								value: 'dropdown',
+							},
 						] }
-						onChange={ ( value ) => setAttributes( { style: value || undefined } ) }
+						onChange={ ( value ) =>
+							setAttributes( { style: value || undefined } )
+						}
 					/>
 					<ToggleControl
 						label={ __( 'Hide current language', 'wakalang' ) }
 						checked={ hideCurrent }
-						onChange={ ( value ) => setAttributes( { hideCurrent: value } ) }
+						onChange={ ( value ) =>
+							setAttributes( { hideCurrent: value } )
+						}
 					/>
 				</PanelBody>
 			</InspectorControls>
 			<div { ...blockProps }>
 				<strong>{ __( 'Language Switcher', 'wakalang' ) }</strong>
-				<p>{ __( 'The switcher is rendered on the front end using the current page language.', 'wakalang' ) }</p>
+				<p>
+					{ __(
+						'The switcher is rendered on the front end using the current page language.',
+						'wakalang'
+					) }
+				</p>
 			</div>
 		</>
 	);

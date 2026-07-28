@@ -19,7 +19,10 @@ const EDITOR_POST_ID_PARAM = 'wakalangEditorPostId';
  * this only augments the outgoing request at fetch time.
  */
 function useCurrentLanguageScopeMiddleware() {
-	const postId = useSelect( ( select ) => select( 'core/editor' ).getCurrentPostId(), [] );
+	const postId = useSelect(
+		( select ) => select( 'core/editor' ).getCurrentPostId(),
+		[]
+	);
 
 	useEffect( () => {
 		if ( ! postId ) {
@@ -28,11 +31,16 @@ function useCurrentLanguageScopeMiddleware() {
 
 		apiFetch.use( ( options, next ) => {
 			const path = options.path || options.url || '';
-			if ( 'string' === typeof path && path.indexOf( SCOPE_ATTRIBUTE + '=' ) !== -1 ) {
+			if (
+				'string' === typeof path &&
+				path.indexOf( SCOPE_ATTRIBUTE + '=' ) !== -1
+			) {
 				const separator = path.indexOf( '?' ) === -1 ? '?' : '&';
 				options = {
 					...options,
-					[ options.path ? 'path' : 'url' ]: `${ path }${ separator }${ EDITOR_POST_ID_PARAM }=${ postId }`,
+					[ options.path
+						? 'path'
+						: 'url' ]: `${ path }${ separator }${ EDITOR_POST_ID_PARAM }=${ postId }`,
 				};
 			}
 			return next( options );
@@ -127,17 +135,24 @@ function QueryLanguageScopeControl( { attributes, setAttributes } ) {
 	);
 }
 
-const withQueryLanguageScopeControl = createHigherOrderComponent( ( BlockEdit ) => ( props ) => {
-	if ( 'core/query' !== props.name ) {
-		return <BlockEdit { ...props } />;
-	}
+const withQueryLanguageScopeControl = createHigherOrderComponent(
+	( BlockEdit ) => ( props ) => {
+		if ( 'core/query' !== props.name ) {
+			return <BlockEdit { ...props } />;
+		}
 
-	return (
-		<Fragment>
-			<BlockEdit { ...props } />
-			<QueryLanguageScopeControl { ...props } />
-		</Fragment>
-	);
-}, 'withQueryLanguageScopeControl' );
+		return (
+			<Fragment>
+				<BlockEdit { ...props } />
+				<QueryLanguageScopeControl { ...props } />
+			</Fragment>
+		);
+	},
+	'withQueryLanguageScopeControl'
+);
 
-addFilter( 'editor.BlockEdit', 'wakalang/query-language-scope-control', withQueryLanguageScopeControl );
+addFilter(
+	'editor.BlockEdit',
+	'wakalang/query-language-scope-control',
+	withQueryLanguageScopeControl
+);
