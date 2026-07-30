@@ -65,7 +65,7 @@ class TranslationDraftService {
 	 * @param PostTermSync|null          $terms        Term translation mapper.
 	 * @param ContentSchemaProvider|null $schema       Content-schema provider; defaults to the built-in scaffold policy (featured image + page template only), reproducing the pre-schema behaviour.
 	 */
-	public function __construct( TranslationRepository $translations, LanguageRepository $languages, PostTermSync $terms = null, ContentSchemaProvider $schema = null ) {
+	public function __construct( TranslationRepository $translations, LanguageRepository $languages, ?PostTermSync $terms = null, ?ContentSchemaProvider $schema = null ) {
 		$this->translations    = $translations;
 		$this->languages       = $languages;
 		$this->terms           = null !== $terms ? $terms : new PostTermSync( $translations, $languages );
@@ -147,7 +147,10 @@ class TranslationDraftService {
 		// Set translated terms before linking the new draft. This keeps
 		// PostTermSync's set_object_terms hook from restoring category terms a
 		// second time while still preventing source-language terms on the draft.
-		$this->copy_terms( $source_post_id, (int) $new_id, $post_type, $target_language );
+		$terms_result = $this->copy_terms( $source_post_id, (int) $new_id, $post_type, $target_language );
+		if ( is_wp_error( $terms_result ) ) {
+			return $terms_result;
+		}
 
 		$linked = $this->translations->link( 'post', (int) $new_id, $target_language, $group_id, $post_type, $source_lang );
 		if ( null === $linked ) {
@@ -231,7 +234,7 @@ class TranslationDraftService {
 	 * @param int    $new_id          New draft post id.
 	 * @param string $post_type       Post type.
 	 * @param string $target_language Target language code.
-	 * @return void
+	 * @return true|\WP_Error True when all term assignments were copied.
 	 */
 	private function copy_terms( $source_post_id, $new_id, $post_type, $target_language ) {
 		$taxonomies = $this->taxonomies_for_post_type( (string) $post_type );
@@ -243,8 +246,16 @@ class TranslationDraftService {
 			}
 
 			$translated = $this->terms->translated_term_ids( $source_terms, (string) $taxonomy, (string) $target_language );
-			wp_set_object_terms( (int) $new_id, $translated, (string) $taxonomy, false );
+			$result     = wp_set_object_terms( (int) $new_id, $translated, (string) $taxonomy, false );
+			if ( is_wp_error( $result ) ) {
+				return new \WP_Error(
+					'wakalang_draft_terms_failed',
+					__( 'The translation draft was created, but its taxonomy terms could not be copied.', 'wakalang' )
+				);
+			}
 		}
+
+		return true;
 	}
 
 	/**

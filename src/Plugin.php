@@ -342,7 +342,7 @@ class Plugin {
 		// Multilingual Doctor (issue #286): the rule engine over the same read-only
 		// sources, shared by the ability, the WP-CLI doctor, the Tools screen and
 		// WordPress Site Health so every surface reports identical findings.
-		$doctor = Diagnostics\DoctorFactory::create( $this->repository, $options, $orphans, $static_front_page, $menu_locations, $navigation_refs, $seo_store );
+		$doctor = Diagnostics\DoctorFactory::create( $wpdb, $this->repository, $options, $orphans, $static_front_page, $menu_locations, $navigation_refs, $seo_store );
 
 		// REST API (namespace wakalang/v1). Self-register on rest_api_init. Only the
 		// theme-facing language registry stays a custom controller; the agent
@@ -374,6 +374,11 @@ class Plugin {
 		$draft_service     = new Application\TranslationDraftService( $this->translations, $this->repository, $post_term_sync, $this->content_schema() );
 		$settings_transfer = new SettingsTransfer( $options );
 		$assignment        = new DefaultLanguageAssignmentService( $this->translations, $this->repository );
+
+		// Bulk "Mark as current" from the Tools coverage drill-down (issue #439):
+		// resolves several stale translations in one operation instead of one
+		// editor visit per post.
+		$needs_update_resolver = new Application\NeedsUpdateResolutionService( $this->translations );
 
 		// Migration importers (Polylang / WPML → WakaLang). Local only, no external
 		// communication; each source self-detects, so the abilities/CLI/Tools
@@ -428,12 +433,22 @@ class Plugin {
 
 		if ( is_admin() ) {
 			add_action( 'admin_init', array( Database::class, 'maybe_upgrade' ) );
+			// Surfaces a missing wakalang_translations table (issue #446) on every
+			// admin screen; probes live, so it self-clears once maybe_upgrade()
+			// above (or a manual fix) restores the table.
+			( new Admin\TableInstallNotice( $wpdb, $options ) )->register();
 			( new Admin\AdminAssets() )->init();
 			( new Admin\PluginLinks() )->init();
 			( new Admin\LanguagesPage( $this->repository ) )->init();
 			( new SettingsPage( $options, $this->repository, $menu_locations, $navigation_refs, new NavigationRefDetector() ) )->init();
 			( new Admin\GuidePage( $options ) )->init();
-			( new Admin\MenuAssignmentNotice( $this->repository, $menu_locations ) )->register();
+
+			// Per-user persistent dismissal for is-dismissible admin notices (issue
+			// #444) — shared by every notice below so a user's dismissal lives in one
+			// user meta value.
+			$notice_dismissal = new Admin\NoticeDismissal();
+			$notice_dismissal->register();
+			( new Admin\MenuAssignmentNotice( $this->repository, $menu_locations, $notice_dismissal ) )->register();
 
 			// Assigned-language field on the core user-profile screen (Issue #304):
 			// the only UI for setting a restricted user's allow-list.
@@ -451,7 +466,7 @@ class Plugin {
 				$this->translations,
 				$this->repository
 			);
-			( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types, $translation_permissions ) )->init();
+			( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types, $translation_permissions, new Application\BulkTranslationDraftService( $draft_service ) ) )->init();
 
 			// Safe Start setup wizard (issue #283): read-only site inspection, a
 			// write-plan preview with warnings, and the confirmed write step, plus
@@ -472,9 +487,9 @@ class Plugin {
 				new Onboarding\WizardApplier( $this->repository, $options, $wizard_state ),
 				$wizard_state
 			) )->init();
-			( new Admin\SetupWizardNotice( $wizard_state ) )->register();
+			( new Admin\SetupWizardNotice( $wizard_state, $notice_dismissal ) )->register();
 			add_action( 'admin_init', array( new PrivacyPolicy(), 'register' ) );
-			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses ) )->register();
+			( new PostListLanguageFlags( $this->repository, $this->context, $this->translations, $query_clauses, $translatable_post_types, $assignment ) )->register();
 
 			// Editor meta-box wiring lives here as the single source of truth: the
 			// three feature meta boxes do not self-register. EditorMetaBox owns the
@@ -485,7 +500,7 @@ class Plugin {
 			$post_categories   = new PostCategoryMetaBox( $this->translations, $this->repository );
 			$post_translations = new PostTranslationMetaBox( $this->translations, $this->repository, $draft_service, $translatable_post_types );
 			$post_seo          = new SeoMetaBox( $seo_meta );
-			add_action( 'save_post', array( $post_categories, 'save' ) );
+			add_action( 'save_post', array( $post_categories, 'handle_save' ) );
 			add_action( 'admin_enqueue_scripts', array( $post_categories, 'enqueue_assets' ) );
 			add_action( 'save_post', array( $post_translations, 'save' ) );
 			add_action( 'admin_post_' . PostTranslationMetaBox::CREATE_ACTION, array( $post_translations, 'handle_create_translation' ) );
@@ -504,6 +519,7 @@ class Plugin {
 				new StringTranslations(),
 				$coverage,
 				$assignment,
+				$needs_update_resolver,
 				$cutover_guard,
 				$migration_sources,
 				$doctor,

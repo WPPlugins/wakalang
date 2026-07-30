@@ -37,7 +37,7 @@ class UrlPrefixParser {
 	 * @param LanguageRepository $repository Language registry.
 	 * @param Options|null       $options    Options gateway.
 	 */
-	public function __construct( LanguageRepository $repository, Options $options = null ) {
+	public function __construct( LanguageRepository $repository, ?Options $options = null ) {
 		$this->repository = $repository;
 		$this->options    = $options ? $options : new Options();
 	}

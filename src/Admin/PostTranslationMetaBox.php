@@ -13,9 +13,11 @@ use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\Flag;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
+use WakaLang\Translation\SourceChangeDiffLocator;
 use WakaLang\Translation\TranslationCandidateFinder;
 use WakaLang\Translation\TranslationFreshnessTracker;
 use WakaLang\Translation\TranslationGroupResolver;
+use WakaLang\Translation\TranslationLink;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -75,6 +77,13 @@ class PostTranslationMetaBox {
 	private $post_types;
 
 	/**
+	 * Source-content change diff locator (issue #439).
+	 *
+	 * @var SourceChangeDiffLocator
+	 */
+	private $diff_locator;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository        $translations  Translation links repository.
@@ -87,17 +96,23 @@ class PostTranslationMetaBox {
 	 *                                                   (search-filter choices); defaults to
 	 *                                                   a new instance over the live options
 	 *                                                   (injectable for testing / shared wiring).
+	 * @param SourceChangeDiffLocator|null $diff_locator  Source-content change diff locator;
+	 *                                                   defaults to a new instance over the
+	 *                                                   same repository and the default
+	 *                                                   language (injectable for testing).
 	 */
 	public function __construct(
 		TranslationRepository $translations,
 		LanguageRepository $languages,
-		TranslationDraftService $draft_service = null,
-		TranslatablePostTypes $post_types = null
+		?TranslationDraftService $draft_service = null,
+		?TranslatablePostTypes $post_types = null,
+		?SourceChangeDiffLocator $diff_locator = null
 	) {
 		$this->translations  = $translations;
 		$this->languages     = $languages;
 		$this->draft_service = null !== $draft_service ? $draft_service : new TranslationDraftService( $translations, $languages );
 		$this->post_types    = null !== $post_types ? $post_types : new TranslatablePostTypes( new Options() );
+		$this->diff_locator  = null !== $diff_locator ? $diff_locator : new SourceChangeDiffLocator( $translations, $languages->default_code() );
 	}
 
 	/**
@@ -206,7 +221,7 @@ class PostTranslationMetaBox {
 
 		if ( '' !== $group_id ) {
 			if ( $link && $link->needs_update() ) {
-				$this->render_needs_update_notice( $post_id );
+				$this->render_needs_update_notice( $post_id, $link );
 			}
 			$this->render_group( $group_id, $post_id );
 			$this->render_unlink( $post_id );
@@ -289,16 +304,93 @@ class PostTranslationMetaBox {
 	/**
 	 * Render the current translation's update notice and approval action.
 	 *
-	 * @param int $post_id Current post id.
+	 * @param int             $post_id Current post id.
+	 * @param TranslationLink $link    Current translation's link (stale).
 	 * @return void
 	 */
-	private function render_needs_update_notice( $post_id ) {
+	private function render_needs_update_notice( $post_id, TranslationLink $link ) {
 		echo '<p class="notice notice-warning inline wakalang-translation-needs-update">';
 		echo '<span class="wakalang-translation-needs-update__badge">' . esc_html__( 'Needs update', 'wakalang' ) . '</span> ';
 		echo esc_html__( 'The source content changed after this translation was last reviewed.', 'wakalang' ) . ' ';
 		echo '<a class="button button-small" href="' . esc_url( TranslationFreshnessTracker::approve_url( (int) $post_id ) ) . '">'
 			. esc_html__( 'Mark as current', 'wakalang' ) . '</a>';
 		echo '</p>';
+
+		$this->render_source_change_diff( (int) $post_id, $link );
+	}
+
+	/**
+	 * Render a collapsed "what changed in the source" panel, when a comparison
+	 * is available and the current user may see both sides of it (issue #439).
+	 *
+	 * @param int             $post_id Current (translation) post id.
+	 * @param TranslationLink $link    Current translation's link (stale).
+	 * @return void
+	 */
+	private function render_source_change_diff( $post_id, TranslationLink $link ) {
+		$source_id = $this->diff_locator->source_id_for_link( $link );
+		if ( null === $source_id ) {
+			return;
+		}
+
+		// #439 acceptance: only compute/draw the diff for a user who can edit
+		// both the source and this translation — checked before the more
+		// expensive revision fetch + block diff below.
+		if ( ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'edit_post', $source_id ) ) {
+			return;
+		}
+
+		$diff = $this->diff_locator->for_link( $link );
+		if ( null === $diff ) {
+			return;
+		}
+
+		$title_diff   = $this->rendered_diff_segments( $diff['title'] );
+		$content_diff = $this->rendered_diff_segments( $diff['content'] );
+
+		if ( '' === $title_diff && '' === $content_diff ) {
+			return;
+		}
+
+		echo '<details class="wakalang-source-change-diff">';
+		echo '<summary>' . esc_html__( 'What changed in the source', 'wakalang' ) . '</summary>';
+
+		if ( '' !== $title_diff ) {
+			echo '<p><strong>' . esc_html__( 'Title', 'wakalang' ) . ':</strong> ' . $title_diff . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- rendered_diff_segments() escapes.
+		}
+
+		if ( '' !== $content_diff ) {
+			echo '<div class="wakalang-source-change-diff__blocks">' . $content_diff . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- rendered_diff_segments() escapes.
+		}
+
+		echo '</details>';
+	}
+
+	/**
+	 * Escaped HTML for the non-unchanged segments of a diff, or '' when every
+	 * segment is unchanged (i.e. the field itself did not change).
+	 *
+	 * @param array<int,array{status:string,before:string,after:string}> $segments Diff segments.
+	 * @return string
+	 */
+	private function rendered_diff_segments( array $segments ) {
+		$html = '';
+
+		foreach ( $segments as $segment ) {
+			if ( 'unchanged' === $segment['status'] ) {
+				continue;
+			}
+
+			if ( 'added' === $segment['status'] ) {
+				$html .= '<p class="wakalang-source-change-diff__added"><ins>' . esc_html( $segment['after'] ) . '</ins></p>';
+			} elseif ( 'removed' === $segment['status'] ) {
+				$html .= '<p class="wakalang-source-change-diff__removed"><del>' . esc_html( $segment['before'] ) . '</del></p>';
+			} else {
+				$html .= '<p class="wakalang-source-change-diff__changed"><del>' . esc_html( $segment['before'] ) . '</del><br /><ins>' . esc_html( $segment['after'] ) . '</ins></p>';
+			}
+		}
+
+		return $html;
 	}
 
 	/**
@@ -343,9 +435,7 @@ class PostTranslationMetaBox {
 	 * @return string
 	 */
 	private function language_flag_text( $language ) {
-		$flag = Flag::for_language( $language );
-
-		return esc_html( '' === $flag ? $language->display_name() : $flag );
+		return esc_html( Flag::for_language_or_label( $language ) );
 	}
 
 	/**
@@ -402,8 +492,12 @@ class PostTranslationMetaBox {
 			self::UNLINK_NONCE
 		);
 
-		echo '<p><a href="' . esc_url( $url ) . '" class="button-link button-link-delete">'
-			. esc_html__( 'Unlink from translation group', 'wakalang' ) . '</a></p>';
+		printf(
+			'<p><a href="%1$s" class="button-link button-link-delete" data-wakalang-confirm="%2$s">%3$s</a></p>',
+			esc_url( $url ),
+			esc_attr__( 'Unlink this post from its translation group? Other translations keep their own links.', 'wakalang' ),
+			esc_html__( 'Unlink from translation group', 'wakalang' )
+		);
 	}
 
 	/**

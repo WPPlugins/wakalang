@@ -392,6 +392,157 @@ class LanguageRepository {
 	}
 
 	/**
+	 * Update the editable fields of an existing language and persist.
+	 *
+	 * Only `name`, `native_name` and `locale` are writable through this path —
+	 * `code` and `url_prefix` are deliberately immutable here (PRODUCT_SPEC
+	 * §9.2: changing either has site-wide URL/link consequences the Languages
+	 * screen doesn't offer; remove-and-re-add remains the only way), and
+	 * `enabled`/`is_default` have their own dedicated write paths
+	 * ({@see set_enabled()}, {@see set_default()}) with their own invariants.
+	 * Any other key in `$fields` (including those four) is silently ignored.
+	 *
+	 * @param string               $code   Existing language code.
+	 * @param array<string,string> $fields Any of 'name', 'native_name', 'locale'.
+	 * @return bool Whether the language was found and updated.
+	 */
+	public function update( $code, array $fields ) {
+		$rows  = $this->rows();
+		$index = $this->find_index( $rows, $code );
+
+		if ( null === $index ) {
+			return false;
+		}
+
+		foreach ( array( 'name', 'native_name', 'locale' ) as $key ) {
+			if ( array_key_exists( $key, $fields ) ) {
+				$rows[ $index ][ $key ] = $fields[ $key ];
+			}
+		}
+
+		$this->replace_all( $rows );
+
+		return true;
+	}
+
+	/**
+	 * Enable or disable an existing language and persist.
+	 *
+	 * Refuses to disable the current default, since a default language is
+	 * always enabled by construction ({@see add()}, {@see set_default()}) —
+	 * this is the only Free write path that could otherwise break that
+	 * invariant, so the guard lives here rather than in each caller.
+	 *
+	 * @param string $code    Existing language code.
+	 * @param bool   $enabled Target enabled state.
+	 * @return bool|WP_Error True when updated, false when the code is unknown,
+	 *                       or a WP_Error when disabling the default is refused.
+	 */
+	public function set_enabled( $code, $enabled ) {
+		$enabled = (bool) $enabled;
+
+		if ( ! $enabled ) {
+			$language = $this->get( $code );
+			if ( $language && $language->is_default() ) {
+				return new WP_Error(
+					'wakalang_cannot_disable_default',
+					__( 'The default language cannot be disabled.', 'wakalang' ),
+					array( 'status' => 400 )
+				);
+			}
+		}
+
+		$rows  = $this->rows();
+		$index = $this->find_index( $rows, $code );
+
+		if ( null === $index ) {
+			return false;
+		}
+
+		$rows[ $index ]['enabled'] = $enabled;
+
+		$this->replace_all( $rows );
+
+		return true;
+	}
+
+	/**
+	 * Move a language one position earlier in display order.
+	 *
+	 * @param string $code Language code.
+	 * @return bool Whether the language moved (false when unknown or already first).
+	 */
+	public function move_up( $code ) {
+		return $this->move( $code, -1 );
+	}
+
+	/**
+	 * Move a language one position later in display order.
+	 *
+	 * @param string $code Language code.
+	 * @return bool Whether the language moved (false when unknown or already last).
+	 */
+	public function move_down( $code ) {
+		return $this->move( $code, 1 );
+	}
+
+	/**
+	 * Swap a row with its neighbour, enforcing display-order semantics.
+	 *
+	 * Display order is the registry's array order — the single ordering axis
+	 * every listing surface shares (LanguageSwitcher, LanguagesController,
+	 * LanguageCommand all consume {@see all()}/{@see enabled()} as-is), so
+	 * reordering the raw rows is the entire feature; no separate "sort order"
+	 * field exists.
+	 *
+	 * @param string $code  Language code.
+	 * @param int    $delta -1 to move earlier, 1 to move later.
+	 * @return bool Whether the swap happened.
+	 */
+	private function move( $code, $delta ) {
+		$rows  = $this->rows();
+		$index = $this->find_index( $rows, $code );
+
+		if ( null === $index ) {
+			return false;
+		}
+
+		$target = $index + $delta;
+		if ( $target < 0 || $target >= count( $rows ) ) {
+			return false;
+		}
+
+		$swap            = $rows[ $index ];
+		$rows[ $index ]  = $rows[ $target ];
+		$rows[ $target ] = $swap;
+
+		$this->replace_all( $rows );
+
+		return true;
+	}
+
+	/**
+	 * The array index of the row for a given code, among raw registry rows.
+	 *
+	 * Shared by {@see update()}, {@see set_enabled()} and {@see move()} — every
+	 * write path that mutates a single existing row rather than appending
+	 * ({@see add()}) or sweeping every row ({@see set_default()}).
+	 *
+	 * @param array<int,array<string,mixed>> $rows Raw registry rows.
+	 * @param string                         $code Language code.
+	 * @return int|null
+	 */
+	private function find_index( array $rows, $code ) {
+		foreach ( $rows as $index => $row ) {
+			if ( isset( $row['code'] ) && $row['code'] === $code ) {
+				return $index;
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Replace the entire registry.
 	 *
 	 * @param array<int,array<string,mixed>> $languages Raw language rows.

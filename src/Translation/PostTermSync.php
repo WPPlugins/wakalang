@@ -59,7 +59,26 @@ class PostTermSync {
 	 * @return void
 	 */
 	public function register() {
-		add_action( 'set_object_terms', array( $this, 'sync' ), 10, 6 );
+		add_action( 'set_object_terms', array( $this, 'handle_sync' ), 10, 6 );
+	}
+
+	/**
+	 * Action callback wrapper that reports a failed sync without returning a
+	 * value to WordPress's action dispatcher.
+	 *
+	 * @param int        $object_id  Post id.
+	 * @param array|int  $terms      Terms passed to WordPress.
+	 * @param array<int> $tt_ids     Term-taxonomy ids.
+	 * @param string     $taxonomy   Taxonomy name.
+	 * @param bool       $append     Whether terms were appended.
+	 * @param array<int> $old_tt_ids Previous term-taxonomy ids.
+	 * @return void
+	 */
+	public function handle_sync( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
+		$result = $this->sync( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids );
+		if ( is_wp_error( $result ) ) {
+			do_action( 'wakalang_term_sync_failed', $result, (int) $object_id, (string) $taxonomy );
+		}
 	}
 
 	/**
@@ -71,26 +90,26 @@ class PostTermSync {
 	 * @param string     $taxonomy   Taxonomy name.
 	 * @param bool       $append     Whether terms were appended.
 	 * @param array<int> $old_tt_ids Previous term-taxonomy ids.
-	 * @return void
+	 * @return \WP_Error|null A sync error, when a target taxonomy assignment fails.
 	 */
 	public function sync( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
 		unset( $terms, $tt_ids, $append, $old_tt_ids );
 
 		if ( $this->syncing ) {
-			return;
+			return null;
 		}
 
 		$post_id = (int) $object_id;
 		if ( $post_id <= 0 || '' === (string) $taxonomy ) {
-			return;
+			return null;
 		}
 
 		$source_terms = $this->assigned_term_ids( $post_id, (string) $taxonomy );
 		if ( null === $source_terms ) {
-			return;
+			return null;
 		}
 
-		$this->sync_category_ids( $post_id, (string) $taxonomy, $source_terms );
+		return $this->sync_category_ids( $post_id, (string) $taxonomy, $source_terms );
 	}
 
 	/**
@@ -101,17 +120,16 @@ class PostTermSync {
 	 * @param int    $post_id      Source post id.
 	 * @param string $taxonomy     Taxonomy name.
 	 * @param int[]  $source_terms Source term ids.
-	 * @return void
+	 * @return \WP_Error|null A sync error, when a target taxonomy assignment fails.
 	 */
 	public function sync_category_ids( $post_id, $taxonomy, array $source_terms ) {
 		$source = $this->translations->find_for_object( 'post', (int) $post_id );
 		if ( null === $source ) {
-			return;
+			return null;
 		}
 
 		if ( $source->language_code() !== $this->main_language_code() ) {
-			$this->restore_categories_from_main_post( $source, (string) $taxonomy );
-			return;
+			return $this->restore_categories_from_main_post( $source, (string) $taxonomy );
 		}
 
 		$targets = $this->target_posts( $source );
@@ -124,13 +142,20 @@ class PostTermSync {
 					$terms  = $this->target_term_ids( $target->object_id(), (string) $taxonomy, $mapped );
 
 					if ( null !== $terms ) {
-						wp_set_object_terms( $target->object_id(), $terms, (string) $taxonomy, false );
+						$result = wp_set_object_terms( $target->object_id(), $terms, (string) $taxonomy, false );
+						if ( is_wp_error( $result ) ) {
+							return $result;
+						}
 					}
 				}
 			} finally {
 				$this->syncing = false;
 			}
+
+			return null;
 		}
+
+		return null;
 	}
 
 	/**
@@ -139,23 +164,24 @@ class PostTermSync {
 	 * @internal Entry point for {@see RestCategorySync}; not a public extension point.
 	 *
 	 * @param int $post_id Post id.
-	 * @return void
+	 * @return \WP_Error|null A sync error, when the assignment fails.
 	 */
 	public function sync_group_categories_for_post( $post_id ) {
 		$link = $this->translations->find_for_object( 'post', (int) $post_id );
 		if ( null === $link ) {
-			return;
+			return null;
 		}
 
 		if ( $link->language_code() !== $this->main_language_code() ) {
-			$this->restore_categories_from_main_post( $link, 'category' );
-			return;
+			return $this->restore_categories_from_main_post( $link, 'category' );
 		}
 
 		$terms = $this->assigned_term_ids( (int) $post_id, 'category' );
 		if ( null !== $terms ) {
-			$this->sync_category_ids( (int) $post_id, 'category', $terms );
+			return $this->sync_category_ids( (int) $post_id, 'category', $terms );
 		}
+
+		return null;
 	}
 
 	/**
@@ -195,16 +221,16 @@ class PostTermSync {
 	 *
 	 * @param TranslationLink $target   Translated post link.
 	 * @param string          $taxonomy Taxonomy name.
-	 * @return void
+	 * @return \WP_Error|null A sync error, when the assignment fails.
 	 */
 	private function restore_categories_from_main_post( TranslationLink $target, $taxonomy ) {
 		if ( 'category' !== (string) $taxonomy ) {
-			return;
+			return null;
 		}
 
 		$main = $this->translations->find_in_group_by_language( $target->group_id(), 'post', $this->main_language_code() );
 		if ( null === $main || 'post' !== $main->object_type() || $main->object_id() === $target->object_id() ) {
-			return;
+			return null;
 		}
 
 		if (
@@ -212,26 +238,31 @@ class PostTermSync {
 			&& null !== $target->object_subtype()
 			&& $main->object_subtype() !== $target->object_subtype()
 		) {
-			return;
+			return null;
 		}
 
 		$main_terms = $this->assigned_term_ids( $main->object_id(), (string) $taxonomy );
 		if ( null === $main_terms ) {
-			return;
+			return null;
 		}
 
 		$mapped = $this->translated_term_ids( $main_terms, (string) $taxonomy, $target->language_code() );
 		$terms  = $this->target_term_ids( $target->object_id(), (string) $taxonomy, $mapped );
 		if ( null === $terms ) {
-			return;
+			return null;
 		}
 
 		$this->syncing = true;
 		try {
-			wp_set_object_terms( $target->object_id(), $terms, (string) $taxonomy, false );
+			$result = wp_set_object_terms( $target->object_id(), $terms, (string) $taxonomy, false );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
 		} finally {
 			$this->syncing = false;
 		}
+
+		return null;
 	}
 
 	/**

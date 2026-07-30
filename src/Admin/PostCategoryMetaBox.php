@@ -139,16 +139,15 @@ class PostCategoryMetaBox {
 	 * Save selected grouped categories.
 	 *
 	 * @param int $post_id Current post id.
-	 * @return void
+	 * @return \WP_Error|null A category assignment error, when WordPress rejects the write.
 	 */
 	public function save( $post_id ) {
 		if ( ! $this->should_save( (int) $post_id, wp_unslash( $_POST ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- should_save() verifies the nonce.
-			return;
+			return null;
 		}
 
 		if ( $this->is_controlled_translation_post( (int) $post_id ) ) {
-			$this->restore_categories_from_main_post( (int) $post_id );
-			return;
+			return $this->restore_categories_from_main_post( (int) $post_id );
 		}
 
 		$selected = isset( $_POST['wakalang_category_terms'] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- should_save() verifies the nonce.
@@ -171,7 +170,7 @@ class PostCategoryMetaBox {
 		);
 
 		if ( is_wp_error( $existing ) ) {
-			return;
+			return null;
 		}
 
 		$preserved = array();
@@ -181,7 +180,23 @@ class PostCategoryMetaBox {
 			}
 		}
 
-		wp_set_object_terms( (int) $post_id, array_values( array_unique( array_merge( $preserved, array_filter( array_map( 'intval', $term_ids ) ) ) ) ), 'category', false );
+		$result = wp_set_object_terms( (int) $post_id, array_values( array_unique( array_merge( $preserved, array_filter( array_map( 'intval', $term_ids ) ) ) ) ), 'category', false );
+
+		return is_wp_error( $result ) ? $result : null;
+	}
+
+	/**
+	 * Action callback wrapper that emits a typed failure signal for the admin
+	 * save path without returning a value to WordPress's action dispatcher.
+	 *
+	 * @param int $post_id Current post id.
+	 * @return void
+	 */
+	public function handle_save( $post_id ) {
+		$result = $this->save( $post_id );
+		if ( is_wp_error( $result ) ) {
+			do_action( 'wakalang_term_sync_failed', $result, (int) $post_id, 'category' );
+		}
 	}
 
 	/**
@@ -438,13 +453,13 @@ class PostCategoryMetaBox {
 	 * Restore a translated post's category terms from the main-language post.
 	 *
 	 * @param int $post_id Translated post id.
-	 * @return void
+	 * @return \WP_Error|null A category assignment error, when WordPress rejects the write.
 	 */
 	private function restore_categories_from_main_post( $post_id ) {
 		$link = $this->translations->find_for_object( 'post', (int) $post_id );
 		$main = $this->main_post_link_for( (int) $post_id );
 		if ( null === $link || null === $main ) {
-			return;
+			return null;
 		}
 
 		$terms = wp_get_object_terms(
@@ -456,7 +471,7 @@ class PostCategoryMetaBox {
 		);
 
 		if ( is_wp_error( $terms ) ) {
-			return;
+			return null;
 		}
 
 		$mapped = array();
@@ -475,7 +490,7 @@ class PostCategoryMetaBox {
 		);
 
 		if ( is_wp_error( $existing ) ) {
-			return;
+			return null;
 		}
 
 		$preserved = array();
@@ -485,7 +500,9 @@ class PostCategoryMetaBox {
 			}
 		}
 
-		wp_set_object_terms( (int) $post_id, array_values( array_unique( array_merge( $preserved, array_filter( array_map( 'intval', $mapped ) ) ) ) ), 'category', false );
+		$result = wp_set_object_terms( (int) $post_id, array_values( array_unique( array_merge( $preserved, array_filter( array_map( 'intval', $mapped ) ) ) ) ), 'category', false );
+
+		return is_wp_error( $result ) ? $result : null;
 	}
 
 	/**

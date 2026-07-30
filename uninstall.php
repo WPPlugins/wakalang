@@ -25,13 +25,31 @@ if ( $wakalang_should_delete ) {
 	if ( $wpdb instanceof \wpdb ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- one-off teardown; table name is a trusted constant.
 		$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}wakalang_translations" );
+
+		// ToolsPage stores one relations-report transient per user. Transients are
+		// options, so delete both values and timeout rows without loading users.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- one-off teardown; table name and LIKE prefixes are trusted constants.
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_wakalang\\_relations\\_report\\_%' OR option_name LIKE '\\_transient\\_timeout\\_wakalang\\_relations\\_report\\_%'" );
 	}
 
 	delete_option( 'wakalang_languages' );
 	delete_option( 'wakalang_string_translations' );
 	delete_option( 'wakalang_menu_locations' );
+	delete_option( 'wakalang_navigation_refs' );
 	delete_option( 'wakalang_seo_consistency' );
+	delete_option( 'wakalang_wizard_state' );
+	delete_option( 'wakalang_migration_backup' );
 	delete_option( 'wakalang_db_version' );
+	delete_post_meta_by_key( '_wakalang_seo_title' );
+	delete_post_meta_by_key( '_wakalang_meta_description' );
+
+	// Do not fall back to wp_cache_flush(): a persistent cache can be shared by
+	// other plugins/sites. Without group support, cache keys cannot be safely
+	// enumerated, while the dropped table remains the source of truth.
+	if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_group' ) ) {
+		wp_cache_flush_group( 'wakalang_translations' );
+		wp_cache_flush_group( 'wakalang_languages' );
+	}
 
 	// Minimal translation permission model (Issue #304). Literal role slugs /
 	// capability / user-meta key — this file has no autoloader, so these mirror

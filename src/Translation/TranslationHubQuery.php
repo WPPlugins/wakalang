@@ -66,6 +66,23 @@ class TranslationHubQuery {
 	const STATUSES = array( 'untranslated', 'draft', 'published', 'needs_update' );
 
 	/**
+	 * Sortable `orderby` values, mapped to their (unambiguous, already-aliased)
+	 * SQL column. An allowlist, not an escaped passthrough, so a crafted
+	 * `orderby` value can never reach the query.
+	 */
+	const SORTABLE_COLUMNS = array(
+		'title'   => 'p.post_title',
+		'updated' => 'p.post_modified_gmt',
+	);
+
+	/**
+	 * Default sort when `orderby`/`order` are absent or invalid — the row's own
+	 * freshness, most-recently-modified first (the table's historical order).
+	 */
+	const DEFAULT_ORDERBY = 'updated';
+	const DEFAULT_ORDER   = 'DESC';
+
+	/**
 	 * WordPress database access.
 	 *
 	 * @var \wpdb
@@ -139,11 +156,30 @@ class TranslationHubQuery {
 			return '';
 		}
 
-		$window = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
-		$own    = self::ALIAS_OWN;
+		$window   = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
+		$own      = self::ALIAS_OWN;
+		$order_by = $this->order_by_clause( $filters );
 
 		return "SELECT p.ID, p.post_title, p.post_type, p.post_status, p.post_modified_gmt, {$own}.group_id AS wakalang_group_id "
-			. $core . ' ORDER BY p.post_modified_gmt DESC, p.ID DESC' . $window;
+			. $core . " ORDER BY {$order_by}" . $window;
+	}
+
+	/**
+	 * The `ORDER BY` fragment for the current sort request, with `p.ID` as a
+	 * stable tiebreaker in the same direction — an allowlisted column
+	 * ({@see SORTABLE_COLUMNS}), never the raw `orderby` value.
+	 *
+	 * @param array<string,mixed> $filters Same shape as {@see count_query()}, plus optional `orderby`/`order`.
+	 * @return string
+	 */
+	private function order_by_clause( array $filters ) {
+		$requested = isset( $filters['orderby'] ) ? sanitize_key( (string) $filters['orderby'] ) : '';
+		$column    = isset( self::SORTABLE_COLUMNS[ $requested ] ) ? self::SORTABLE_COLUMNS[ $requested ] : self::SORTABLE_COLUMNS[ self::DEFAULT_ORDERBY ];
+
+		$requested_order = isset( $filters['order'] ) ? strtoupper( sanitize_key( (string) $filters['order'] ) ) : '';
+		$order           = in_array( $requested_order, array( 'ASC', 'DESC' ), true ) ? $requested_order : self::DEFAULT_ORDER;
+
+		return "{$column} {$order}, p.ID {$order}";
 	}
 
 	/**

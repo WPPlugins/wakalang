@@ -14,9 +14,10 @@ defined( 'ABSPATH' ) || exit;
  */
 class Options {
 
-	const SETTINGS   = 'wakalang_settings';
-	const LANGUAGES  = 'wakalang_languages';
-	const DB_VERSION = 'wakalang_db_version';
+	const SETTINGS            = 'wakalang_settings';
+	const LANGUAGES           = 'wakalang_languages';
+	const DB_VERSION          = 'wakalang_db_version';
+	const TABLE_INSTALL_ERROR = 'wakalang_table_install_error';
 
 	/**
 	 * Object-cache coordinates for the language registry.
@@ -294,6 +295,36 @@ class Options {
 		// Not autoloaded: read only at activation/admin time, so it stays out of
 		// the per-request alloptions payload (PRODUCT_SPEC §14.4).
 		update_option( self::DB_VERSION, (string) $version, false );
+	}
+
+	/**
+	 * The database error recorded by the last failed table install, or '' when
+	 * the table is installed (or no failure has been recorded yet).
+	 *
+	 * @return string
+	 */
+	public function get_table_install_error() {
+		return (string) get_option( self::TABLE_INSTALL_ERROR, '' );
+	}
+
+	/**
+	 * Record a failed table install's database error (issue #446).
+	 *
+	 * @param string $message Database error message ($wpdb->last_error).
+	 * @return void
+	 */
+	public function record_table_install_error( $message ) {
+		// Not autoloaded: diagnostic-only, read at admin time (PRODUCT_SPEC §14.4).
+		update_option( self::TABLE_INSTALL_ERROR, (string) $message, false );
+	}
+
+	/**
+	 * Clear a previously recorded table install error, after a successful install.
+	 *
+	 * @return void
+	 */
+	public function clear_table_install_error() {
+		delete_option( self::TABLE_INSTALL_ERROR );
 	}
 
 	/**

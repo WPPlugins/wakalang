@@ -1761,9 +1761,148 @@ msgstr "ターム ID"
 msgid "Current"
 msgstr "現在"
 
-#: src/Admin/TermTranslationFieldsRenderer.php:219
-msgid "Not linked"
-msgstr "未連携"
+#: src/Admin/TermTranslationFieldsRenderer.php:69
+#: src/Admin/TermTranslationFieldsRenderer.php:111
+msgid "Advanced: link an existing term"
+msgstr "高度な操作: 既存のタームを紐づける"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:289
+msgid "No matching terms found."
+msgstr "該当するタームが見つかりませんでした。"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:295
+msgid ""
+"The selected language already has a different term in that group; saving "
+"will not change the link."
+msgstr "選択した言語のスロットは同じグループ内の別のタームが既に使用しています。保存してもリンクは変更されません。"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:307
+msgid "Search by name or term ID…"
+msgstr "名前またはターム ID で検索…"
+
+#: src/Admin/TermTranslationCandidateSearchController.php:62
+msgid "You are not allowed to search for terms."
+msgstr "タームを検索する権限がありません。"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:372
+msgid "Japan"
+msgstr "日本"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:373
+msgid "United States"
+msgstr "アメリカ合衆国"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:374
+msgid "United Kingdom"
+msgstr "イギリス"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:375
+msgid "South Korea"
+msgstr "韓国"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:376
+msgid "China"
+msgstr "中国"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:377
+msgid "Germany"
+msgstr "ドイツ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:378
+msgid "France"
+msgstr "フランス"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:379
+msgid "Spain"
+msgstr "スペイン"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:380
+msgid "Italy"
+msgstr "イタリア"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:381
+msgid "Portugal"
+msgstr "ポルトガル"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:382
+msgid "Brazil"
+msgstr "ブラジル"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:383
+msgid "Russia"
+msgstr "ロシア"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:384
+msgid "Netherlands"
+msgstr "オランダ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:385
+msgid "Sweden"
+msgstr "スウェーデン"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:386
+msgid "Poland"
+msgstr "ポーランド"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:387
+msgid "Turkey"
+msgstr "トルコ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:388
+msgid "Vietnam"
+msgstr "ベトナム"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:389
+msgid "Thailand"
+msgstr "タイ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:390
+msgid "Indonesia"
+msgstr "インドネシア"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:391
+msgid "Saudi Arabia"
+msgstr "サウジアラビア"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:392
+msgid "India"
+msgstr "インド"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:393
+msgid "Israel"
+msgstr "イスラエル"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:394
+msgid "Greece"
+msgstr "ギリシャ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:395
+msgid "Czech Republic"
+msgstr "チェコ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:396
+msgid "Denmark"
+msgstr "デンマーク"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:397
+msgid "Finland"
+msgstr "フィンランド"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:398
+msgid "Norway"
+msgstr "ノルウェー"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:399
+msgid "Ukraine"
+msgstr "ウクライナ"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:400
+msgid "Romania"
+msgstr "ルーマニア"
+
+#: src/Admin/TermTranslationFieldsRenderer.php:401
+msgid "Hungary"
+msgstr "ハンガリー"
 
 #: src/Admin/ToolsCoveragePanel.php:61 src/Admin/ToolsPage.php:362
 msgid "Translation coverage"
@@ -3196,6 +3335,99 @@ msgstr "このページは %s でも表示できます。"
 
 #~ msgid "Navigation menu"
 #~ msgstr "ナビゲーションメニュー"
+
+#. translators: 1: imported link count, 2: imported group count, 3: registered language count.
+#: src/Cli/CutoverCommand.php:104
+#, php-format
+msgid "Cut over %1$d link(s) into %2$d group(s); registered %3$d language(s). A pre-cutover backup was taken."
+msgstr "%1$d 件のリンクを %2$d 件のグループへ移行し、%3$d 言語を登録しました。移行前のバックアップを作成しました。"
+
+#: src/Cli/CutoverCommand.php:111
+msgid "Dry run: nothing was written. Re-run with --execute to cut over."
+msgstr "ドライラン: 書き込みは行われませんでした。移行するには --execute を付けて再実行してください。"
+
+#: src/Cli/CutoverCommand.php:128
+msgid "No pre-cutover backup was found."
+msgstr "移行前のバックアップが見つかりませんでした。"
+
+#. translators: %s: setting key.
+#: src/Cli/SettingsCommand.php:64
+#, php-format
+msgid "Unknown setting \"%s\"."
+msgstr "不明な設定 \"%s\" です。"
+
+#: src/Cli/SettingsCommand.php:100
+msgid "No known settings provided. Use --<key>=<value> (see \"wp wakalang settings get\")."
+msgstr "既知の設定が指定されていません。--<key>=<value> を使用してください（\"wp wakalang settings get\" を参照）。"
+
+#. translators: %d: number of updated settings.
+#: src/Cli/SettingsCommand.php:105
+#, php-format
+msgid "Updated %d setting."
+msgid_plural "Updated %d settings."
+msgstr[0] "%d 件の設定を更新しました。"
+
+#. translators: %s: language code.
+#: src/Cli/TranslationCommand.php:114
+#, php-format
+msgid "Unknown language \"%s\"."
+msgstr "不明な言語 \"%s\" です。"
+
+#. translators: 1: object type, 2: object ID, 3: language code, 4: translation group ID.
+#: src/Cli/TranslationCommand.php:123
+#, php-format
+msgid "Linked %1$s #%2$d as \"%3$s\" in group %4$s."
+msgstr "%1$s #%2$d をグループ %4$s の \"%3$s\" としてリンクしました。"
+
+#. translators: 1: object type, 2: object ID.
+#: src/Cli/TranslationCommand.php:151
+#, php-format
+msgid "%1$s #%2$d was not linked."
+msgstr "%1$s #%2$d はリンクされていません。"
+
+#. translators: 1: object type, 2: object ID.
+#: src/Cli/TranslationCommand.php:156
+#, php-format
+msgid "Unlinked %1$s #%2$d."
+msgstr "%1$s #%2$d のリンクを解除しました。"
+
+#. translators: 1: draft post ID, 2: target language code, 3: source post ID.
+#: src/Cli/TranslationCommand.php:234
+#, php-format
+msgid "Created draft post #%1$d (%2$s) from post #%3$d."
+msgstr "投稿 #%3$d から下書き投稿 #%1$d（%2$s）を作成しました。"
+
+#: src/Cli/TranslationCommand.php:303
+msgid "You are not allowed to edit this object."
+msgstr "このオブジェクトを編集する権限がありません。"
+
+#: src/Integrations/MarkdownRendererIntegration.php:352
+msgid "Markdown Renderer for GitHub language settings are unavailable."
+msgstr "Markdown Renderer for GitHub の言語設定を利用できません。"
+
+#: src/Integrations/MarkdownRendererIntegration.php:358
+msgid "Set Markdown Renderer for GitHub to path-based URL mode."
+msgstr "Markdown Renderer for GitHub をパスベースの URL モードに設定してください。"
+
+#. translators: %s: language code.
+#: src/Integrations/MarkdownRendererIntegration.php:366
+#, php-format
+msgid "Language %s needs a 2-letter URL prefix to match Markdown Renderer."
+msgstr "Markdown Renderer に合わせるには、言語 %s に2文字の URL プレフィックスが必要です。"
+
+#. translators: %s: two-letter language prefix.
+#: src/Integrations/MarkdownRendererIntegration.php:372
+#, php-format
+msgid "Markdown Renderer is missing the %s language."
+msgstr "Markdown Renderer に %s 言語がありません。"
+
+#: src/Integrations/MarkdownRendererIntegration.php:378
+msgid "Match the default language in both plugins."
+msgstr "両方のプラグインでデフォルト言語を一致させてください。"
+
+#: src/Integrations/MarkdownRendererIntegration.php:382
+msgid "Match the hide-default-prefix setting in both plugins."
+msgstr "両方のプラグインでデフォルト言語のプレフィックスを隠す設定を一致させてください。"
 
 #~ msgid "— Select the default menu —"
 #~ msgstr "— 既定のメニューを選択 —"

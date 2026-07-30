@@ -60,7 +60,8 @@ class SettingsCommand {
 			$field = (string) $assoc_args['field'];
 
 			if ( ! array_key_exists( $field, $settings ) ) {
-				WP_CLI::error( sprintf( 'Unknown setting "%s".', $field ) );
+				/* translators: %s: setting key. */
+				WP_CLI::error( sprintf( __( 'Unknown setting "%s".', 'wakalang' ), $field ) );
 			}
 
 			$value = $settings[ $field ];
@@ -96,11 +97,12 @@ class SettingsCommand {
 		}
 
 		if ( empty( $patch ) ) {
-			WP_CLI::error( 'No known settings provided. Use --<key>=<value> (see "wp wakalang settings get").' );
+			WP_CLI::error( __( 'No known settings provided. Use --<key>=<value> (see "wp wakalang settings get").', 'wakalang' ) );
 		}
 
 		$this->options->patch_settings( $patch );
-		WP_CLI::success( sprintf( 'Updated %d setting(s).', count( $patch ) ) );
+		/* translators: %d: number of updated settings. */
+		WP_CLI::success( sprintf( _n( 'Updated %d setting.', 'Updated %d settings.', count( $patch ), 'wakalang' ), count( $patch ) ) );
 	}
 
 	/**

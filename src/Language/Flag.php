@@ -72,6 +72,24 @@ class Flag {
 	}
 
 	/**
+	 * The flag emoji for a language, or its display name when the flag can't
+	 * be resolved (an unmapped language, or a hyphenated code with no locale
+	 * to carry the region).
+	 *
+	 * The single fallback shared by every screen that shows a per-language
+	 * marker (post list, term list, post-editor meta box) so a language never
+	 * disappears merely because it has no flag (#441).
+	 *
+	 * @param Language $language Language value object.
+	 * @return string Never ''; a language always has at least a code to fall back to.
+	 */
+	public static function for_language_or_label( Language $language ) {
+		$flag = self::for_language( $language );
+
+		return '' !== $flag ? $flag : $language->display_name();
+	}
+
+	/**
 	 * Resolve a 2-letter country code from a locale (preferred) or language code.
 	 *
 	 * @param string $locale WordPress locale (e.g. "en_US", "pt-BR", "ja").

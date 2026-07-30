@@ -7,8 +7,11 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Application\TermTranslationDraftService;
+use WakaLang\Infrastructure\TranslatableTaxonomies;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
+use WakaLang\Translation\TermCandidateFinder;
 use WakaLang\Translation\TranslationGroupResolver;
 use WakaLang\Translation\TranslationRepository;
 
@@ -19,8 +22,11 @@ defined( 'ABSPATH' ) || exit;
  */
 class TermTranslationFields {
 
-	const NONCE  = 'wakalang_term_translation';
-	const COLUMN = 'wakalang_term_translations';
+	const NONCE                = 'wakalang_term_translation';
+	const COLUMN               = 'wakalang_term_translations';
+	const CREATE_NONCE         = 'wakalang_create_term_translation';
+	const CREATE_ACTION        = 'wakalang_create_term_translation';
+	const SEARCH_SCRIPT_HANDLE = 'wakalang-term-translation-search';
 
 	/**
 	 * Translation links repository.
@@ -44,19 +50,61 @@ class TermTranslationFields {
 	private $renderer;
 
 	/**
+	 * Shared draft-creation logic (no transport concerns).
+	 *
+	 * @var TermTranslationDraftService
+	 */
+	private $draft_service;
+
+	/**
+	 * The term-editor translation-candidate search AJAX endpoint (issue #442).
+	 *
+	 * @var TermTranslationCandidateSearchController
+	 */
+	private $search_controller;
+
+	/**
+	 * Translatable taxonomy resolver.
+	 *
+	 * @var TranslatableTaxonomies
+	 */
+	private $taxonomy_registry;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationRepository              $translations Translation links repository.
-	 * @param LanguageRepository                 $languages    Language registry.
-	 * @param TermTranslationFieldsRenderer|null $renderer     Field/column renderer;
-	 *                                                          defaults to a new instance
-	 *                                                          over the same repositories
-	 *                                                          (injectable for testing).
+	 * @param TranslationRepository                         $translations      Translation links repository.
+	 * @param LanguageRepository                            $languages         Language registry.
+	 * @param TermTranslationFieldsRenderer|null            $renderer          Field/column renderer;
+	 *                                                                          defaults to a new instance
+	 *                                                                          over the same repositories
+	 *                                                                          (injectable for testing).
+	 * @param TermTranslationDraftService|null              $draft_service     Shared draft-creation logic;
+	 *                                                                          defaults to a new instance over
+	 *                                                                          the same repositories (injectable
+	 *                                                                          for testing).
+	 * @param TermTranslationCandidateSearchController|null $search_controller Search AJAX endpoint; defaults to
+	 *                                                                         a new instance over the same
+	 *                                                                         repositories (injectable for testing).
+	 * @param TranslatableTaxonomies|null                   $taxonomies        Translatable taxonomy resolver;
+	 *                                                                         defaults to a new instance
+	 *                                                                         (injectable for testing / shared
+	 *                                                                         wiring).
 	 */
-	public function __construct( TranslationRepository $translations, LanguageRepository $languages, TermTranslationFieldsRenderer $renderer = null ) {
-		$this->translations = $translations;
-		$this->languages    = $languages;
-		$this->renderer     = null !== $renderer ? $renderer : new TermTranslationFieldsRenderer( $translations, $languages );
+	public function __construct(
+		TranslationRepository $translations,
+		LanguageRepository $languages,
+		?TermTranslationFieldsRenderer $renderer = null,
+		?TermTranslationDraftService $draft_service = null,
+		?TermTranslationCandidateSearchController $search_controller = null,
+		?TranslatableTaxonomies $taxonomies = null
+	) {
+		$this->translations      = $translations;
+		$this->languages         = $languages;
+		$this->renderer          = null !== $renderer ? $renderer : new TermTranslationFieldsRenderer( $translations, $languages );
+		$this->draft_service     = null !== $draft_service ? $draft_service : new TermTranslationDraftService( $translations, $languages );
+		$this->taxonomy_registry = null !== $taxonomies ? $taxonomies : new TranslatableTaxonomies();
+		$this->search_controller = null !== $search_controller ? $search_controller : new TermTranslationCandidateSearchController( new TermCandidateFinder( $translations, $languages, $this->taxonomy_registry ) );
 	}
 
 	/**
@@ -69,6 +117,8 @@ class TermTranslationFields {
 		add_action( 'edited_term', array( $this, 'save' ), 10, 3 );
 		add_filter( 'term_name', array( $this, 'filter_term_name' ), 10, 2 );
 		add_filter( 'get_terms_args', array( $this, 'filter_get_terms_args' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_post_' . self::CREATE_ACTION, array( $this, 'handle_create_translation' ) );
 
 		foreach ( $this->taxonomies() as $taxonomy ) {
 			add_action( $taxonomy . '_add_form_fields', array( $this, 'render_add_fields' ) );
@@ -76,6 +126,89 @@ class TermTranslationFields {
 			add_filter( 'manage_edit-' . $taxonomy . '_columns', array( $this, 'filter_list_columns' ) );
 			add_filter( 'manage_' . $taxonomy . '_custom_column', array( $this, 'render_list_column' ), 10, 3 );
 		}
+
+		$this->search_controller->register();
+	}
+
+	/**
+	 * Enqueue the translation-candidate search script on the taxonomy term screens.
+	 *
+	 * The script (assets/admin/term-translation-search.js) drives the search
+	 * widget rendered by the renderer; it self-guards on that widget's
+	 * [data-wakalang-translation-search] container, so gating on the taxonomy
+	 * screen hooks here is enough.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( ! in_array( (string) $hook_suffix, array( 'edit-tags.php', 'term.php' ), true ) ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			self::SEARCH_SCRIPT_HANDLE,
+			plugins_url( 'assets/admin/term-translation-search.js', WAKALANG_PLUGIN_FILE ),
+			array(),
+			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
+			true
+		);
+	}
+
+	/**
+	 * The nonce-protected "create translation" admin-post.php URL — the single
+	 * source for this URL shape, shared with {@see TermTranslationFieldsRenderer}.
+	 *
+	 * @param int    $term_id Source term id.
+	 * @param string $code    Target language code.
+	 * @return string
+	 */
+	public static function create_translation_url( $term_id, $code ) {
+		return wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'          => self::CREATE_ACTION,
+					'source_term'     => (int) $term_id,
+					'target_language' => $code,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			self::CREATE_NONCE
+		);
+	}
+
+	/**
+	 * Create a term translation in the source term's group and redirect back to it.
+	 *
+	 * @return void
+	 */
+	public function handle_create_translation() {
+		check_admin_referer( self::CREATE_NONCE );
+
+		$source_id = isset( $_GET['source_term'] ) ? (int) $_GET['source_term'] : 0;
+		$target    = isset( $_GET['target_language'] ) ? sanitize_key( wp_unslash( $_GET['target_language'] ) ) : '';
+
+		if ( ! current_user_can( 'edit_term', $source_id ) ) {
+			wp_die( esc_html__( 'You are not allowed to do that.', 'wakalang' ) );
+		}
+
+		$source_term = get_term( $source_id );
+		$taxonomy    = ( ! is_wp_error( $source_term ) && $source_term ) ? (string) $source_term->taxonomy : '';
+
+		$result = $this->draft_service->create_draft( $source_id, $target );
+
+		// A term.php edit link is meaningless without a taxonomy (unlike posts,
+		// which resolve purely by id); fall back to the admin root when the
+		// source term itself could not be resolved.
+		$redirect = admin_url();
+		if ( '' !== $taxonomy ) {
+			$edit_link_id = is_wp_error( $result ) ? $source_id : (int) $result;
+			$edit_link    = get_edit_term_link( $edit_link_id, $taxonomy );
+			$redirect     = $edit_link ? $edit_link : admin_url();
+		}
+
+		wp_safe_redirect( $redirect );
+		exit;
 	}
 
 	/**
@@ -374,18 +507,6 @@ class TermTranslationFields {
 	 * @return string[]
 	 */
 	private function taxonomies() {
-		if ( ! function_exists( 'get_taxonomies' ) ) {
-			return array( 'category', 'post_tag' );
-		}
-
-		$taxonomies = get_taxonomies(
-			array(
-				'public'  => true,
-				'show_ui' => true,
-			),
-			'names'
-		);
-
-		return array_values( array_map( 'strval', $taxonomies ) );
+		return $this->taxonomy_registry->all();
 	}
 }

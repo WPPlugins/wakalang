@@ -90,7 +90,7 @@ class SeoConsistencyProbe {
 	 * @param SeoHeadParser|null          $parser      Head parser.
 	 * @param SeoConsistencyAnalyzer|null $analyzer    Consistency analyzer.
 	 */
-	public function __construct( LanguageContext $context, LanguageRepository $languages, UrlBuilder $url_builder, SeoConsistencyStore $store, SeoHeadParser $parser = null, SeoConsistencyAnalyzer $analyzer = null ) {
+	public function __construct( LanguageContext $context, LanguageRepository $languages, UrlBuilder $url_builder, SeoConsistencyStore $store, ?SeoHeadParser $parser = null, ?SeoConsistencyAnalyzer $analyzer = null ) {
 		$this->context     = $context;
 		$this->languages   = $languages;
 		$this->url_builder = $url_builder;

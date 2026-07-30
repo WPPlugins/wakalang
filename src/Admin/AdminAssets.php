@@ -21,6 +21,14 @@ class AdminAssets {
 	const HANDLE = 'wakalang-admin';
 
 	/**
+	 * Handle for the shared confirm-before-destructive-action + notice-dismiss
+	 * script (assets/admin/admin-actions.js). Loaded on every admin screen — it
+	 * backs the post/term "Unlink" action and admin notices that appear outside
+	 * WakaLang's own screens, so it is not scoped like the shell stylesheet below.
+	 */
+	const ACTIONS_HANDLE = 'wakalang-admin-actions';
+
+	/**
 	 * Hook into the admin.
 	 *
 	 * @return void
@@ -63,6 +71,14 @@ class AdminAssets {
 	 */
 	public function enqueue( $hook_suffix ) {
 		unset( $hook_suffix );
+
+		wp_enqueue_script(
+			self::ACTIONS_HANDLE,
+			plugins_url( 'assets/admin/admin-actions.js', WAKALANG_PLUGIN_FILE ),
+			array(),
+			self::asset_version( 'assets/admin/admin-actions.js' ),
+			true
+		);
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page detection to scope a stylesheet; no state changes.
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';

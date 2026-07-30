@@ -99,7 +99,7 @@ class SitemapLanguageFilter {
 	 * @param Options                    $options    Plugin options.
 	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post types.
 	 */
-	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, ?TranslatablePostTypes $translatable_post_types = null ) {
 		$this->clauses                 = $clauses;
 		$this->parser                  = $parser;
 		$this->repository              = $repository;

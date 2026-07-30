@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.6.1
+Stable tag: 0.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,21 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.2 =
+* Add bulk language assignment to the post list.
+* Add edit, enable/disable, and reorder to the Languages page.
+* Add term translation search and draft creation (#442).
+* Show source-change diffs and add bulk needs-update resolution.
+* Add bulk translation-draft creation to the Translation Hub.
+* Add confirm-before-destructive-action and notice dismissal.
+* Add versioned DB migrations.
+* Resolve menu items via known object id instead of URL reverse lookup.
+* Fall back to a display name when no flag emoji resolves.
+* Detect and recover from a missing translations table.
+* Remove residual WakaLang data.
+* Verify critical write results.
+* Localize GFMR and CLI notices.
 
 = 0.4.0 =
 * Add site-to-site export and import of translation relationships, so language assignments and translation groups survive a WordPress (WXR) content move.

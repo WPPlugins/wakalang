@@ -55,7 +55,7 @@ class EditorMetaBox {
 	 * @param SeoMetaBox                 $seo          SEO meta box.
 	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
 	 */
-	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo, TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo, ?TranslatablePostTypes $translatable_post_types = null ) {
 		$this->translations            = $translations;
 		$this->categories              = $categories;
 		$this->seo                     = $seo;
@@ -152,6 +152,11 @@ class EditorMetaBox {
 					'#wakalang .wakalang-translation-flag{font-size:16px;line-height:1.4;text-decoration:none;}',
 					'#wakalang .wakalang-translation-needs-update{padding:8px 10px;}',
 					'#wakalang .wakalang-translation-needs-update__badge{display:inline-block;padding:1px 6px;border-radius:3px;background:#fcf0c8;color:#4f3500;font-size:11px;font-weight:600;line-height:1.5;text-transform:uppercase;}',
+					'#wakalang .wakalang-source-change-diff{margin:8px 0 0;padding:8px 10px;border:1px solid #dcdcde;border-radius:2px;}',
+					'#wakalang .wakalang-source-change-diff summary{cursor:pointer;font-weight:600;font-size:12px;}',
+					'#wakalang .wakalang-source-change-diff p{margin:8px 0 0;font-size:12px;line-height:1.5;}',
+					'#wakalang .wakalang-source-change-diff__added ins,#wakalang .wakalang-source-change-diff__changed ins{background:#d1f7c4;text-decoration:none;}',
+					'#wakalang .wakalang-source-change-diff__removed del,#wakalang .wakalang-source-change-diff__changed del{background:#fbe3e1;}',
 				)
 			)
 		);

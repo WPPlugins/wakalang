@@ -39,7 +39,7 @@ class ContentSchemaRegistry implements ContentSchemaProvider {
 	 *
 	 * @param WpmlConfigReader|null $wpml wpml-config adapter (defaults to a new one).
 	 */
-	public function __construct( WpmlConfigReader $wpml = null ) {
+	public function __construct( ?WpmlConfigReader $wpml = null ) {
 		$this->wpml = null !== $wpml ? $wpml : new WpmlConfigReader();
 	}
 

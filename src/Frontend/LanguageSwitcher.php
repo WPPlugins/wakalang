@@ -79,7 +79,7 @@ class LanguageSwitcher {
 	 * @param RedirectController $redirects  Redirect controller.
 	 * @param Options            $options    Options gateway for the global toggle.
 	 */
-	public function __construct( LanguageRepository $repository, LanguageContext $context, UrlResolver $resolver, FallbackResolver $fallback, RedirectController $redirects = null, Options $options = null ) {
+	public function __construct( LanguageRepository $repository, LanguageContext $context, UrlResolver $resolver, FallbackResolver $fallback, ?RedirectController $redirects = null, ?Options $options = null ) {
 		$this->repository = $repository;
 		$this->context    = $context;
 		$this->resolver   = $resolver;

@@ -131,7 +131,7 @@ class SettingsPage {
 	 * @param NavigationRefDetector|null $navigation_detector Navigation-ref detector (referenced-ref discovery).
 	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post-type resolver.
 	 */
-	public function __construct( Options $options, LanguageRepository $repository = null, MenuLocations $menu_locations = null, NavigationRefs $navigation_refs = null, NavigationRefDetector $navigation_detector = null, TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( Options $options, ?LanguageRepository $repository = null, ?MenuLocations $menu_locations = null, ?NavigationRefs $navigation_refs = null, ?NavigationRefDetector $navigation_detector = null, ?TranslatablePostTypes $translatable_post_types = null ) {
 		$this->options                 = $options;
 		$this->repository              = $repository ? $repository : new LanguageRepository( $options );
 		$this->menu_locations          = $menu_locations ? $menu_locations : new MenuLocations();

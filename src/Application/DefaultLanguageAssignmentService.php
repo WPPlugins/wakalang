@@ -139,6 +139,62 @@ class DefaultLanguageAssignmentService {
 	}
 
 	/**
+	 * Assign one language to an explicit set of post ids — e.g. a list-table
+	 * bulk-action selection (#438) — skipping ids that already belong to a
+	 * translation group.
+	 *
+	 * Unlike {@see assign()}, which discovers its own candidates by scanning
+	 * every public post type for the site's default language, the caller
+	 * supplies both the ids and the target language; capability and
+	 * post-type-in-scope checks are the caller's admin-boundary concern (the
+	 * same split as {@see \WakaLang\Application\TranslationDraftService}).
+	 * Existing links are batch-fetched once so this stays one query
+	 * regardless of selection size, rather than one `find_for_object()` call
+	 * per id.
+	 *
+	 * @param int[]  $post_ids      Candidate post ids.
+	 * @param string $language_code Target language code.
+	 * @return array{assigned:int,skipped:int}
+	 */
+	public function assign_ids( array $post_ids, $language_code ) {
+		$ids = array_values(
+			array_unique(
+				array_filter(
+					array_map( 'intval', $post_ids ),
+					static function ( $id ) {
+						return $id > 0;
+					}
+				)
+			)
+		);
+
+		$result = array(
+			'assigned' => 0,
+			'skipped'  => 0,
+		);
+
+		if ( empty( $ids ) ) {
+			return $result;
+		}
+
+		$linked = $this->translations->find_for_objects( 'post', $ids );
+
+		foreach ( $ids as $post_id ) {
+			if ( isset( $linked[ $post_id ] ) ) {
+				++$result['skipped'];
+				continue;
+			}
+
+			$post_type = get_post_type( $post_id );
+			if ( $post_type && null !== $this->translations->link( 'post', $post_id, (string) $language_code, null, $post_type ) ) {
+				++$result['assigned'];
+			}
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Published, unassigned post ids keyed by post type.
 	 *
 	 * @return array<string,array<int,int>>

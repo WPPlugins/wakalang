@@ -18,6 +18,7 @@ use WakaLang\Diagnostics\Checks\SeoConsistencyCheck;
 use WakaLang\Diagnostics\Checks\SitemapCheck;
 use WakaLang\Diagnostics\Checks\StaticFrontPageCheck;
 use WakaLang\Diagnostics\Checks\StringTranslationCheck;
+use WakaLang\Diagnostics\Checks\TableExistenceCheck;
 use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
@@ -41,6 +42,7 @@ class DoctorFactory {
 	/**
 	 * Build a doctor wired with every diagnostic check.
 	 *
+	 * @param \wpdb                   $wpdb              WordPress database access.
 	 * @param LanguageRepository      $languages         Language registry.
 	 * @param Options                 $options           Settings.
 	 * @param OrphanScanner           $orphans           Orphaned-link scanner.
@@ -50,11 +52,18 @@ class DoctorFactory {
 	 * @param SeoConsistencyStore     $seo_store         Front-end SEO observation store (read only).
 	 * @return MultilingualDoctor
 	 */
-	public static function create( LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store ) {
+	public static function create( \wpdb $wpdb, LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store ) {
 		$seo = new SeoEnvironment();
 
 		return new MultilingualDoctor(
 			array(
+				// Listed first for display order only — MultilingualDoctor::run()
+				// buckets by severity regardless of array order, so this does not
+				// gate the checks below. It is still worth reading first: a missing
+				// table makes TranslationRepository return an empty/no-op result
+				// rather than an error, so every other check below reads that as
+				// "nothing to report" instead of surfacing the real cause.
+				new TableExistenceCheck( $wpdb ),
 				new HreflangCheck( $languages, $options ),
 				new CanonicalCheck( $seo ),
 				new SearchVisibilityCheck(),

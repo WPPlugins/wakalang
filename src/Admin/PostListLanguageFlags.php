@@ -7,6 +7,7 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Language\Flag;
 use WakaLang\Language\Language;
 use WakaLang\Language\LanguageContext;
@@ -31,6 +32,17 @@ defined( 'ABSPATH' ) || exit;
  * "show only the main-language member of each group" exclusion. Unlike the
  * front-end filter this runs in admin, so it cannot reuse FrontRequestGuard (which
  * rejects admin requests); the list-table context is detected directly.
+ *
+ * Untranslated cells also render a "create translation" link, and the list
+ * table gains a bulk action to assign a language to several posts at once
+ * (#438) — the one place this otherwise read-only column renderer writes.
+ * The assignment itself is delegated to {@see DefaultLanguageAssignmentService}
+ * (shared with the Tools screen's single-language sweep) rather than
+ * reimplemented here; this class keeps only the admin boundary (capability
+ * and in-scope-post-type checks). Unlike Translation Hub — a dedicated,
+ * paginated, filterable content x language matrix — this column is a
+ * page-local, unfiltered glance view; see {@see TranslationHubPage} for the
+ * full one.
  */
 class PostListLanguageFlags {
 
@@ -40,6 +52,18 @@ class PostListLanguageFlags {
 	 * Request var carrying the picked language code for the list-table filter.
 	 */
 	const FILTER_VAR = 'wakalang_lang';
+
+	/**
+	 * Bulk-action slug prefix; the language code is appended (#438).
+	 */
+	const BULK_ACTION_PREFIX = 'wakalang_assign_language_';
+
+	/**
+	 * Redirect query vars carrying the bulk-assignment result to the notice.
+	 */
+	const BULK_ASSIGNED_VAR = 'wakalang_bulk_assigned';
+	const BULK_SKIPPED_VAR  = 'wakalang_bulk_skipped';
+	const BULK_LANGUAGE_VAR = 'wakalang_bulk_language';
 
 	/**
 	 * List tables the column, drop-down and language scoping apply to.
@@ -109,20 +133,32 @@ class PostListLanguageFlags {
 	private $needs_update = array();
 
 	/**
+	 * Shared "assign one language to a set of post ids" logic (#438's bulk
+	 * action reuses the Tools screen's single-language sweep instead of
+	 * reimplementing the assign/skip loop).
+	 *
+	 * @var DefaultLanguageAssignmentService
+	 */
+	private $assignment;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageRepository         $languages    Language registry.
-	 * @param LanguageContext            $context      Current-language context.
-	 * @param TranslationRepository      $translations Translation links repository.
-	 * @param LanguageQueryClauses       $clauses      Shared language-scoping SQL builder.
-	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
+	 * @param LanguageRepository                    $languages    Language registry.
+	 * @param LanguageContext                       $context      Current-language context.
+	 * @param TranslationRepository                 $translations Translation links repository.
+	 * @param LanguageQueryClauses                  $clauses      Shared language-scoping SQL builder.
+	 * @param TranslatablePostTypes|null            $translatable_post_types Supported post types.
+	 * @param DefaultLanguageAssignmentService|null $assignment   Shared bulk-assignment logic; defaults to a
+	 *                                                            new instance over the same repositories.
 	 */
-	public function __construct( LanguageRepository $languages, LanguageContext $context, TranslationRepository $translations, LanguageQueryClauses $clauses, TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( LanguageRepository $languages, LanguageContext $context, TranslationRepository $translations, LanguageQueryClauses $clauses, ?TranslatablePostTypes $translatable_post_types = null, ?DefaultLanguageAssignmentService $assignment = null ) {
 		$this->languages               = $languages;
 		$this->context                 = $context;
 		$this->translations            = $translations;
 		$this->clauses                 = $clauses;
 		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
+		$this->assignment              = $assignment ? $assignment : new DefaultLanguageAssignmentService( $translations, $languages );
 	}
 
 	/**
@@ -142,10 +178,18 @@ class PostListLanguageFlags {
 				add_filter( 'manage_' . $post_type . '_posts_columns', array( $this, 'filter_columns' ) );
 				add_action( 'manage_' . $post_type . '_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
 			}
+
+			// The edit.php list-table screen id is 'edit-{$post_type}' for every
+			// post type (post/page included) — unlike the column hooks above, WP
+			// core never special-cases post/page here, so one branch covers all.
+			$screen_id = 'edit-' . $post_type;
+			add_filter( 'bulk_actions-' . $screen_id, array( $this, 'filter_bulk_actions' ) );
+			add_filter( 'handle_bulk_actions-' . $screen_id, array( $this, 'handle_bulk_actions' ), 10, 3 );
 		}
 		add_action( 'restrict_manage_posts', array( $this, 'render_language_dropdown' ) );
 		add_action( 'pre_get_posts', array( $this, 'filter_list_query' ) );
 		add_filter( 'the_posts', array( $this, 'prime_list_table_rows' ), 10, 2 );
+		add_action( 'admin_notices', array( $this, 'render_bulk_action_notice' ) );
 	}
 
 	/**
@@ -317,21 +361,21 @@ class PostListLanguageFlags {
 		}
 
 		$members = $this->members_for_post( (int) $post_id );
-		if ( empty( $members ) ) {
-			echo '<span class="wakalang-admin-language-flag wakalang-admin-language-flag--empty" aria-hidden="true">&mdash;</span>';
-			return;
-		}
 
+		// Every enabled language gets a cell item: an existing member renders as
+		// a flag/edit link, a missing one as a "create translation" link (#438)
+		// so the column doubles as a translation coverage grid. Zero enabled
+		// languages falls straight through to the empty-items placeholder below.
+		// A language whose locale can't resolve to a flag emoji still gets an
+		// item — Flag::for_language_or_label() falls back to its display name
+		// (#441) rather than vanishing, unifying with PostTranslationMetaBox.
 		$items = array();
 		foreach ( $this->languages->enabled() as $language ) {
-			if ( ! isset( $members[ $language->code() ] ) ) {
-				continue;
-			}
-
-			$item = $this->render_language_item( $language, (int) $members[ $language->code() ] );
-			if ( '' !== $item ) {
-				$items[] = $item;
-			}
+			$flag    = Flag::for_language_or_label( $language );
+			$code    = $language->code();
+			$items[] = isset( $members[ $code ] )
+				? $this->render_language_item( $language, $flag, (int) $members[ $code ] )
+				: $this->render_create_link_item( $language, $flag, (int) $post_id );
 		}
 
 		if ( empty( $items ) ) {
@@ -339,7 +383,125 @@ class PostListLanguageFlags {
 			return;
 		}
 
-		echo '<div class="wakalang-admin-language-flags">' . implode( ' ', $items ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items are escaped by render_language_item().
+		echo '<div class="wakalang-admin-language-flags">' . implode( ' ', $items ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items are escaped by render_language_item()/render_create_link_item().
+	}
+
+	/**
+	 * Add one "Assign language: X" bulk action per enabled language to the
+	 * post/page (and opted-in CPT) list-table bulk-actions drop-down (#438).
+	 *
+	 * @param array<string,string> $actions Existing bulk actions.
+	 * @return array<string,string>
+	 */
+	public function filter_bulk_actions( array $actions ) {
+		// One action per language, not one action plus a language picker: core's
+		// bulk-actions drop-down has no built-in slot for a follow-up control, and
+		// WakaLang targets a small/medium multilingual site (PRODUCT_SPEC §2.2/§2.5),
+		// so a handful of extra entries stays readable.
+		foreach ( $this->languages->enabled() as $language ) {
+			$actions[ self::BULK_ACTION_PREFIX . $language->code() ] = sprintf(
+				/* translators: %s: language name. */
+				__( 'Assign language: %s', 'wakalang' ),
+				$language->display_name()
+			);
+		}
+
+		return $actions;
+	}
+
+	/**
+	 * Link every selected post with no translation group of its own to a fresh
+	 * group in the picked language; a post that already belongs to a group is
+	 * left untouched and counted as skipped (#438).
+	 *
+	 * WordPress core verifies the bulk-action nonce and resolves `$post_ids`
+	 * before this filter fires (see `wp-admin/edit.php`), but it does not check
+	 * per-post edit capability for a third-party bulk action, so that is
+	 * checked here.
+	 *
+	 * @param string $redirect_to Redirect URL core will send the browser to.
+	 * @param string $doaction    The submitted bulk-action slug.
+	 * @param int[]  $post_ids    Selected post ids.
+	 * @return string
+	 */
+	public function handle_bulk_actions( $redirect_to, $doaction, $post_ids ) {
+		$code = self::language_code_from_bulk_action( (string) $doaction );
+		if ( '' === $code ) {
+			return $redirect_to;
+		}
+
+		$language = $this->languages->get( $code );
+		if ( ! $language || ! $language->is_enabled() ) {
+			return $redirect_to;
+		}
+
+		// This class's own admin boundary: only ids the current user may edit and
+		// whose post type is in scope for this list table go on to the shared
+		// assignment logic. The actual assign/skip/count loop is not
+		// reimplemented here — {@see DefaultLanguageAssignmentService::assign_ids()}
+		// is the same logic the Tools screen's single-language sweep uses.
+		$eligible_ids = array();
+		foreach ( (array) $post_ids as $post_id ) {
+			$post_id   = (int) $post_id;
+			$post_type = get_post_type( $post_id );
+
+			if ( current_user_can( 'edit_post', $post_id ) && $post_type && $this->is_supported_post_type( $post_type ) ) {
+				$eligible_ids[] = $post_id;
+			}
+		}
+
+		$result = $this->assignment->assign_ids( $eligible_ids, $code );
+
+		return add_query_arg(
+			array(
+				self::BULK_ASSIGNED_VAR => $result['assigned'],
+				self::BULK_SKIPPED_VAR  => $result['skipped'],
+				self::BULK_LANGUAGE_VAR => $code,
+			),
+			$redirect_to
+		);
+	}
+
+	/**
+	 * Render the bulk-assignment result notice from the redirect's query args.
+	 *
+	 * Read-only summary of an action WordPress core already nonce-verified
+	 * before redirecting here (see {@see handle_bulk_actions()}); no state
+	 * change, so no nonce is re-checked (same rationale as
+	 * {@see selected_language()}).
+	 *
+	 * @return void
+	 */
+	public function render_bulk_action_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only summary of an already-verified bulk action redirect; no state change.
+		if ( ! isset( $_GET[ self::BULK_ASSIGNED_VAR ] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see note above.
+		$assigned = (int) $_GET[ self::BULK_ASSIGNED_VAR ];
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see note above.
+		$skipped = isset( $_GET[ self::BULK_SKIPPED_VAR ] ) ? (int) $_GET[ self::BULK_SKIPPED_VAR ] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see note above.
+		$code = isset( $_GET[ self::BULK_LANGUAGE_VAR ] ) ? sanitize_key( wp_unslash( $_GET[ self::BULK_LANGUAGE_VAR ] ) ) : '';
+
+		$language = $this->languages->get( $code );
+		if ( ! $language ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+			esc_html(
+				sprintf(
+					/* translators: 1: language name, 2: number of posts assigned, 3: number of posts skipped because they already had a language. */
+					__( 'Language assigned: %1$s — assigned %2$d, skipped %3$d.', 'wakalang' ),
+					$language->display_name(),
+					$assigned,
+					$skipped
+				)
+			)
+		);
 	}
 
 	/**
@@ -433,15 +595,11 @@ class PostListLanguageFlags {
 	 * Render one list-table language status item.
 	 *
 	 * @param Language $language Language.
+	 * @param string   $flag     Language's resolved flag emoji, or its display name when unresolvable.
 	 * @param int      $post_id  Target post id.
 	 * @return string
 	 */
-	private function render_language_item( Language $language, $post_id ) {
-		$flag = Flag::for_language( $language );
-		if ( '' === $flag ) {
-			return '';
-		}
-
+	private function render_language_item( Language $language, $flag, $post_id ) {
 		$needs_update = $this->post_needs_update( $post_id );
 		$label        = $this->language_item_label( $language, $needs_update );
 		$edit         = get_edit_post_link( (int) $post_id, 'url' );
@@ -461,6 +619,31 @@ class PostListLanguageFlags {
 			esc_attr( $label ),
 			esc_html( $flag ),
 			$needs_update ? ' wakalang-admin-language-flag--needs-update' : ''
+		);
+	}
+
+	/**
+	 * Render a "create translation" link for a language the row has no member
+	 * in yet, reusing the same nonce-protected admin-post URL the post-editor
+	 * meta box and Translation Hub already link to (#438).
+	 *
+	 * @param Language $language Missing language.
+	 * @param string   $flag     Language's resolved flag emoji, or its display name when unresolvable.
+	 * @param int      $post_id  Source post id.
+	 * @return string
+	 */
+	private function render_create_link_item( Language $language, $flag, $post_id ) {
+		$label = sprintf(
+			/* translators: %s: language name. */
+			__( 'Create %s version', 'wakalang' ),
+			$language->display_name()
+		);
+
+		return sprintf(
+			'<a class="wakalang-admin-language-flag wakalang-admin-language-flag--create" href="%1$s" aria-label="%2$s" title="%2$s">%3$s<span class="wakalang-admin-language-flag__plus" aria-hidden="true">+</span></a>',
+			esc_url( PostTranslationMetaBox::create_translation_url( $post_id, $language->code() ) ),
+			esc_attr( $label ),
+			esc_html( $flag )
 		);
 	}
 
@@ -613,5 +796,20 @@ class PostListLanguageFlags {
 	 */
 	private function is_supported_post_type( $post_type ) {
 		return $this->translatable_post_types->supports( $post_type );
+	}
+
+	/**
+	 * Recover the language code from a bulk-action slug, or '' if the slug
+	 * belongs to a different (e.g. core) bulk action.
+	 *
+	 * @param string $doaction Bulk-action slug.
+	 * @return string
+	 */
+	private static function language_code_from_bulk_action( $doaction ) {
+		if ( 0 !== strpos( $doaction, self::BULK_ACTION_PREFIX ) ) {
+			return '';
+		}
+
+		return substr( $doaction, strlen( self::BULK_ACTION_PREFIX ) );
 	}
 }

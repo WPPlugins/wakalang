@@ -42,7 +42,7 @@ class SeoMetaRepository {
 	 * @param PostMetaStore|null $meta Post-meta storage seam; defaults to the
 	 *                                 WordPress-backed implementation.
 	 */
-	public function __construct( PostMetaStore $meta = null ) {
+	public function __construct( ?PostMetaStore $meta = null ) {
 		$this->meta = null !== $meta ? $meta : new WordPressPostMetaStore();
 	}
 

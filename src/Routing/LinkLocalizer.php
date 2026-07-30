@@ -128,6 +128,48 @@ class LinkLocalizer {
 	}
 
 	/**
+	 * Localize a taxonomy-term permalink while preserving its already-known source term.
+	 *
+	 * Mirrors {@see localize_post()} for the term case: a term id lives in a
+	 * different namespace than a post id, so it cannot be resolved through
+	 * `localize_post()`. This fires the same `wakalang_localized_term_url` filter
+	 * {@see \WakaLang\Frontend\LinkFilter::filter_term()} uses for `term_link`,
+	 * letting a caller with an already-known term (e.g. a taxonomy nav menu item)
+	 * skip both the generic post-oriented resolution and its url_to_postid()
+	 * fallback, which never matches a term archive URL to begin with.
+	 *
+	 * Unlike {@see localize()} / {@see localize_post()}, this does **not** also
+	 * fire `wakalang_localized_url` — a listener that needs to see every
+	 * localized URL (post, term, and otherwise) must hook both filters.
+	 *
+	 * @param string          $url      Source term permalink.
+	 * @param string          $code     Target language code.
+	 * @param \WP_Term|object $term     Source term.
+	 * @param string          $taxonomy Taxonomy name.
+	 * @return string
+	 */
+	public function localize_term( $url, $code, $term, $taxonomy = '' ) {
+		$original  = (string) $url;
+		$localized = $this->apply_prefix( $original, (string) $code );
+
+		/**
+		 * Filter a localized term URL with term context. Also fired by
+		 * `LinkFilter::filter_term()` for every `term_link`; this second call
+		 * site (a taxonomy nav menu item resolved via its known term, Issue #431)
+		 * shares the exact same signature so both consumers agree.
+		 *
+		 * @since 0.1.0
+		 *
+		 * @param string          $url          Localized URL.
+		 * @param string          $original_url Original URL.
+		 * @param string          $code         Target language code.
+		 * @param \WP_Term|object $term         Source term.
+		 * @param string          $taxonomy     Taxonomy name.
+		 */
+		return (string) apply_filters( 'wakalang_localized_term_url', $localized, $original, (string) $code, $term, (string) $taxonomy );
+	}
+
+	/**
 	 * The exclusion policy. Returns the prefixed URL, or the original unchanged.
 	 *
 	 * @param string $url  Source URL.

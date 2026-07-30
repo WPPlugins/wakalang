@@ -38,14 +38,14 @@ class BackupManager {
 	 *
 	 * @param Options|null $options Options gateway.
 	 */
-	public function __construct( Options $options = null ) {
+	public function __construct( ?Options $options = null ) {
 		$this->options = $options ? $options : new Options();
 	}
 
 	/**
 	 * Snapshot the current settings + language registry and persist it.
 	 *
-	 * @return array<string,mixed> The stored snapshot.
+	 * @return array<string,mixed>|\WP_Error The stored snapshot, or an error when it could not be persisted.
 	 */
 	public function backup() {
 		$snapshot = array(
@@ -55,7 +55,12 @@ class BackupManager {
 		);
 
 		// Not autoloaded: a maintenance snapshot, read only around a cutover.
-		update_option( self::OPTION, $snapshot, false );
+		if ( ! update_option( self::OPTION, $snapshot, false ) ) {
+			return new \WP_Error(
+				'wakalang_migration_backup_failed',
+				__( 'The pre-cutover backup could not be saved. No migration changes were made.', 'wakalang' )
+			);
+		}
 
 		return $snapshot;
 	}

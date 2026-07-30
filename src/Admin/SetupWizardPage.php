@@ -221,13 +221,64 @@ class SetupWizardPage {
 
 		$url_prefix = isset( $post[ $field_prefix . '_prefix' ] ) ? LanguageValidator::sanitize_prefix( wp_unslash( $post[ $field_prefix . '_prefix' ] ) ) : '';
 
+		// The scan-step form (render_scan_step()) has no `{prefix}_locale` field
+		// of its own, so a real submission never carries one here. Defaulting to
+		// the code (rather than '') is what keeps Flag::for_language() able to
+		// resolve a flag for a wizard-created language (#441) — an explicitly
+		// posted locale (e.g. from a future form field) still wins.
+		$locale = isset( $post[ $field_prefix . '_locale' ] ) ? sanitize_text_field( wp_unslash( $post[ $field_prefix . '_locale' ] ) ) : '';
+
 		return array(
 			'code'        => $code,
-			'locale'      => isset( $post[ $field_prefix . '_locale' ] ) ? sanitize_text_field( wp_unslash( $post[ $field_prefix . '_locale' ] ) ) : '',
+			'locale'      => '' !== $locale ? $locale : $code,
 			'name'        => isset( $post[ $field_prefix . '_name' ] ) ? sanitize_text_field( wp_unslash( $post[ $field_prefix . '_name' ] ) ) : '',
 			'native_name' => isset( $post[ $field_prefix . '_native_name' ] ) ? sanitize_text_field( wp_unslash( $post[ $field_prefix . '_native_name' ] ) ) : '',
 			'url_prefix'  => '' !== $url_prefix ? $url_prefix : $code,
 		);
+	}
+
+	/**
+	 * The saved "default" or "second" language row from wizard answers, for
+	 * pre-filling the scan-step form when it is re-rendered (e.g. the confirm
+	 * step's "Back" link) instead of discarding what was already saved (#441).
+	 *
+	 * Matched by comparing each saved row's code against `default_code` rather
+	 * than by array position, since `parse_language_answers()` omits either row
+	 * entirely when its own code was left blank.
+	 *
+	 * @param array<string,mixed> $answers      Wizard answers ({@see render()}).
+	 * @param string              $field_prefix `default` or `second`.
+	 * @return array<string,mixed> Empty when nothing was saved for this field prefix yet.
+	 */
+	private function saved_language_row( array $answers, $field_prefix ) {
+		if ( empty( $answers['languages'] ) ) {
+			return array();
+		}
+
+		$default_code = isset( $answers['default_code'] ) ? $answers['default_code'] : '';
+
+		foreach ( $answers['languages'] as $row ) {
+			$row_code   = isset( $row['code'] ) ? $row['code'] : '';
+			$is_default = '' !== $default_code && $row_code === $default_code;
+
+			if ( ( 'default' === $field_prefix ) === $is_default ) {
+				return $row;
+			}
+		}
+
+		return array();
+	}
+
+	/**
+	 * One field from a saved language row (or '' when the row/field is absent),
+	 * for filling a scan-step form field's `value` attribute.
+	 *
+	 * @param array<string,mixed> $row   Row from {@see saved_language_row()}.
+	 * @param string              $field Row field name (`code`, `url_prefix`, `name`, …).
+	 * @return string
+	 */
+	private function row_field( array $row, $field ) {
+		return isset( $row[ $field ] ) ? (string) $row[ $field ] : '';
 	}
 
 	/**
@@ -254,7 +305,7 @@ class SetupWizardPage {
 				} elseif ( self::STEP_DONE === $step ) {
 					$this->render_done_step();
 				} else {
-					$this->render_scan_step();
+					$this->render_scan_step( $answers );
 				}
 				?>
 			</div>
@@ -265,10 +316,19 @@ class SetupWizardPage {
 	/**
 	 * Render the scan step: site facts + the language/URL-mode form.
 	 *
+	 * The confirm step's "Back" link returns here with no query args, i.e. the
+	 * same render path as a first visit — so the form must be pre-filled from
+	 * whatever `save_languages` already saved, or a "Back" silently discards
+	 * the user's input (#441).
+	 *
+	 * @param array<string,mixed> $answers The wizard's saved answers ({@see render()}), empty before any step is saved.
 	 * @return void
 	 */
-	private function render_scan_step() {
-		$inspection = $this->inspector->inspect();
+	private function render_scan_step( array $answers = array() ) {
+		$inspection  = $this->inspector->inspect();
+		$default_row = $this->saved_language_row( $answers, 'default' );
+		$second_row  = $this->saved_language_row( $answers, 'second' );
+		$url_mode    = isset( $answers['url_mode'] ) && '' !== $answers['url_mode'] ? $answers['url_mode'] : 'prefix_all';
 		?>
 		<p class="description"><?php esc_html_e( 'This scan is read-only. Nothing is written until you confirm on the next screen.', 'wakalang' ); ?></p>
 
@@ -323,33 +383,33 @@ class SetupWizardPage {
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><label for="wakalang-default-code"><?php esc_html_e( 'Default language code', 'wakalang' ); ?></label></th>
-					<td><input name="default_code" id="wakalang-default-code" type="text" class="regular-text" placeholder="ja" required /></td>
+					<td><input name="default_code" id="wakalang-default-code" type="text" class="regular-text" placeholder="ja" required value="<?php echo esc_attr( $this->row_field( $default_row, 'code' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="wakalang-default-prefix"><?php esc_html_e( 'Default language URL prefix', 'wakalang' ); ?></label></th>
-					<td><input name="default_prefix" id="wakalang-default-prefix" type="text" class="regular-text" placeholder="ja" required /></td>
+					<td><input name="default_prefix" id="wakalang-default-prefix" type="text" class="regular-text" placeholder="ja" required value="<?php echo esc_attr( $this->row_field( $default_row, 'url_prefix' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="wakalang-default-name"><?php esc_html_e( 'Default language name', 'wakalang' ); ?></label></th>
-					<td><input name="default_name" id="wakalang-default-name" type="text" class="regular-text" /></td>
+					<td><input name="default_name" id="wakalang-default-name" type="text" class="regular-text" value="<?php echo esc_attr( $this->row_field( $default_row, 'name' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="wakalang-second-code"><?php esc_html_e( 'Second language code (optional)', 'wakalang' ); ?></label></th>
-					<td><input name="second_code" id="wakalang-second-code" type="text" class="regular-text" placeholder="en" /></td>
+					<td><input name="second_code" id="wakalang-second-code" type="text" class="regular-text" placeholder="en" value="<?php echo esc_attr( $this->row_field( $second_row, 'code' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="wakalang-second-prefix"><?php esc_html_e( 'Second language URL prefix', 'wakalang' ); ?></label></th>
-					<td><input name="second_prefix" id="wakalang-second-prefix" type="text" class="regular-text" placeholder="en" /></td>
+					<td><input name="second_prefix" id="wakalang-second-prefix" type="text" class="regular-text" placeholder="en" value="<?php echo esc_attr( $this->row_field( $second_row, 'url_prefix' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="wakalang-second-name"><?php esc_html_e( 'Second language name', 'wakalang' ); ?></label></th>
-					<td><input name="second_name" id="wakalang-second-name" type="text" class="regular-text" /></td>
+					<td><input name="second_name" id="wakalang-second-name" type="text" class="regular-text" value="<?php echo esc_attr( $this->row_field( $second_row, 'name' ) ); ?>" /></td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'URL mode', 'wakalang' ); ?></th>
 					<td>
-						<label><input type="radio" name="url_mode" value="prefix_all" checked="checked" /> <?php esc_html_e( 'Every language uses a URL prefix', 'wakalang' ); ?></label><br />
-						<label><input type="radio" name="url_mode" value="hide_default_prefix" /> <?php esc_html_e( 'Default language uses the bare site root', 'wakalang' ); ?></label>
+						<label><input type="radio" name="url_mode" value="prefix_all" <?php checked( $url_mode, 'prefix_all' ); ?> /> <?php esc_html_e( 'Every language uses a URL prefix', 'wakalang' ); ?></label><br />
+						<label><input type="radio" name="url_mode" value="hide_default_prefix" <?php checked( $url_mode, 'hide_default_prefix' ); ?> /> <?php esc_html_e( 'Default language uses the bare site root', 'wakalang' ); ?></label>
 					</td>
 				</tr>
 			</table>

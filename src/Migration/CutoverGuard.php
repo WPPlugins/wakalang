@@ -71,7 +71,7 @@ class CutoverGuard {
 	 * @param Options|null       $options   Options gateway.
 	 * @param BackupManager|null $backup    Settings/language registry backup manager.
 	 */
-	public function __construct( Migrator $migrator, LanguageRepository $languages, Options $options = null, BackupManager $backup = null ) {
+	public function __construct( Migrator $migrator, LanguageRepository $languages, ?Options $options = null, ?BackupManager $backup = null ) {
 		$this->migrator  = $migrator;
 		$this->languages = $languages;
 		$this->options   = $options ? $options : new Options();
@@ -128,10 +128,13 @@ class CutoverGuard {
 	 *
 	 * @param MigrationSource     $source Source to read.
 	 * @param array<string,mixed> $opts   Options ({@see Migrator::migrate()}).
-	 * @return array<string,mixed> The migrate() result, plus url_diffs/integrity/redirect_csv/backup/rollback.
+	 * @return array<string,mixed>|\WP_Error The migrate() result, or an error before any migration write.
 	 */
 	public function cutover( MigrationSource $source, array $opts = array() ) {
 		$backup = $this->backup->backup();
+		if ( is_wp_error( $backup ) ) {
+			return $backup;
+		}
 		$result = $this->migrator->migrate( new CachingMigrationSource( $source ), $opts );
 
 		// A fresh preflight() call (its own cache, not the one migrate() used

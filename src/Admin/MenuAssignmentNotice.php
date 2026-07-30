@@ -27,6 +27,11 @@ defined( 'ABSPATH' ) || exit;
 class MenuAssignmentNotice {
 
 	/**
+	 * Per-user dismissal key (issue #444).
+	 */
+	const NOTICE_KEY = 'menu_assignment';
+
+	/**
 	 * Language registry (used to detect a multilingual site).
 	 *
 	 * @var LanguageRepository
@@ -41,14 +46,23 @@ class MenuAssignmentNotice {
 	private $menu_locations;
 
 	/**
+	 * Per-user notice dismissal.
+	 *
+	 * @var NoticeDismissal
+	 */
+	private $dismissal;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LanguageRepository $repository     Language registry.
 	 * @param MenuLocations      $menu_locations Menu-location assignment store.
+	 * @param NoticeDismissal    $dismissal      Per-user notice dismissal, or null for a new instance.
 	 */
-	public function __construct( LanguageRepository $repository, MenuLocations $menu_locations ) {
+	public function __construct( LanguageRepository $repository, MenuLocations $menu_locations, ?NoticeDismissal $dismissal = null ) {
 		$this->repository     = $repository;
 		$this->menu_locations = $menu_locations;
+		$this->dismissal      = null !== $dismissal ? $dismissal : new NoticeDismissal();
 	}
 
 	/**
@@ -73,7 +87,8 @@ class MenuAssignmentNotice {
 		$url = SettingsPage::menu_assignment_url();
 
 		printf(
-			'<div class="notice notice-info"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+			'<div class="notice notice-info is-dismissible" %1$s><p>%2$s <a href="%3$s">%4$s</a></p></div>',
+			$this->dismissal->data_attributes( self::NOTICE_KEY ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- data_attributes() returns pre-escaped HTML.
 			esc_html__( 'Want a different navigation menu per language? Assign one in', 'wakalang' ),
 			esc_url( $url ),
 			esc_html__( 'WakaLang → Settings → Navigation menus', 'wakalang' )
@@ -104,6 +119,10 @@ class MenuAssignmentNotice {
 		}
 
 		if ( ! $this->has_non_default_language() ) {
+			return false;
+		}
+
+		if ( $this->dismissal->is_dismissed( self::NOTICE_KEY ) ) {
 			return false;
 		}
 

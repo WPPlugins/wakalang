@@ -152,9 +152,9 @@ class CliBootstrap {
 		SeoMetaRepository $seo,
 		SettingsTransfer $transfer,
 		DefaultLanguageAssignmentService $assignment,
-		Migrator $migrator = null,
+		?Migrator $migrator = null,
 		array $migration_sources = array(),
-		CutoverGuard $cutover_guard = null
+		?CutoverGuard $cutover_guard = null
 	) {
 		$this->languages         = $languages;
 		$this->options           = $options;

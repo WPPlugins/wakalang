@@ -47,7 +47,7 @@ class GuidePage {
 	 * @param Options                           $options    Options gateway.
 	 * @param StringTranslationEnvironment|null $string_env String-translation environment seam.
 	 */
-	public function __construct( Options $options, StringTranslationEnvironment $string_env = null ) {
+	public function __construct( Options $options, ?StringTranslationEnvironment $string_env = null ) {
 		$this->options    = $options;
 		$this->string_env = $string_env ? $string_env : new StringTranslationEnvironment();
 	}

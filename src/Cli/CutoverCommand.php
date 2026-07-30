@@ -84,6 +84,9 @@ class CutoverCommand {
 		// cutover() already folds in the postflight re-diagnosis (see CutoverGuard),
 		// so a dry run and an executed run report through the same shape.
 		$result = $execute ? $this->guard->cutover( $source, $opts ) : $this->guard->preflight( $source, $opts );
+		if ( is_wp_error( $result ) ) {
+			WP_CLI::error( $result->get_error_message() );
+		}
 
 		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
 		if ( 'csv' === $format ) {
@@ -97,14 +100,15 @@ class CutoverCommand {
 		if ( $execute ) {
 			WP_CLI::success(
 				sprintf(
-					'Cut over %d link(s) into %d group(s); registered %d language(s). A pre-cutover backup was taken.',
+					/* translators: 1: imported link count, 2: imported group count, 3: registered language count. */
+					__( 'Cut over %1$d link(s) into %2$d group(s); registered %3$d language(s). A pre-cutover backup was taken.', 'wakalang' ),
 					(int) $result['links']['imported'],
 					(int) $result['groups']['imported'],
 					count( $result['languages']['imported'] )
 				)
 			);
 		} else {
-			WP_CLI::line( 'Dry run: nothing was written. Re-run with --execute to cut over.' );
+			WP_CLI::line( __( 'Dry run: nothing was written. Re-run with --execute to cut over.', 'wakalang' ) );
 		}
 	}
 
@@ -121,10 +125,10 @@ class CutoverCommand {
 		unset( $args, $assoc_args );
 
 		if ( ! $this->guard->restore_backup() ) {
-			WP_CLI::error( 'No pre-cutover backup was found.' );
+			WP_CLI::error( __( 'No pre-cutover backup was found.', 'wakalang' ) );
 		}
 
-		WP_CLI::success( 'Settings and the language registry were restored from the pre-cutover backup.' );
+		WP_CLI::success( __( 'Settings and the language registry were restored from the pre-cutover backup.', 'wakalang' ) );
 	}
 
 	/**

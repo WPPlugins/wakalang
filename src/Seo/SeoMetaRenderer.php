@@ -37,7 +37,7 @@ class SeoMetaRenderer {
 	 * @param SeoMetaRepository          $repository Metadata repository.
 	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
 	 */
-	public function __construct( SeoMetaRepository $repository, TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( SeoMetaRepository $repository, ?TranslatablePostTypes $translatable_post_types = null ) {
 		$this->repository              = $repository;
 		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new Options() );
 	}

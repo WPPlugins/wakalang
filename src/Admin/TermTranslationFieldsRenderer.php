@@ -65,12 +65,13 @@ class TermTranslationFieldsRenderer {
 		echo '</div>';
 
 		echo '<div class="form-field term-wakalang-link-term-wrap">';
+		$this->render_translation_search( 0, (string) $taxonomy );
+		echo '<details class="wakalang-link-existing-term"><summary>' . esc_html__( 'Advanced: link an existing term', 'wakalang' ) . '</summary>';
 		echo '<label for="wakalang-link-term">' . esc_html__( 'Link an existing term', 'wakalang' ) . '</label>';
 		echo '<input type="number" min="1" step="1" id="wakalang-link-term" name="wakalang_link_term" value="" />';
 		echo '<p class="description">' . esc_html__( "Enter another term's ID to join its translation group.", 'wakalang' ) . '</p>';
+		echo '</details>';
 		echo '</div>';
-
-		unset( $taxonomy );
 	}
 
 	/**
@@ -105,11 +106,19 @@ class TermTranslationFieldsRenderer {
 
 		echo '<tr class="form-field term-wakalang-link-term-wrap">';
 		echo '<th scope="row"><label for="wakalang-link-term">' . esc_html__( 'Link an existing term', 'wakalang' ) . '</label></th>';
-		echo '<td><input type="number" min="1" step="1" id="wakalang-link-term" name="wakalang_link_term" value="" />';
+		echo '<td>';
+		$this->render_translation_search( $term_id, (string) $taxonomy );
+		echo '<details class="wakalang-link-existing-term"><summary>' . esc_html__( 'Advanced: link an existing term', 'wakalang' ) . '</summary>';
+		echo '<input type="number" min="1" step="1" id="wakalang-link-term" name="wakalang_link_term" value="" />';
 		echo '<p class="description">' . esc_html__( "Enter another term's ID to join its translation group when you save.", 'wakalang' ) . '</p>';
 		if ( '' !== $group_id ) {
-			echo '<label><input type="checkbox" name="wakalang_unlink_term" value="1" /> ' . esc_html__( 'Unlink from translation group', 'wakalang' ) . '</label>';
+			printf(
+				'<label><input type="checkbox" name="wakalang_unlink_term" value="1" data-wakalang-confirm-checkbox="%1$s" /> %2$s</label>',
+				esc_attr__( 'Unlink this term from its translation group when you save?', 'wakalang' ),
+				esc_html__( 'Unlink from translation group', 'wakalang' )
+			);
 		}
+		echo '</details>';
 		echo '</td></tr>';
 	}
 
@@ -216,7 +225,7 @@ class TermTranslationFieldsRenderer {
 				echo '<td><code>' . esc_html( $slug ) . '</code></td>';
 				echo '<td><code>' . esc_html( (string) $member_id ) . '</code></td>';
 			} else {
-				echo '<td colspan="3"><span class="description">' . esc_html__( 'Not linked', 'wakalang' ) . '</span></td>';
+				echo '<td colspan="3">' . $this->create_link( $term_id, $code ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- create_link() returns escaped HTML.
 			}
 
 			echo '</tr>';
@@ -242,20 +251,101 @@ class TermTranslationFieldsRenderer {
 	}
 
 	/**
+	 * Build a nonce-protected "create translation" link (returns escaped HTML).
+	 *
+	 * @param int    $term_id Source term id.
+	 * @param string $code    Target language code.
+	 * @return string
+	 */
+	private function create_link( $term_id, $code ) {
+		$url = TermTranslationFields::create_translation_url( $term_id, $code );
+
+		return '<a href="' . esc_url( $url ) . '" class="button button-small">' . esc_html__( 'Create translation', 'wakalang' ) . '</a>';
+	}
+
+	/**
+	 * Render the translation-candidate search widget (issue #442). Pure markup:
+	 * all behavior (the ajax call, filtering, keyboard handling, writing the
+	 * chosen id into #wakalang-link-term) lives in the enqueued
+	 * term-translation-search.js, which self-guards on the
+	 * [data-wakalang-translation-search] container below. Mirrors
+	 * {@see \WakaLang\Admin\PostTranslationMetaBox::render_translation_search()};
+	 * the fixed `taxonomy` scope stands in for that widget's post-type filter,
+	 * since a term screen is always scoped to a single taxonomy.
+	 *
+	 * @param int    $term_id  Current term id (0 on the "add new term" screen);
+	 *                         excluded from search results.
+	 * @param string $taxonomy Current taxonomy.
+	 * @return void
+	 */
+	private function render_translation_search( $term_id, $taxonomy ) {
+		$attributes = array(
+			'data-wakalang-translation-search' => '1',
+			'data-ajax-url'                    => admin_url( 'admin-ajax.php' ),
+			'data-action'                      => TermTranslationCandidateSearchController::AJAX_ACTION,
+			'data-nonce'                       => wp_create_nonce( TermTranslationCandidateSearchController::NONCE_ACTION ),
+			'data-exclude'                     => (string) (int) $term_id,
+			'data-taxonomy'                    => $taxonomy,
+			'data-language-field'              => 'wakalang-term-language',
+			'data-target-field'                => 'wakalang-link-term',
+			'data-i18n-searching'              => __( 'Searching…', 'wakalang' ),
+			'data-i18n-error'                  => __( 'Something went wrong. Try again.', 'wakalang' ),
+			'data-i18n-no-results'             => __( 'No matching terms found.', 'wakalang' ),
+			/* translators: %s: number of search results. */
+			'data-i18n-results-template'       => __( '%s results found.', 'wakalang' ),
+			/* translators: %s: selected term name and language. */
+			'data-i18n-selected-template'      => __( 'Selected: %s', 'wakalang' ),
+			'data-i18n-clear'                  => __( 'Clear selection', 'wakalang' ),
+			'data-i18n-conflict'               => __( 'The selected language already has a different term in that group; saving will not change the link.', 'wakalang' ),
+		);
+
+		echo '<div class="wakalang-translation-search"';
+		foreach ( $attributes as $name => $value ) {
+			printf( ' %s="%s"', esc_attr( $name ), esc_attr( $value ) );
+		}
+		echo '>';
+
+		echo '<p><label for="wakalang-translation-search-input"><strong>' . esc_html__( 'Link an existing translation', 'wakalang' ) . '</strong></label></p>';
+
+		echo '<p class="wakalang-translation-search__query">';
+		echo '<input type="text" id="wakalang-translation-search-input" class="widefat" autocomplete="off" placeholder="' . esc_attr__( 'Search by name or term ID…', 'wakalang' ) . '" aria-describedby="wakalang-translation-search-status" />';
+		echo '</p>';
+
+		echo '<p class="wakalang-translation-search__filters">';
+		echo '<label class="screen-reader-text" for="wakalang-translation-search-language">' . esc_html__( 'Filter by language', 'wakalang' ) . '</label>';
+		echo '<select id="wakalang-translation-search-language"><option value="">' . esc_html__( 'Any language', 'wakalang' ) . '</option>';
+		foreach ( $this->languages->enabled() as $language ) {
+			printf( '<option value="%s">%s</option>', esc_attr( $language->code() ), esc_html( $language->display_name() ) );
+		}
+		echo '</select>';
+		echo '</p>';
+
+		echo '<div id="wakalang-translation-search-status" class="wakalang-translation-search__status" role="status" aria-live="polite"></div>';
+		echo '<ul class="wakalang-translation-search__results" aria-label="' . esc_attr__( 'Search results', 'wakalang' ) . '"></ul>';
+		echo '<div class="wakalang-translation-search__selected" aria-live="polite"></div>';
+
+		echo '</div>';
+	}
+
+	/**
 	 * Render one list-table language status item.
+	 *
+	 * A language whose locale can't resolve to a flag emoji still gets an
+	 * item — the title/emoji both fall back to its display name (#441) rather
+	 * than the item vanishing, unifying with PostListLanguageFlags and
+	 * PostTranslationMetaBox.
 	 *
 	 * @param Language $language Language.
 	 * @return string
 	 */
 	private function render_list_language_item( Language $language ) {
-		$flag = Flag::for_language( $language );
-		if ( '' === $flag ) {
-			return '';
-		}
+		$emoji = Flag::for_language( $language );
+		$flag  = '' !== $emoji ? $emoji : $language->display_name();
+		$title = '' !== $emoji ? $this->country_name_for_language( $language ) : $language->display_name();
 
 		return sprintf(
 			'<span class="wakalang-term-translation" title="%1$s" aria-label="%1$s">%2$s</span>',
-			esc_attr( $this->country_name_for_language( $language ) ),
+			esc_attr( $title ),
 			esc_html( $flag )
 		);
 	}
@@ -287,36 +377,36 @@ class TermTranslationFieldsRenderer {
 		$country_code = Flag::country_code( $language->locale(), $language->code() );
 
 		$names = array(
-			'JP' => 'Japan',
-			'US' => 'United States',
-			'GB' => 'United Kingdom',
-			'KR' => 'South Korea',
-			'CN' => 'China',
-			'DE' => 'Germany',
-			'FR' => 'France',
-			'ES' => 'Spain',
-			'IT' => 'Italy',
-			'PT' => 'Portugal',
-			'BR' => 'Brazil',
-			'RU' => 'Russia',
-			'NL' => 'Netherlands',
-			'SE' => 'Sweden',
-			'PL' => 'Poland',
-			'TR' => 'Turkey',
-			'VN' => 'Vietnam',
-			'TH' => 'Thailand',
-			'ID' => 'Indonesia',
-			'SA' => 'Saudi Arabia',
-			'IN' => 'India',
-			'IL' => 'Israel',
-			'GR' => 'Greece',
-			'CZ' => 'Czech Republic',
-			'DK' => 'Denmark',
-			'FI' => 'Finland',
-			'NO' => 'Norway',
-			'UA' => 'Ukraine',
-			'RO' => 'Romania',
-			'HU' => 'Hungary',
+			'JP' => __( 'Japan', 'wakalang' ),
+			'US' => __( 'United States', 'wakalang' ),
+			'GB' => __( 'United Kingdom', 'wakalang' ),
+			'KR' => __( 'South Korea', 'wakalang' ),
+			'CN' => __( 'China', 'wakalang' ),
+			'DE' => __( 'Germany', 'wakalang' ),
+			'FR' => __( 'France', 'wakalang' ),
+			'ES' => __( 'Spain', 'wakalang' ),
+			'IT' => __( 'Italy', 'wakalang' ),
+			'PT' => __( 'Portugal', 'wakalang' ),
+			'BR' => __( 'Brazil', 'wakalang' ),
+			'RU' => __( 'Russia', 'wakalang' ),
+			'NL' => __( 'Netherlands', 'wakalang' ),
+			'SE' => __( 'Sweden', 'wakalang' ),
+			'PL' => __( 'Poland', 'wakalang' ),
+			'TR' => __( 'Turkey', 'wakalang' ),
+			'VN' => __( 'Vietnam', 'wakalang' ),
+			'TH' => __( 'Thailand', 'wakalang' ),
+			'ID' => __( 'Indonesia', 'wakalang' ),
+			'SA' => __( 'Saudi Arabia', 'wakalang' ),
+			'IN' => __( 'India', 'wakalang' ),
+			'IL' => __( 'Israel', 'wakalang' ),
+			'GR' => __( 'Greece', 'wakalang' ),
+			'CZ' => __( 'Czech Republic', 'wakalang' ),
+			'DK' => __( 'Denmark', 'wakalang' ),
+			'FI' => __( 'Finland', 'wakalang' ),
+			'NO' => __( 'Norway', 'wakalang' ),
+			'UA' => __( 'Ukraine', 'wakalang' ),
+			'RO' => __( 'Romania', 'wakalang' ),
+			'HU' => __( 'Hungary', 'wakalang' ),
 		);
 
 		return isset( $names[ $country_code ] ) ? $names[ $country_code ] : $country_code;

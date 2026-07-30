@@ -8,6 +8,7 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Application\DefaultLanguageAssignmentService;
+use WakaLang\Application\NeedsUpdateResolutionService;
 use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Infrastructure\StringTranslations;
@@ -31,6 +32,13 @@ class ToolsPage {
 	const PAGE_SLUG = 'wakalang-tools';
 	const NONCE     = 'wakalang_tools';
 	const ACTION    = 'wakalang_tools_action';
+
+	/**
+	 * The "Translation coverage" sidebar section id, also used as the `tab`
+	 * value {@see ToolsCoveragePanel}'s own bulk-resolve form (#439) posts back —
+	 * shared so that field can never drift from {@see sections()}'s own key.
+	 */
+	const COVERAGE_TAB = 'coverage';
 
 	/**
 	 * Above this many translation links the relationship export is offered as a
@@ -89,6 +97,13 @@ class ToolsPage {
 	private $assignment;
 
 	/**
+	 * Needs-update bulk resolution service (#439 coverage drill-down).
+	 *
+	 * @var NeedsUpdateResolutionService
+	 */
+	private $needs_update_resolver;
+
+	/**
 	 * Migration cutover guard (Polylang / WPML), or null when unavailable.
 	 *
 	 * @var CutoverGuard|null
@@ -128,22 +143,24 @@ class ToolsPage {
 	 * @param StringTranslations               $strings    Site title / tagline translation store.
 	 * @param CoverageReport                   $coverage   Untranslated-content coverage report.
 	 * @param DefaultLanguageAssignmentService $assignment    Existing-content default-language assignment service.
+	 * @param NeedsUpdateResolutionService     $needs_update_resolver Needs-update bulk resolution service.
 	 * @param CutoverGuard|null                $cutover_guard Migration cutover guard, or null to hide the section.
 	 * @param array<int,MigrationSource>       $sources       Candidate migration sources.
 	 * @param MultilingualDoctor|null          $doctor        Multilingual doctor, or null to hide the Doctor section.
 	 * @param RelationshipTransfer|null        $relations     Translation relationship transfer, or null to hide that section.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, CutoverGuard $cutover_guard = null, array $sources = array(), MultilingualDoctor $doctor = null, RelationshipTransfer $relations = null ) {
-		$this->scanner        = $scanner;
-		$this->transfer       = $transfer;
-		$this->repository     = $repository;
-		$this->strings        = $strings;
-		$this->coverage_panel = new ToolsCoveragePanel( $coverage );
-		$this->doctor_panel   = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
-		$this->assignment     = $assignment;
-		$this->cutover_guard  = $cutover_guard;
-		$this->sources        = $sources;
-		$this->relations      = $relations;
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null ) {
+		$this->scanner               = $scanner;
+		$this->transfer              = $transfer;
+		$this->repository            = $repository;
+		$this->strings               = $strings;
+		$this->coverage_panel        = new ToolsCoveragePanel( $coverage );
+		$this->doctor_panel          = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
+		$this->assignment            = $assignment;
+		$this->needs_update_resolver = $needs_update_resolver;
+		$this->cutover_guard         = $cutover_guard;
+		$this->sources               = $sources;
+		$this->relations             = $relations;
 	}
 
 	/**
@@ -203,10 +220,14 @@ class ToolsPage {
 			$this->handle_relations_export( $this->relations );
 		} elseif ( null !== $this->relations && ( 'preview_relations' === $action || 'import_relations' === $action ) ) {
 			$this->handle_relations_import( $this->relations, 'import_relations' === $action );
+		} elseif ( null !== $this->relations && 'continue_relations_import' === $action ) {
+			$this->handle_relations_continue( $this->relations );
 		} elseif ( 'save_string_translations' === $action ) {
 			$this->handle_string_translations();
 		} elseif ( 'assign_default_language' === $action ) {
 			$this->handle_default_language_assignment();
+		} elseif ( 'resolve_needs_update' === $action ) {
+			$this->handle_resolve_needs_update();
 		} elseif ( 'restore_migration_backup' === $action ) {
 			$this->handle_restore_backup();
 		} elseif ( 0 === strpos( $action, 'migrate_' ) ) {
@@ -228,6 +249,42 @@ class ToolsPage {
 			'skipped'        => (int) $result['skipped'],
 			'failed'         => (int) $result['failed'],
 		);
+
+		$tab = $this->posted_tab();
+		if ( '' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+
+		wp_safe_redirect( add_query_arg( $args, menu_page_url( self::PAGE_SLUG, false ) ) );
+		exit;
+	}
+
+	/**
+	 * Clear the needs-update marker on a bulk selection from the coverage
+	 * drill-down (issue #439).
+	 *
+	 * @return void
+	 */
+	private function handle_resolve_needs_update() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
+		$raw = isset( $_POST['wakalang_resolve_ids'] ) && is_array( $_POST['wakalang_resolve_ids'] ) ? wp_unslash( $_POST['wakalang_resolve_ids'] ) : array();
+
+		// resolve_ids() already sanitizes/dedupes/int-casts internally (mirroring
+		// DefaultLanguageAssignmentService::assign_ids()) — pass the raw selection
+		// through rather than normalizing it twice.
+		$result = $this->needs_update_resolver->resolve_ids( (array) $raw );
+
+		$args = array(
+			'wakalang_tools' => 'needs_update_resolved',
+			'resolved'       => (int) $result['resolved'],
+			'skipped'        => (int) $result['skipped'],
+		);
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
+		$stale_language = isset( $_POST['wakalang_coverage_stale'] ) ? sanitize_key( wp_unslash( $_POST['wakalang_coverage_stale'] ) ) : '';
+		if ( '' !== $stale_language ) {
+			$args['wakalang_coverage_stale'] = $stale_language;
+		}
 
 		$tab = $this->posted_tab();
 		if ( '' !== $tab ) {
@@ -363,10 +420,55 @@ class ToolsPage {
 			$json = isset( $_POST['wakalang_relations_json'] ) ? (string) wp_unslash( $_POST['wakalang_relations_json'] ) : '';
 		}
 
+		$this->run_relations_import( $relations, $json, $execute );
+	}
+
+	/**
+	 * Resubmit the payload stashed by a real import that hit the per-run link
+	 * limit (issue #444), so continuing a large import never requires re-pasting
+	 * or re-uploading the same file.
+	 *
+	 * Nonce + capability are verified in handle_actions() before dispatching here.
+	 *
+	 * @param RelationshipTransfer $relations Translation relationship transfer.
+	 * @return void
+	 */
+	private function handle_relations_continue( RelationshipTransfer $relations ) {
+		$json = get_transient( $this->relations_pending_json_key() );
+
+		if ( ! is_string( $json ) || '' === $json ) {
+			$this->redirect( 'relations_failed' );
+		}
+
+		$this->run_relations_import( $relations, $json, true );
+	}
+
+	/**
+	 * Run a relationship import preview or a real import on a payload, whether it
+	 * came from the upload/textarea or from the "continue importing" stash.
+	 *
+	 * A real import that still leaves work behind (the per-run link limit was
+	 * reached) stashes the same payload again so "Continue importing" can resume
+	 * it; otherwise any earlier stash is cleared.
+	 *
+	 * @param RelationshipTransfer $relations Translation relationship transfer.
+	 * @param string               $json      Exported JSON payload.
+	 * @param bool                 $execute   Whether to write (true) or only report (false).
+	 * @return void
+	 */
+	private function run_relations_import( RelationshipTransfer $relations, $json, $execute ) {
 		$report = $execute ? $relations->import( $json ) : $relations->preview( $json );
 
 		if ( is_wp_error( $report ) ) {
 			$this->redirect( 'relations_failed' );
+		}
+
+		if ( $execute ) {
+			if ( ! empty( $report['reasons']['limit_reached'] ) ) {
+				set_transient( $this->relations_pending_json_key(), $json, 5 * MINUTE_IN_SECONDS );
+			} else {
+				delete_transient( $this->relations_pending_json_key() );
+			}
 		}
 
 		set_transient( $this->relations_report_key(), $report, 5 * MINUTE_IN_SECONDS );
@@ -440,6 +542,17 @@ class ToolsPage {
 	}
 
 	/**
+	 * Transient key holding the payload of a real import that hit the per-run
+	 * link limit, so "Continue importing" (issue #444) can resubmit it without
+	 * the admin re-pasting/re-uploading the file.
+	 *
+	 * @return string
+	 */
+	private function relations_pending_json_key() {
+		return 'wakalang_relations_pending_json_' . get_current_user_id();
+	}
+
+	/**
 	 * Redirect back to the Tools screen with a status notice (and exit).
 	 *
 	 * @param string   $status Status slug for the notice.
@@ -475,27 +588,27 @@ class ToolsPage {
 	 */
 	private function sections() {
 		$sections = array(
-			'rewrite'  => array(
+			'rewrite'          => array(
 				'label'    => __( 'Rewrite rules', 'wakalang' ),
 				'icon'     => 'update',
 				'callback' => array( $this, 'render_rewrite_section' ),
 			),
-			'records'  => array(
+			'records'          => array(
 				'label'    => __( 'Translation records', 'wakalang' ),
 				'icon'     => 'admin-links',
 				'callback' => array( $this, 'render_records_section' ),
 			),
-			'assign'   => array(
+			'assign'           => array(
 				'label'    => __( 'Existing content language assignment', 'wakalang' ),
 				'icon'     => 'tag',
 				'callback' => array( $this, 'render_default_language_assignment' ),
 			),
-			'coverage' => array(
+			self::COVERAGE_TAB => array(
 				'label'    => __( 'Translation coverage', 'wakalang' ),
 				'icon'     => 'chart-bar',
 				'callback' => array( $this->coverage_panel, 'render' ),
 			),
-			'strings'  => array(
+			'strings'          => array(
 				'label'    => __( 'String translations', 'wakalang' ),
 				'icon'     => 'translation',
 				'callback' => array( $this, 'render_string_translations' ),
@@ -660,7 +773,14 @@ class ToolsPage {
 		<p class="description">
 			<?php esc_html_e( 'Orphaned links point at posts that no longer exist. Removing them is safe.', 'wakalang' ); ?>
 		</p>
-		<?php $this->render_action_form( 'purge_orphans', __( 'Delete orphaned records', 'wakalang' ), 'delete' ); ?>
+		<?php
+		$this->render_action_form(
+			'purge_orphans',
+			__( 'Delete orphaned records', 'wakalang' ),
+			'delete',
+			__( 'Delete all orphaned translation records? This cannot be undone.', 'wakalang' )
+		);
+		?>
 		<?php
 	}
 
@@ -813,6 +933,40 @@ class ToolsPage {
 			isset( $report['unmatched'] ) ? (array) $report['unmatched'] : array(),
 			! empty( $report['unmatched_truncated'] )
 		);
+		$this->render_relations_continue( $report );
+	}
+
+	/**
+	 * Render the "Continue importing" action when a real import left work
+	 * unprocessed (issue #444): the per-run link limit means a large payload can
+	 * need more than one run to fully land. Hidden for a preview (nothing was
+	 * stashed to resume) and once nothing remains.
+	 *
+	 * @param array<string,mixed> $report Last import/preview report.
+	 * @return void
+	 */
+	private function render_relations_continue( array $report ) {
+		$remaining = isset( $report['reasons']['limit_reached'] ) ? (int) $report['reasons']['limit_reached'] : 0;
+
+		if ( empty( $report['executed'] ) || $remaining <= 0 ) {
+			return;
+		}
+
+		if ( false === get_transient( $this->relations_pending_json_key() ) ) {
+			return;
+		}
+		?>
+		<p>
+			<?php
+			printf(
+				/* translators: %d: number of links not yet processed in this run. */
+				esc_html__( '%d link(s) remain unprocessed in this run — the per-run limit was reached.', 'wakalang' ),
+				(int) $remaining
+			);
+			?>
+		</p>
+		<?php
+		$this->render_action_form( 'continue_relations_import', __( 'Continue importing', 'wakalang' ), 'primary' );
 	}
 
 	/**
@@ -1102,7 +1256,12 @@ class ToolsPage {
 					__( 'Import from %s', 'wakalang' ),
 					$source->label()
 				),
-				'primary'
+				'primary',
+				sprintf(
+					/* translators: %s: source plugin name (e.g. Polylang). */
+					__( 'Import translation relationships from %s? This writes language assignments and translation groups into WakaLang.', 'wakalang' ),
+					$source->label()
+				)
 			);
 		}
 
@@ -1112,7 +1271,14 @@ class ToolsPage {
 			<p class="description">
 				<?php esc_html_e( 'Restores settings and the language registry from immediately before the last cutover. Translation links that were imported are not removed — review them on the Translation records tab.', 'wakalang' ); ?>
 			</p>
-			<?php $this->render_action_form( 'restore_migration_backup', __( 'Restore last backup', 'wakalang' ), 'secondary' ); ?>
+			<?php
+			$this->render_action_form(
+				'restore_migration_backup',
+				__( 'Restore last backup', 'wakalang' ),
+				'secondary',
+				__( 'Restore settings and the language registry from the pre-cutover backup? Current settings will be overwritten.', 'wakalang' )
+			);
+			?>
 			<?php
 		}
 	}
@@ -1237,20 +1403,45 @@ class ToolsPage {
 	/**
 	 * Render a single nonce-protected action form with a submit button.
 	 *
-	 * @param string $action Action slug.
-	 * @param string $label  Button label.
-	 * @param string $type   Button type (primary/secondary/delete).
+	 * @param string $action  Action slug.
+	 * @param string $label   Button label.
+	 * @param string $type    Button type (primary/secondary/delete).
+	 * @param string $confirm Confirmation message for a destructive action, or ''
+	 *                        to submit without asking (issue #444). Read by
+	 *                        assets/admin/admin-actions.js.
 	 * @return void
 	 */
-	private function render_action_form( $action, $label, $type ) {
+	private function render_action_form( $action, $label, $type, $confirm = '' ) {
 		?>
 		<form method="post">
-			<?php wp_nonce_field( self::NONCE ); ?>
-			<input type="hidden" name="<?php echo esc_attr( self::ACTION ); ?>" value="<?php echo esc_attr( $action ); ?>" />
+			<?php self::render_form_action_fields( $action ); ?>
 			<?php $this->tab_field(); ?>
-			<?php submit_button( $label, $type, 'submit', false ); ?>
+			<?php
+			submit_button(
+				$label,
+				$type,
+				'submit',
+				false,
+				'' !== $confirm ? array( 'data-wakalang-confirm' => $confirm ) : array()
+			);
+			?>
 		</form>
 		<?php
+	}
+
+	/**
+	 * Render the nonce + action hidden field shared by every Tools-screen POST
+	 * form. Public and static so a panel that builds its own form body around
+	 * a Tools action — {@see ToolsCoveragePanel}'s bulk "Mark as current"
+	 * selection (#439) — posts to the same {@see handle_actions()} dispatch
+	 * without re-deriving the nonce/action wiring itself.
+	 *
+	 * @param string $action Action slug (matched in {@see handle_actions()}).
+	 * @return void
+	 */
+	public static function render_form_action_fields( $action ) {
+		wp_nonce_field( self::NONCE );
+		printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( self::ACTION ), esc_attr( $action ) );
 	}
 
 	/**
@@ -1271,6 +1462,7 @@ class ToolsPage {
 		$assigned = isset( $_GET['assigned'] ) ? (int) $_GET['assigned'] : 0;
 		$skipped  = isset( $_GET['skipped'] ) ? (int) $_GET['skipped'] : 0;
 		$failed   = isset( $_GET['failed'] ) ? (int) $_GET['failed'] : 0;
+		$resolved = isset( $_GET['resolved'] ) ? (int) $_GET['resolved'] : 0;
 
 		$messages = array(
 			'flushed'                   => __( 'Rewrite rules flushed.', 'wakalang' ),
@@ -1299,6 +1491,12 @@ class ToolsPage {
 				$assigned,
 				$skipped,
 				$failed
+			),
+			'needs_update_resolved'     => sprintf(
+				/* translators: 1: resolved count, 2: skipped count. */
+				__( 'Marked %1$d translation(s) as current (%2$d skipped).', 'wakalang' ),
+				$resolved,
+				$skipped
 			),
 		);
 

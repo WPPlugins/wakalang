@@ -88,6 +88,12 @@ class TranslationCandidateSearchController {
 	 */
 	private function post_key( $name, $fallback = '' ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified by check_ajax_referer() in handle_ajax().
-		return isset( $_POST[ $name ] ) ? wp_unslash( $_POST[ $name ] ) : $fallback;
+		if ( ! isset( $_POST[ $name ] ) ) {
+			return $fallback;
+		}
+
+		$value = wp_unslash( $_POST[ $name ] );
+
+		return is_string( $value ) ? $value : $fallback;
 	}
 }

@@ -110,6 +110,7 @@ class TranslationUrlFilter {
 		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 4 );
 		add_filter( 'wakalang_localized_term_url', array( $this, 'filter_localized_term_url' ), 10, 4 );
 		add_filter( 'the_posts', array( $this, 'prime_main_loop_posts' ), 10, 2 );
+		add_filter( 'the_posts', array( $this, 'prime_nav_menu_item_links' ), 10, 2 );
 	}
 
 	/**
@@ -192,6 +193,50 @@ class TranslationUrlFilter {
 		foreach ( $posts as $post ) {
 			if ( is_object( $post ) && isset( $post->ID ) && (int) $post->ID > 0 ) {
 				$ids[] = (int) $post->ID;
+			}
+		}
+
+		if ( ! empty( $ids ) ) {
+			$this->resolver->prime_post_links( $ids );
+		}
+
+		return $posts;
+	}
+
+	/**
+	 * Batch-prime translation links for a menu's post-linked items before
+	 * WordPress resolves each item's own URL (Issue #431).
+	 *
+	 * `wp_get_nav_menu_items()` fetches `nav_menu_item` posts via `get_posts()`
+	 * — firing `the_posts` here — and only *afterwards* runs its own per-item
+	 * `array_map( 'wp_setup_nav_menu_item', $items )` loop, which is what calls
+	 * `get_permalink()` (→ `post_link` → `LinkFilter` → this class) for each
+	 * item and is where the per-item translation lookup actually happens. That
+	 * loop finishes before `wp_nav_menu_objects` ever fires, so priming there
+	 * (as MenuFilter's own filter runs) would find every link already resolved
+	 * one at a time — this hook is the only point early enough to turn N
+	 * single-object lookups into one batched query.
+	 *
+	 * @param mixed $posts Query result posts.
+	 * @param mixed $query Query that produced the posts.
+	 * @return mixed
+	 */
+	public function prime_nav_menu_item_links( $posts, $query ) {
+		if ( ! is_array( $posts ) || empty( $posts ) || ( function_exists( 'is_admin' ) && is_admin() ) || ! $this->is_nav_menu_item_query( $query ) || ! $this->resolver_has_translations() ) {
+			return $posts;
+		}
+
+		$ids = array();
+		foreach ( $posts as $post ) {
+			if ( ! is_object( $post ) || ! isset( $post->ID ) ) {
+				continue;
+			}
+
+			$type      = get_post_meta( (int) $post->ID, '_menu_item_type', true );
+			$object_id = get_post_meta( (int) $post->ID, '_menu_item_object_id', true );
+
+			if ( 'post_type' === $type && (int) $object_id > 0 ) {
+				$ids[] = (int) $object_id;
 			}
 		}
 
@@ -309,6 +354,18 @@ class TranslationUrlFilter {
 	 */
 	private function is_main_query( $query ) {
 		return is_object( $query ) && method_exists( $query, 'is_main_query' ) && $query->is_main_query();
+	}
+
+	/**
+	 * Whether $query is the `get_posts()` query `wp_get_nav_menu_items()` runs
+	 * for `nav_menu_item` posts. A missing method is treated as false so a
+	 * non-WP query double cannot accidentally prime the wrong posts.
+	 *
+	 * @param mixed $query Query object.
+	 * @return bool
+	 */
+	private function is_nav_menu_item_query( $query ) {
+		return is_object( $query ) && method_exists( $query, 'get' ) && 'nav_menu_item' === $query->get( 'post_type' );
 	}
 
 	/**

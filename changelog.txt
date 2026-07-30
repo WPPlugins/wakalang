@@ -6,6 +6,24 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-07-30
+### Added
+- Add bulk language assignment to the post list.
+- Add edit, enable/disable, and reorder to the Languages page.
+- Add term translation search and draft creation (#442).
+- Show source-change diffs and add bulk needs-update resolution.
+- Add bulk translation-draft creation to the Translation Hub.
+- Add confirm-before-destructive-action and notice dismissal.
+- Add versioned DB migrations.
+### Changed
+- Resolve menu items via known object id instead of URL reverse lookup.
+### Fixed
+- Fall back to a display name when no flag emoji resolves.
+- Detect and recover from a missing translations table.
+- Remove residual WakaLang data.
+- Verify critical write results.
+- Localize GFMR and CLI notices.
+
 ## [0.6.1] - 2026-07-28
 
 ## [0.6.0] - 2026-07-24

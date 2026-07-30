@@ -103,12 +103,18 @@ class TranslationRepository {
 			return 'yes' === $cached;
 		}
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; cached existence probe.
-		$rows = $this->wpdb->get_results( "SELECT object_id FROM {$this->table} LIMIT 1", ARRAY_A );
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached existence probe.
+		$rows = $this->select( "SELECT object_id FROM {$this->table} LIMIT 1" );
 
 		$exists = ! empty( $rows );
-		wp_cache_set( self::CACHE_ANY, $exists ? 'yes' : 'no', self::CACHE_GROUP );
+
+		// A missing/broken table returns the same empty result as a genuinely
+		// empty one; only cache when the query actually succeeded, so a schema
+		// problem (e.g. the table itself is missing) never poisons the cache
+		// with a false negative that outlives the problem (issue #446).
+		if ( $this->last_query_ok() ) {
+			wp_cache_set( self::CACHE_ANY, $exists ? 'yes' : 'no', self::CACHE_GROUP );
+		}
 
 		return $exists;
 	}
@@ -161,17 +167,20 @@ class TranslationRepository {
 		if ( ! empty( $missing ) ) {
 			$placeholders = implode( ', ', array_fill( 0, count( $missing ), '%d' ) );
 
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
-			$rows = $this->wpdb->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
+			$rows = $this->select(
 				$this->wpdb->prepare(
 					"SELECT * FROM {$this->table} WHERE object_type = %s AND object_id IN ( {$placeholders} ) ORDER BY object_id ASC",
 					...array_merge( array( $object_type ), $missing )
-				),
-				ARRAY_A
+				)
 			);
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-			$rows       = is_array( $rows ) ? $rows : array();
+			// A missing/broken table returns the same empty result as a
+			// genuinely empty one; only cache when the query actually
+			// succeeded, so it never poisons the cache with a false negative
+			// that outlives the problem (issue #446).
+			$ok         = $this->last_query_ok();
 			$rows_by_id = array();
 
 			foreach ( $rows as $row ) {
@@ -182,13 +191,17 @@ class TranslationRepository {
 				// phpcs:ignore Generic.Formatting.MultipleStatementAlignment.NotSameWarning -- local alignment inside a small batch loop.
 				$row_id    = (int) $row['object_id'];
 				$rows_by_id[ $row_id ] = $row;
-				wp_cache_set( $this->object_cache_key( $object_type, $row_id ), $row, self::CACHE_GROUP );
+				if ( $ok ) {
+					wp_cache_set( $this->object_cache_key( $object_type, $row_id ), $row, self::CACHE_GROUP );
+				}
 				$links[ $row_id ] = TranslationLink::from_row( $row );
 			}
 
-			foreach ( $missing as $object_id ) {
-				if ( ! isset( $rows_by_id[ $object_id ] ) ) {
-					wp_cache_set( $this->object_cache_key( $object_type, $object_id ), self::CACHE_NONE, self::CACHE_GROUP );
+			if ( $ok ) {
+				foreach ( $missing as $object_id ) {
+					if ( ! isset( $rows_by_id[ $object_id ] ) ) {
+						wp_cache_set( $this->object_cache_key( $object_type, $object_id ), self::CACHE_NONE, self::CACHE_GROUP );
+					}
 				}
 			}
 		}
@@ -246,17 +259,18 @@ class TranslationRepository {
 		if ( ! empty( $missing ) ) {
 			$placeholders = implode( ', ', array_fill( 0, count( $missing ), '%s' ) );
 
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- custom table; name is a trusted constant; cached below; placeholders are built dynamically (one %s per $missing entry) so the sniff cannot see a literal token.
-			$rows = $this->wpdb->get_results(
+			// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- custom table; name is a trusted constant; cached below; placeholders are built dynamically (one %s per $missing entry) so the sniff cannot see a literal token.
+			$rows = $this->select(
 				$this->wpdb->prepare(
 					"SELECT * FROM {$this->table} WHERE group_id IN ( {$placeholders} ) ORDER BY group_id ASC, language_code ASC",
 					...$missing
-				),
-				ARRAY_A
+				)
 			);
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
-			$rows          = is_array( $rows ) ? $rows : array();
+			// See find_for_objects(): only cache a successful query's result,
+			// so a missing/broken table cannot poison the cache (issue #446).
+			$ok            = $this->last_query_ok();
 			$rows_by_group = array();
 
 			foreach ( $rows as $row ) {
@@ -270,7 +284,9 @@ class TranslationRepository {
 			foreach ( $missing as $group_id ) {
 				$group_rows = isset( $rows_by_group[ $group_id ] ) ? $rows_by_group[ $group_id ] : array();
 
-				wp_cache_set( $this->group_cache_key( $group_id ), $group_rows, self::CACHE_GROUP );
+				if ( $ok ) {
+					wp_cache_set( $this->group_cache_key( $group_id ), $group_rows, self::CACHE_GROUP );
+				}
 				$result[ $group_id ] = $this->links_from_rows( $group_rows );
 			}
 		}
@@ -300,21 +316,22 @@ class TranslationRepository {
 			return $this->links_from_rows( $cached );
 		}
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
-		$rows = $this->wpdb->get_results(
+		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
+		$rows = $this->select(
 			$this->wpdb->prepare(
 				"SELECT * FROM {$this->table} WHERE group_id = %s ORDER BY language_code ASC",
 				$group_id
-			),
-			ARRAY_A
+			)
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		$rows = is_array( $rows ) ? $rows : array();
+		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		// get_results( …, ARRAY_A ) already yields associative-array rows, so the
 		// cache stores them as-is; links_from_rows() casts each row defensively.
-		wp_cache_set( $key, $rows, self::CACHE_GROUP );
+		// Only cache a successful query's result — see find_for_objects()
+		// (issue #446).
+		if ( $this->last_query_ok() ) {
+			wp_cache_set( $key, $rows, self::CACHE_GROUP );
+		}
 
 		return $this->links_from_rows( $rows );
 	}
@@ -408,7 +425,7 @@ class TranslationRepository {
 		$now      = current_time( 'mysql', true );
 		$existing = $this->find_for_object( $object_type, $object_id );
 
-		$this->wpdb->suppress_errors( true );
+		$previous_suppression = $this->wpdb->suppress_errors( true );
 
 		if ( null === $existing ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
@@ -450,7 +467,7 @@ class TranslationRepository {
 			);
 		}
 
-		$this->wpdb->suppress_errors( false );
+		$this->wpdb->suppress_errors( $previous_suppression );
 
 		if ( false === $ok ) {
 			return null;
@@ -788,5 +805,41 @@ class TranslationRepository {
 	 */
 	private function forget_any() {
 		wp_cache_delete( self::CACHE_ANY, self::CACHE_GROUP );
+	}
+
+	/**
+	 * Run a read query with wpdb error output suppressed, returning its rows
+	 * (or an empty array on failure).
+	 *
+	 * Shared by every read method below, all of which otherwise repeated the
+	 * same suppress/query/unsuppress sequence around their own query. Callers
+	 * must check {@see last_query_ok()} afterwards to tell a genuinely empty
+	 * result apart from a failed one (issue #446) before caching it.
+	 *
+	 * @param string $query Fully-built SQL SELECT (already prepare()d if needed).
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function select( $query ) {
+		$this->wpdb->suppress_errors( true );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; $query is built (and prepare()d/escaped where needed) by each caller.
+		$rows = $this->wpdb->get_results( $query, ARRAY_A );
+		$this->wpdb->suppress_errors( false );
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Whether the most recently issued query succeeded.
+	 *
+	 * A missing/broken table (e.g. issue #446) returns the same empty result
+	 * as a table with no matching rows, so every read method must check this
+	 * before caching a negative/empty result — otherwise a schema problem
+	 * would poison the object cache with a false answer that outlives the
+	 * problem itself, even after the table is restored.
+	 *
+	 * @return bool
+	 */
+	private function last_query_ok() {
+		return '' === (string) $this->wpdb->last_error;
 	}
 }

@@ -164,14 +164,20 @@ class TranslationPermissionService {
 	 *
 	 * @param int      $user_id User id.
 	 * @param string[] $codes   Language codes.
-	 * @return void
+	 * @return bool Whether the assignment was persisted.
 	 */
 	public function set_allowed_languages( $user_id, array $codes ) {
 		$user_id   = (int) $user_id;
 		$sanitized = $this->sanitize_codes( $codes );
 
-		update_user_meta( $user_id, self::META_ALLOWED_LANGUAGES, $sanitized );
+		$updated = update_user_meta( $user_id, self::META_ALLOWED_LANGUAGES, $sanitized );
+		if ( false === $updated ) {
+			return false;
+		}
+
 		$this->allowed_codes_cache[ $user_id ] = $sanitized;
+
+		return true;
 	}
 
 	/**

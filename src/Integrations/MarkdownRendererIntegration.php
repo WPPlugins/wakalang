@@ -341,43 +341,45 @@ class MarkdownRendererIntegration {
 	}
 
 	/**
-	 * The list of language-setting mismatches (empty = aligned). English, for the
-	 * admin notice; also the alignment gate.
+	 * The list of language-setting mismatches (empty = aligned), for the admin
+	 * notice and the alignment gate.
 	 *
 	 * @return string[]
 	 */
 	protected function config_mismatches() {
 		$gfmr = $this->gfmr_config();
 		if ( null === $gfmr ) {
-			return array( 'Markdown Renderer for GitHub language settings are unavailable.' );
+			return array( __( 'Markdown Renderer for GitHub language settings are unavailable.', 'wakalang' ) );
 		}
 
 		$issues = array();
 
 		if ( 'path' !== $gfmr['url_mode'] ) {
-			$issues[] = 'Set Markdown Renderer for GitHub to path-based URL mode.';
+			$issues[] = __( 'Set Markdown Renderer for GitHub to path-based URL mode.', 'wakalang' );
 		}
 
 		foreach ( $this->repository->enabled() as $language ) {
 			$prefix = $this->two_letter( $language->url_prefix() );
 
 			if ( '' === $prefix ) {
-				$issues[] = sprintf( 'Language %s needs a 2-letter URL prefix to match Markdown Renderer.', $language->code() );
+				/* translators: %s: language code. */
+				$issues[] = sprintf( __( 'Language %s needs a 2-letter URL prefix to match Markdown Renderer.', 'wakalang' ), $language->code() );
 				continue;
 			}
 
 			if ( ! in_array( $prefix, $gfmr['supported'], true ) ) {
-				$issues[] = sprintf( 'Markdown Renderer is missing the %s language.', $prefix );
+				/* translators: %s: two-letter language prefix. */
+				$issues[] = sprintf( __( 'Markdown Renderer is missing the %s language.', 'wakalang' ), $prefix );
 			}
 		}
 
 		$default_prefix = $this->two_letter( $this->repository->get_default()->url_prefix() );
 		if ( '' !== $default_prefix && $default_prefix !== $gfmr['default'] ) {
-			$issues[] = 'Match the default language in both plugins.';
+			$issues[] = __( 'Match the default language in both plugins.', 'wakalang' );
 		}
 
 		if ( $this->options->hides_default_prefix() !== $gfmr['hide_default'] ) {
-			$issues[] = 'Match the hide-default-prefix setting in both plugins.';
+			$issues[] = __( 'Match the hide-default-prefix setting in both plugins.', 'wakalang' );
 		}
 
 		return $issues;

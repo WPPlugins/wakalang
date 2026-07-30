@@ -110,15 +110,17 @@ class TranslationCommand {
 		$this->require_edit_post( $object_id );
 
 		if ( ! $this->languages->is_valid_code( $language ) ) {
-			WP_CLI::error( sprintf( 'Unknown language "%s".', $language ) );
+			/* translators: %s: language code. */
+			WP_CLI::error( sprintf( __( 'Unknown language "%s".', 'wakalang' ), $language ) );
 		}
 
 		$group = $this->translations->link( $object_type, $object_id, $language, $group_id, $object_type, $source );
 		if ( null === $group ) {
-			WP_CLI::error( 'Could not link the object (the language slot may already be taken).' );
+			WP_CLI::error( __( 'Could not link the object (the language slot may already be taken).', 'wakalang' ) );
 		}
 
-		WP_CLI::success( sprintf( 'Linked %s #%d as "%s" in group %s.', $object_type, $object_id, $language, $group ) );
+		/* translators: 1: object type, 2: object ID, 3: language code, 4: translation group ID. */
+		WP_CLI::success( sprintf( __( 'Linked %1$s #%2$d as "%3$s" in group %4$s.', 'wakalang' ), $object_type, $object_id, $language, $group ) );
 	}
 
 	/**
@@ -145,11 +147,13 @@ class TranslationCommand {
 		$this->require_edit_post( $object_id );
 
 		if ( ! $this->translations->unlink( $object_type, $object_id ) ) {
-			WP_CLI::warning( sprintf( '%s #%d was not linked.', $object_type, $object_id ) );
+			/* translators: 1: object type, 2: object ID. */
+			WP_CLI::warning( sprintf( __( '%1$s #%2$d was not linked.', 'wakalang' ), $object_type, $object_id ) );
 			return;
 		}
 
-		WP_CLI::success( sprintf( 'Unlinked %s #%d.', $object_type, $object_id ) );
+		/* translators: 1: object type, 2: object ID. */
+		WP_CLI::success( sprintf( __( 'Unlinked %1$s #%2$d.', 'wakalang' ), $object_type, $object_id ) );
 	}
 
 	/**
@@ -226,7 +230,8 @@ class TranslationCommand {
 			WP_CLI::error( $result->get_error_message() );
 		}
 
-		WP_CLI::success( sprintf( 'Created draft post #%d (%s) from post #%d.', (int) $result, $target, $source ) );
+		/* translators: 1: draft post ID, 2: target language code, 3: source post ID. */
+		WP_CLI::success( sprintf( __( 'Created draft post #%1$d (%2$s) from post #%3$d.', 'wakalang' ), (int) $result, $target, $source ) );
 	}
 
 	/**
@@ -295,7 +300,7 @@ class TranslationCommand {
 		}
 
 		if ( ! current_user_can( 'edit_post', (int) $post_id ) ) {
-			WP_CLI::error( 'You are not allowed to edit this object.' );
+			WP_CLI::error( __( 'You are not allowed to edit this object.', 'wakalang' ) );
 		}
 	}
 }
