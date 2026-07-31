@@ -153,6 +153,11 @@ class Plugin {
 	public function boot() {
 		self::$instance = $this;
 
+		// Settings are memoised per gateway instance (Issue #432); this keeps the
+		// memo honest when the option is written by WordPress itself — the admin
+		// Settings API save — rather than through Options::update_settings().
+		Options::register_cache_invalidation();
+
 		$options                = new Options();
 		$this->repository       = new LanguageRepository( $options );
 		$parser                 = new UrlPrefixParser( $this->repository, $options );

@@ -31,6 +31,52 @@ class Options {
 	const LANGUAGES_CACHE_KEY   = 'registry';
 
 	/**
+	 * Object-cache group holding the settings validity marker (Issue #432).
+	 *
+	 * Settings are read once per rendered URL by the link filters, so an archive
+	 * page reaches {@see get_settings()} well over a hundred times per request,
+	 * each time re-reading the option and re-merging it over the schema defaults.
+	 * Each gateway instance memoises the merged array instead ({@see $settings_memo})
+	 * and re-validates it against this group's `last_changed` marker, which is far
+	 * cheaper to read. Core's own `last_changed` helpers own the marker value: it is
+	 * a `microtime()` string, so it moves forward across processes as well as within
+	 * one, and a miss (a flushed cache) always mints a value never used before —
+	 * a flush can therefore never be mistaken for "unchanged".
+	 * {@see \WakaLang\Translation\PostsCacheInvalidator} uses the same mechanism on
+	 * core's `posts` group.
+	 *
+	 * Unlike the language registry above, the group is declared **non-persistent**:
+	 * `wakalang_settings` is autoloaded, so the marker exists to save CPU within one
+	 * request, and a persistent backend would turn each read into a network call.
+	 *
+	 * The group is not global either, so on multisite the marker is keyed per blog:
+	 * `switch_to_blog()` lands on a different (or absent) marker and the memo is
+	 * re-read from that blog's own option, which a plain static could not do.
+	 */
+	const SETTINGS_CACHE_GROUP = 'wakalang_settings';
+
+	/**
+	 * Whether {@see SETTINGS_CACHE_GROUP} has been declared non-persistent yet.
+	 *
+	 * @var bool
+	 */
+	private static $settings_group_registered = false;
+
+	/**
+	 * Merged settings memoised for this instance, or null when not yet read.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private $settings_memo = null;
+
+	/**
+	 * The marker {@see $settings_memo} was taken at ('' = never).
+	 *
+	 * @var string
+	 */
+	private $settings_memo_generation = '';
+
+	/**
 	 * Default plugin settings.
 	 *
 	 * When Markdown Renderer for GitHub is active, url_mode defaults to
@@ -50,12 +96,94 @@ class Options {
 	/**
 	 * Read the merged settings (saved values over defaults).
 	 *
+	 * Memoised per instance for as long as the settings marker holds (Issue #432);
+	 * every write path bumps it, so a read that follows a save still returns the
+	 * new values.
+	 *
 	 * @return array<string,mixed>
 	 */
 	public function get_settings() {
+		$generation = self::settings_generation();
+
+		if ( null !== $this->settings_memo && $generation === $this->settings_memo_generation ) {
+			return $this->settings_memo;
+		}
+
 		$saved = get_option( self::SETTINGS, array() );
 
-		return wp_parse_args( is_array( $saved ) ? $saved : array(), self::default_settings() );
+		$this->settings_memo            = wp_parse_args( is_array( $saved ) ? $saved : array(), self::default_settings() );
+		$this->settings_memo_generation = $generation;
+
+		return $this->settings_memo;
+	}
+
+	/**
+	 * Discard the settings memoised by every instance.
+	 *
+	 * The single invalidation chokepoint: {@see update_settings()} and
+	 * {@see maybe_seed_settings()} call it directly, and
+	 * {@see register_cache_invalidation()} wires it to the WordPress option hooks
+	 * so a write that never touches this class — the Settings API save on
+	 * `options.php`, or a third-party `update_option()` — invalidates it too.
+	 *
+	 * @return void
+	 */
+	public static function flush_settings_cache() {
+		self::register_settings_cache_group();
+
+		wp_cache_set_last_changed( self::SETTINGS_CACHE_GROUP );
+	}
+
+	/**
+	 * The marker every memo is validated against, seeded on a cache miss.
+	 *
+	 * @return string
+	 */
+	private static function settings_generation() {
+		self::register_settings_cache_group();
+
+		return (string) wp_cache_get_last_changed( self::SETTINGS_CACHE_GROUP );
+	}
+
+	/**
+	 * Wire {@see flush_settings_cache()} to WordPress's own option hooks.
+	 *
+	 * Called once from {@see \WakaLang\Plugin::boot()}. The admin Settings API
+	 * writes `wakalang_settings` through core rather than through
+	 * {@see update_settings()}, so without this a save would leave the shared
+	 * gateway serving pre-save values for the rest of the request.
+	 *
+	 * Registered at the lowest possible priority because another listener on the
+	 * same hook already reads settings while it runs:
+	 * {@see \WakaLang\Admin\SettingsPage::maybe_flush_rewrite_rules()} regenerates
+	 * the rewrite rules, which resolve `url_mode` through this gateway. Invalidating
+	 * first is what stops a url_mode change from baking the old mode into them.
+	 *
+	 * @return void
+	 */
+	public static function register_cache_invalidation() {
+		foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook_prefix ) {
+			add_action( $hook_prefix . self::SETTINGS, array( self::class, 'flush_settings_cache' ), PHP_INT_MIN );
+		}
+	}
+
+	/**
+	 * Declare the settings cache group non-persistent, once per process.
+	 *
+	 * Done lazily from {@see get_settings()} rather than only at boot so the
+	 * activation path — which reaches this gateway before {@see \WakaLang\Plugin}
+	 * has booted — can never populate a persistent backend with it.
+	 *
+	 * @return void
+	 */
+	private static function register_settings_cache_group() {
+		if ( self::$settings_group_registered ) {
+			return;
+		}
+
+		self::$settings_group_registered = true;
+
+		wp_cache_add_non_persistent_groups( self::SETTINGS_CACHE_GROUP );
 	}
 
 	/**
@@ -231,6 +359,11 @@ class Options {
 		// Autoloaded: read on (almost) every front-end request (url_mode,
 		// fallback_mode, hreflang) — one alloptions fetch beats a per-request query.
 		update_option( self::SETTINGS, $this->sanitize_settings( $settings ), true );
+
+		// Invalidate directly rather than relying on the `update_option_` hook: the
+		// hook is only registered once the plugin has booted, and update_option()
+		// stays silent when the sanitised value is identical to the stored one.
+		self::flush_settings_cache();
 	}
 
 	/**
@@ -273,6 +406,7 @@ class Options {
 	public function maybe_seed_settings() {
 		if ( ! $this->has_saved_settings() ) {
 			update_option( self::SETTINGS, self::default_settings(), true );
+			self::flush_settings_cache();
 		}
 	}
 

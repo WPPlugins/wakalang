@@ -17,10 +17,49 @@ defined( 'ABSPATH' ) || exit;
  * term_link) so internal links carry the current language prefix. The exclusion
  * policy lives in LinkLocalizer; this class only wires the hooks and supplies the
  * current language.
+ *
+ * `get_permalink()`/`get_term_link()` always resolve through these filters, so a
+ * caller that wants the *bare*, request-language-independent permalink of a
+ * specific, already-known object (e.g. resolving a different object's own URL
+ * for a 404 fallback, rather than "this page in another language") must wrap the
+ * call with {@see without()} — mirroring {@see HomeUrlFilter::without()}'s
+ * pattern for the same class of problem.
  */
 class LinkFilter {
 
 	use FrontRequestGuard;
+
+	/**
+	 * Whether the filter is globally suppressed (e.g. inside without()).
+	 *
+	 * Static so any instance honours the flag; there is only one in production,
+	 * but tests may construct several.
+	 *
+	 * @var bool
+	 */
+	private static $suppressed = false;
+
+	/**
+	 * Suppress post_link/page_link/post_type_link/term_link localization for the
+	 * duration of a callable, so get_permalink()/get_term_link() returns the raw,
+	 * un-prefixed permalink.
+	 *
+	 * Restores the *previous* flag value rather than hard-resetting to false, so
+	 * a nested call (a suppressed callback that itself calls without()) leaves
+	 * the outer suppression intact once the inner one returns.
+	 *
+	 * @param callable $callback Code to run with the filters suppressed.
+	 * @return mixed Return value of $callback.
+	 */
+	public static function without( $callback ) {
+		$previous         = self::$suppressed;
+		self::$suppressed = true;
+		try {
+			return $callback();
+		} finally {
+			self::$suppressed = $previous;
+		}
+	}
 
 	/**
 	 * URL localizer (prefix + exclusion policy).
@@ -75,6 +114,10 @@ class LinkFilter {
 	 * @return string
 	 */
 	public function filter( $url, $post = null ) {
+		if ( self::$suppressed ) {
+			return (string) $url;
+		}
+
 		return $this->localizer->localize_post( (string) $url, $this->context->get_current_language(), $post );
 	}
 
@@ -87,6 +130,10 @@ class LinkFilter {
 	 * @return string
 	 */
 	public function filter_term( $url, $term, $taxonomy ) {
+		if ( self::$suppressed ) {
+			return (string) $url;
+		}
+
 		$language  = $this->context->get_current_language();
 		$localized = $this->localizer->localize( (string) $url, $language );
 

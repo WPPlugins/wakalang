@@ -7,6 +7,8 @@
 
 namespace WakaLang\Translation;
 
+use WakaLang\Frontend\HomeUrlFilter;
+use WakaLang\Frontend\LinkFilter;
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Routing\UrlBuilder;
@@ -104,7 +106,22 @@ class NotFoundLanguageResolver {
 			return null;
 		}
 
-		$url = get_permalink( $post_id );
+		// The bare, un-prefixed permalink of $post_id itself. A plain get_permalink()
+		// would not stay bare: it builds the URL via home_url(), and HomeUrlFilter
+		// re-resolves *any* path it sees back to a post id and cross-references the
+		// translation group for the *current* (404'd) request's language — before
+		// post_link (LinkFilter) even runs — so without suppressing both filters
+		// this would silently substitute a *different* group member's URL rather
+		// than $post_id's own.
+		$url = HomeUrlFilter::without(
+			static function () use ( $post_id ) {
+				return LinkFilter::without(
+					static function () use ( $post_id ) {
+						return get_permalink( $post_id );
+					}
+				);
+			}
+		);
 		if ( ! is_string( $url ) || '' === $url ) {
 			return null;
 		}

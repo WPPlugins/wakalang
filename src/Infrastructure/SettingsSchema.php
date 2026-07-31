@@ -23,11 +23,48 @@ class SettingsSchema {
 	const TYPE_URL    = 'url';
 
 	/**
+	 * Memoised descriptor map (Issue #432).
+	 *
+	 * The schema is a compile-time constant — a literal with no input, no filter
+	 * and no stored state — so building it once per request is sound. It matters
+	 * because {@see Options::get_settings()} reaches it on every settings read,
+	 * which the link filters perform once per rendered URL.
+	 *
+	 * That soundness is exactly what memoising assumes: if the descriptor map ever
+	 * gains an extension point (an `apply_filters()` on the schema, or a lookup of
+	 * registered post types), this memo has to go with it — a filter added below
+	 * would otherwise be evaluated once and frozen for the rest of the request.
+	 *
+	 * @var array<string,array<string,mixed>>|null
+	 */
+	private static $definitions = null;
+
+	/**
+	 * Memoised defaults derived from {@see definitions()}.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private static $defaults = null;
+
+	/**
 	 * The setting descriptors, in canonical order.
 	 *
 	 * @return array<string,array<string,mixed>>
 	 */
 	public static function definitions() {
+		if ( null === self::$definitions ) {
+			self::$definitions = self::build_definitions();
+		}
+
+		return self::$definitions;
+	}
+
+	/**
+	 * Build the descriptor map. The single home of the literal schema.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function build_definitions() {
 		return array(
 			'default_language'                    => array(
 				'type'    => self::TYPE_STRING,
@@ -120,12 +157,16 @@ class SettingsSchema {
 	 * @return array<string,mixed>
 	 */
 	public static function defaults() {
-		$defaults = array();
-		foreach ( self::definitions() as $key => $def ) {
-			$defaults[ $key ] = $def['default'];
+		if ( null === self::$defaults ) {
+			$defaults = array();
+			foreach ( self::definitions() as $key => $def ) {
+				$defaults[ $key ] = $def['default'];
+			}
+
+			self::$defaults = $defaults;
 		}
 
-		return $defaults;
+		return self::$defaults;
 	}
 
 	/**
