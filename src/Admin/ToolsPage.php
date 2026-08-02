@@ -248,6 +248,7 @@ class ToolsPage {
 			'assigned'       => (int) $result['assigned'],
 			'skipped'        => (int) $result['skipped'],
 			'failed'         => (int) $result['failed'],
+			'remaining'      => (int) $result['remaining'],
 		);
 
 		$tab = $this->posted_tab();
@@ -266,8 +267,14 @@ class ToolsPage {
 	 * @return void
 	 */
 	private function handle_resolve_needs_update() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
-		$raw = isset( $_POST['wakalang_resolve_ids'] ) && is_array( $_POST['wakalang_resolve_ids'] ) ? wp_unslash( $_POST['wakalang_resolve_ids'] ) : array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the shared Tools nonce is verified in handle_actions() before dispatch.
+		$raw = isset( $_POST['wakalang_resolve_ids'] ) && is_array( $_POST['wakalang_resolve_ids'] ) ? array_map(
+			static function ( $id ) {
+				return is_scalar( $id ) ? absint( $id ) : 0;
+			},
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the shared Tools nonce is verified in handle_actions(); every scalar selection is normalized with absint and the service validates it again.
+			wp_unslash( $_POST['wakalang_resolve_ids'] )
+		) : array();
 
 		// resolve_ids() already sanitizes/dedupes/int-casts internally (mirroring
 		// DefaultLanguageAssignmentService::assign_ids()) — pass the raw selection
@@ -1100,6 +1107,17 @@ class ToolsPage {
 				<?php endforeach; ?>
 			</ul>
 		<?php endif; ?>
+		<?php if ( (int) $preview['total'] > DefaultLanguageAssignmentService::DEFAULT_LIMIT ) : ?>
+			<p class="description">
+				<?php
+				printf(
+					/* translators: %d: maximum items assigned per click. */
+					esc_html__( 'This assigns up to %d item(s) per click; run it again to work through the rest of a larger backlog.', 'wakalang' ),
+					DefaultLanguageAssignmentService::DEFAULT_LIMIT
+				);
+				?>
+			</p>
+		<?php endif; ?>
 		<?php $this->render_action_form( 'assign_default_language', __( 'Assign default language', 'wakalang' ), 'primary' ); ?>
 		<?php
 	}
@@ -1462,6 +1480,9 @@ class ToolsPage {
 		$assigned = isset( $_GET['assigned'] ) ? (int) $_GET['assigned'] : 0;
 		$skipped  = isset( $_GET['skipped'] ) ? (int) $_GET['skipped'] : 0;
 		$failed   = isset( $_GET['failed'] ) ? (int) $_GET['failed'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
+		$remaining = isset( $_GET['remaining'] ) ? (int) $_GET['remaining'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
 		$resolved = isset( $_GET['resolved'] ) ? (int) $_GET['resolved'] : 0;
 
 		$messages = array(
@@ -1485,13 +1506,22 @@ class ToolsPage {
 			'migrate_failed'            => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
 			'migration_restored'        => __( 'Settings and the language registry were restored from the pre-cutover backup.', 'wakalang' ),
 			'migration_restore_failed'  => __( 'Restore failed: no pre-cutover backup was found.', 'wakalang' ),
-			'default_language_assigned' => sprintf(
-				/* translators: 1: assigned count, 2: skipped count, 3: failed count. */
-				__( 'Default-language assignment complete: assigned %1$d, skipped %2$d, failed %3$d.', 'wakalang' ),
-				$assigned,
-				$skipped,
-				$failed
-			),
+			'default_language_assigned' => $remaining > 0
+				? sprintf(
+					/* translators: 1: assigned count, 2: skipped count, 3: failed count, 4: count left for a further run. */
+					__( 'Default-language assignment: assigned %1$d, skipped %2$d, failed %3$d. %4$d item(s) remain — run the assignment again to continue.', 'wakalang' ),
+					$assigned,
+					$skipped,
+					$failed,
+					$remaining
+				)
+				: sprintf(
+					/* translators: 1: assigned count, 2: skipped count, 3: failed count. */
+					__( 'Default-language assignment complete: assigned %1$d, skipped %2$d, failed %3$d.', 'wakalang' ),
+					$assigned,
+					$skipped,
+					$failed
+				),
 			'needs_update_resolved'     => sprintf(
 				/* translators: 1: resolved count, 2: skipped count. */
 				__( 'Marked %1$d translation(s) as current (%2$d skipped).', 'wakalang' ),

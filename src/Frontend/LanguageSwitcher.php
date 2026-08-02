@@ -171,7 +171,7 @@ class LanguageSwitcher {
 	}
 
 	/**
-	 * Register the minimal frontend stylesheet used by all switcher placements.
+	 * Enqueue the frontend stylesheet used by all switcher placements.
 	 *
 	 * @return void
 	 */
@@ -180,12 +180,13 @@ class LanguageSwitcher {
 			return;
 		}
 
-		wp_register_style( self::STYLE_HANDLE, false, array(), defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false );
-		wp_enqueue_style( self::STYLE_HANDLE );
-		wp_add_inline_style(
+		wp_register_style(
 			self::STYLE_HANDLE,
-			'.wakalang-switcher ul{display:flex;flex-wrap:wrap;align-items:center;gap:6px;list-style:none;margin:0;padding:0}.wakalang-switcher__item{margin:0}.wakalang-switcher__item>a,.wakalang-switcher__item>span,.wakalang-switcher__summary{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:28px;padding:2px 4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;line-height:1;text-decoration:none}.wakalang-switcher__item.is-current>span,.wakalang-switcher__item>a[aria-current="true"]{border-color:#2271b1;background:#f0f6fc;color:#0a4b78;font-weight:600;box-shadow:inset 0 -3px 0 #2271b1}.wakalang-switcher__flag{font-size:24px;line-height:1}.wakalang-switcher__flag+.wakalang-switcher__label{margin-inline-start:6px}.wakalang-switcher--dropdown{display:inline-block;position:relative}.wakalang-switcher--dropdown details{position:relative}.wakalang-switcher--dropdown summary{cursor:pointer;list-style:none}.wakalang-switcher--dropdown summary::-webkit-details-marker{display:none}.wakalang-switcher--dropdown summary::after{content:"";width:0;height:0;margin-inline-start:8px;border-inline:4px solid transparent;border-top:5px solid currentColor}.wakalang-switcher--dropdown details[open] summary::after{border-top:0;border-bottom:5px solid currentColor}.wakalang-switcher--dropdown ul{position:absolute;z-index:20;inset-block-start:calc(100% + 4px);inset-inline-start:0;display:block;min-width:100%;padding:4px;border:1px solid #dcdcde;border-radius:5px;background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12)}.wakalang-switcher--dropdown .wakalang-switcher__item+.wakalang-switcher__item{margin-block-start:4px}.wakalang-switcher--dropdown .wakalang-switcher__item>a{width:100%;justify-content:flex-start}'
+			plugins_url( 'assets/frontend/language-switcher.css', WAKALANG_PLUGIN_FILE ),
+			array(),
+			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false
 		);
+		wp_enqueue_style( self::STYLE_HANDLE );
 	}
 
 	/**

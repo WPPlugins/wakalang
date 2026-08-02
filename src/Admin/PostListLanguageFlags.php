@@ -553,28 +553,56 @@ class PostListLanguageFlags {
 	/**
 	 * Prime group memberships for the current list-table rows.
 	 *
+	 * Fetches every distinct group discovered in `$links` with a single
+	 * {@see TranslationRepository::find_for_groups()} call, so a page of N rows
+	 * spanning M distinct translation groups costs one query regardless of M
+	 * (issue #433) instead of one `translations_in_group()` query per group.
+	 *
 	 * @param array<int,\WakaLang\Translation\TranslationLink> $links Row links.
 	 * @return void
 	 */
 	private function prime_group_members( array $links ) {
+		$group_ids = array();
 		foreach ( $links as $link ) {
-			if ( isset( $this->group_members[ $link->group_id() ] ) ) {
-				continue;
-			}
+			$group_ids[ $link->group_id() ] = true;
+		}
 
-			$this->group_members[ $link->group_id() ] = $this->group_members( $link->group_id() );
+		if ( empty( $group_ids ) ) {
+			return;
+		}
+
+		$links_by_group = $this->translations->find_for_groups( array_keys( $group_ids ) );
+
+		foreach ( array_keys( $group_ids ) as $group_id ) {
+			$this->group_members[ $group_id ] = $this->members_from_links(
+				isset( $links_by_group[ $group_id ] ) ? $links_by_group[ $group_id ] : array()
+			);
 		}
 	}
 
 	/**
-	 * Translation-group post members by language code.
+	 * Translation-group post members by language code, for a group not already
+	 * primed by {@see prime_group_members()} (e.g. a row outside the current
+	 * main query).
 	 *
 	 * @param string $group_id Translation group id.
 	 * @return array<string,int>
 	 */
 	private function group_members( $group_id ) {
+		return $this->members_from_links( $this->translations->translations_in_group( $group_id ) );
+	}
+
+	/**
+	 * Reduce a group's links to post members by language code (enabled
+	 * languages only), priming {@see $needs_update} for each member along the
+	 * way.
+	 *
+	 * @param \WakaLang\Translation\TranslationLink[] $links Group's links.
+	 * @return array<string,int>
+	 */
+	private function members_from_links( array $links ) {
 		$members = array();
-		foreach ( $this->translations->translations_in_group( $group_id ) as $member ) {
+		foreach ( $links as $member ) {
 			if ( 'post' !== $member->object_type() ) {
 				continue;
 			}

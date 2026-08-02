@@ -1,0 +1,118 @@
+/**
+ * WakaLang unified post-editor meta box.
+ */
+
+#wakalang .inside {
+	padding: 0 12px 12px;
+}
+
+#wakalang .wakalang-editor-section {
+	padding: 14px 0 16px;
+	border-top: 1px solid #dcdcde;
+}
+
+#wakalang .wakalang-editor-section:first-child {
+	border-top: 0;
+	padding-top: 6px;
+}
+
+#wakalang .wakalang-editor-section-title {
+	margin: 0 0 12px;
+	font-size: 14px;
+	line-height: 1.35;
+	font-weight: 700;
+	color: #1d2327;
+}
+
+#wakalang .wakalang-editor-section-title::before {
+	content: "";
+	display: inline-block;
+	width: 4px;
+	height: 1.05em;
+	margin-right: 8px;
+	vertical-align: -2px;
+	background: #3858e9;
+	border-radius: 2px;
+}
+
+#wakalang .wakalang-editor-section p:first-child {
+	margin-top: 0;
+}
+
+#wakalang .wakalang-editor-section p:last-child {
+	margin-bottom: 0;
+}
+
+#wakalang .wakalang-editor-section label strong {
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+#wakalang .wakalang-editor-section .description {
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+#wakalang .wakalang-link-existing-post {
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px dashed #c3c4c7;
+}
+
+#wakalang .wakalang-link-existing-post summary {
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+#wakalang .wakalang-translation-flag {
+	font-size: 16px;
+	line-height: 1.4;
+	text-decoration: none;
+}
+
+#wakalang .wakalang-translation-needs-update {
+	padding: 8px 10px;
+}
+
+#wakalang .wakalang-translation-needs-update__badge {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 3px;
+	background: #fcf0c8;
+	color: #4f3500;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.5;
+	text-transform: uppercase;
+}
+
+#wakalang .wakalang-source-change-diff {
+	margin: 8px 0 0;
+	padding: 8px 10px;
+	border: 1px solid #dcdcde;
+	border-radius: 2px;
+}
+
+#wakalang .wakalang-source-change-diff summary {
+	cursor: pointer;
+	font-weight: 600;
+	font-size: 12px;
+}
+
+#wakalang .wakalang-source-change-diff p {
+	margin: 8px 0 0;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+#wakalang .wakalang-source-change-diff__added ins,
+#wakalang .wakalang-source-change-diff__changed ins {
+	background: #d1f7c4;
+	text-decoration: none;
+}
+
+#wakalang .wakalang-source-change-diff__removed del,
+#wakalang .wakalang-source-change-diff__changed del {
+	background: #fbe3e1;
+}

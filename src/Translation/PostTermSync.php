@@ -66,12 +66,12 @@ class PostTermSync {
 	 * Action callback wrapper that reports a failed sync without returning a
 	 * value to WordPress's action dispatcher.
 	 *
-	 * @param int        $object_id  Post id.
-	 * @param array|int  $terms      Terms passed to WordPress.
-	 * @param array<int> $tt_ids     Term-taxonomy ids.
-	 * @param string     $taxonomy   Taxonomy name.
-	 * @param bool       $append     Whether terms were appended.
-	 * @param array<int> $old_tt_ids Previous term-taxonomy ids.
+	 * @param int                       $object_id  Post id.
+	 * @param array<int,int|string>|int $terms Terms passed to WordPress.
+	 * @param array<int>                $tt_ids     Term-taxonomy ids.
+	 * @param string                    $taxonomy   Taxonomy name.
+	 * @param bool                      $append     Whether terms were appended.
+	 * @param array<int>                $old_tt_ids Previous term-taxonomy ids.
 	 * @return void
 	 */
 	public function handle_sync( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {
@@ -84,12 +84,12 @@ class PostTermSync {
 	/**
 	 * Synchronize terms from a main-language post to translated posts.
 	 *
-	 * @param int        $object_id  Post id.
-	 * @param array|int  $terms      Terms passed to WordPress.
-	 * @param array<int> $tt_ids     Term-taxonomy ids.
-	 * @param string     $taxonomy   Taxonomy name.
-	 * @param bool       $append     Whether terms were appended.
-	 * @param array<int> $old_tt_ids Previous term-taxonomy ids.
+	 * @param int                       $object_id  Post id.
+	 * @param array<int,int|string>|int $terms Terms passed to WordPress.
+	 * @param array<int>                $tt_ids     Term-taxonomy ids.
+	 * @param string                    $taxonomy   Taxonomy name.
+	 * @param bool                      $append     Whether terms were appended.
+	 * @param array<int>                $old_tt_ids Previous term-taxonomy ids.
 	 * @return \WP_Error|null A sync error, when a target taxonomy assignment fails.
 	 */
 	public function sync( $object_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ) {

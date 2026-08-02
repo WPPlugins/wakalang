@@ -169,9 +169,9 @@ class MarkdownRendererIntegration {
 	/**
 	 * Disable GFMR's own switcher output while WakaLang provides the site-wide UI.
 	 *
-	 * @param bool   $enabled Whether GFMR would render its switcher.
-	 * @param string $context GFMR render context (`header`, `footer`, `shortcode`).
-	 * @param array  $args    GFMR render args.
+	 * @param bool                $enabled Whether GFMR would render its switcher.
+	 * @param string              $context GFMR render context (`header`, `footer`, `shortcode`).
+	 * @param array<string,mixed> $args GFMR render args.
 	 * @return bool
 	 */
 	public function filter_gfmr_language_switcher_enabled( $enabled, $context = '', $args = array() ) {
@@ -258,9 +258,9 @@ class MarkdownRendererIntegration {
 	 * Feed WakaLang's current language to GFMR's per-language taxonomy (front-end
 	 * only; admin/REST save keeps GFMR's own resolution).
 	 *
-	 * @param string $language Default language code.
-	 * @param int    $object_id Post id.
-	 * @param array  $settings  GFMR settings.
+	 * @param string              $language Default language code.
+	 * @param int                 $object_id Post id.
+	 * @param array<string,mixed> $settings GFMR settings.
 	 * @return string
 	 */
 	public function filter_taxonomy_language( $language, $object_id, $settings ) {

@@ -92,6 +92,7 @@ class TranslationCandidateSearchController {
 			return $fallback;
 		}
 
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified by check_ajax_referer() in handle_ajax().
 		$value = wp_unslash( $_POST[ $name ] );
 
 		return is_string( $value ) ? $value : $fallback;

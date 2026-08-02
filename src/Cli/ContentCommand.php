@@ -41,6 +41,11 @@ class ContentCommand {
 	 * [--dry-run]
 	 * : Preview counts without writing.
 	 *
+	 * [--limit=<n>]
+	 * : Maximum published items to assign in this run. Re-run the command to
+	 * continue a backlog larger than the limit (already-assigned items are
+	 * skipped automatically).
+	 *
 	 * [--format=<format>]
 	 * : Output format. Accepts `table` (default) or `json`.
 	 *
@@ -52,17 +57,27 @@ class ContentCommand {
 		unset( $args );
 
 		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
-		$result = isset( $assoc_args['dry-run'] ) ? $this->assignment->preview() : $this->assignment->assign();
+
+		if ( isset( $assoc_args['dry-run'] ) ) {
+			$result = $this->assignment->preview();
+		} elseif ( isset( $assoc_args['limit'] ) ) {
+			$result = $this->assignment->assign( (int) $assoc_args['limit'] );
+		} else {
+			$result = $this->assignment->assign();
+		}
 
 		CliOutput::map( $format, $result );
 
 		if ( ! isset( $assoc_args['dry-run'] ) ) {
 			WP_CLI::success(
 				sprintf(
-					'Assigned %d, skipped %d, failed %d.',
+					'Assigned %d, skipped %d, failed %d.%s',
 					(int) $result['assigned'],
 					(int) $result['skipped'],
-					(int) $result['failed']
+					(int) $result['failed'],
+					(int) $result['remaining'] > 0
+						? sprintf( ' %d item(s) remaining — re-run to continue.', (int) $result['remaining'] )
+						: ''
 				)
 			);
 		}

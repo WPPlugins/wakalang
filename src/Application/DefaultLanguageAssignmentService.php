@@ -8,6 +8,7 @@
 namespace WakaLang\Application;
 
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -20,6 +21,20 @@ defined( 'ABSPATH' ) || exit;
  * language translation group. Drafts and already-linked content are ignored.
  */
 class DefaultLanguageAssignmentService {
+
+	/**
+	 * Default maximum number of published items {@see assign()} writes per
+	 * call (issue #434). Each written item costs roughly two queries plus a
+	 * posts-cache invalidation, so an unbounded run over a large backlog (a
+	 * 10k-post site is ~30k queries in one HTTP request) risks the request's
+	 * own execution-time limit. Already-assigned items are skipped
+	 * automatically on the next call, so a caller with a larger backlog than
+	 * this simply calls assign() again (the Tools screen button, `wp wakalang
+	 * content assign-default-language`, or the
+	 * `wakalang/assign-default-language` ability) rather than needing to carry
+	 * any cursor/state between calls.
+	 */
+	const DEFAULT_LIMIT = 1000;
 
 	/**
 	 * Translation links repository.
@@ -49,6 +64,10 @@ class DefaultLanguageAssignmentService {
 	/**
 	 * Count published content that has no language assignment yet.
 	 *
+	 * Unlike {@see assign()}'s `total` (items processed in one, possibly
+	 * limited, call), this `total` is the whole current backlog — preview()
+	 * itself does no writes, so there is no chunk to report against.
+	 *
 	 * @return array{default_language:string,total:int,post_types:array<int,array{post_type:string,count:int}>}
 	 */
 	public function preview() {
@@ -76,15 +95,22 @@ class DefaultLanguageAssignmentService {
 	}
 
 	/**
-	 * Assign all currently unassigned published content to the default language.
+	 * Assign currently unassigned published content to the default language, up
+	 * to $limit items per call (issue #434).
 	 *
 	 * Each row is handled independently. If another editor assigns a post after
 	 * the preview/extraction but before this service writes, the row becomes a
-	 * skip rather than failing or rolling back the whole batch.
+	 * skip rather than failing or rolling back the whole batch. Cache
+	 * invalidation for the whole batch is deferred to a single bump
+	 * ({@see PostsCacheInvalidator::defer()}) rather than one per written item.
 	 *
-	 * @return array{default_language:string,assigned:int,skipped:int,failed:int,total:int,post_types:array<int,array{post_type:string,assigned:int,skipped:int,failed:int}>}
+	 * @param int $limit Maximum items to write in this call; excess candidates
+	 *                    are reported under `remaining` rather than processed.
+	 *                    Defaults to {@see DEFAULT_LIMIT}.
+	 * @return array{default_language:string,assigned:int,skipped:int,failed:int,total:int,remaining:int,post_types:array<int,array{post_type:string,assigned:int,skipped:int,failed:int}>} `total` is items processed in this call (assigned+skipped+failed), not the whole backlog — see {@see preview()} for that.
 	 */
-	public function assign() {
+	public function assign( $limit = self::DEFAULT_LIMIT ) {
+		$limit    = max( 0, (int) $limit );
 		$language = $this->languages->default_code();
 		$result   = array(
 			'default_language' => $language,
@@ -92,50 +118,60 @@ class DefaultLanguageAssignmentService {
 			'skipped'          => 0,
 			'failed'           => 0,
 			'total'            => 0,
+			'remaining'        => 0,
 			'post_types'       => array(),
 		);
 
-		foreach ( $this->candidate_ids_by_type() as $post_type => $ids ) {
-			$row = array(
-				'post_type' => $post_type,
-				'assigned'  => 0,
-				'skipped'   => 0,
-				'failed'    => 0,
-			);
+		return PostsCacheInvalidator::defer(
+			function () use ( $language, $limit, &$result ) {
+				foreach ( $this->candidate_ids_by_type() as $post_type => $ids ) {
+					$row = array(
+						'post_type' => $post_type,
+						'assigned'  => 0,
+						'skipped'   => 0,
+						'failed'    => 0,
+					);
 
-			foreach ( $ids as $post_id ) {
-				++$result['total'];
+					foreach ( $ids as $post_id ) {
+						if ( $result['total'] >= $limit ) {
+							++$result['remaining'];
+							continue;
+						}
 
-				if ( null !== $this->translations->find_for_object( 'post', $post_id ) ) {
-					++$result['skipped'];
-					++$row['skipped'];
-					continue;
+						++$result['total'];
+
+						if ( null !== $this->translations->find_for_object( 'post', $post_id ) ) {
+							++$result['skipped'];
+							++$row['skipped'];
+							continue;
+						}
+
+						$group = $this->translations->link( 'post', $post_id, $language, null, $post_type );
+						if ( null !== $group ) {
+							++$result['assigned'];
+							++$row['assigned'];
+							continue;
+						}
+
+						// Treat a race that linked the object first as a skip.
+						if ( null !== $this->translations->find_for_object( 'post', $post_id ) ) {
+							++$result['skipped'];
+							++$row['skipped'];
+							continue;
+						}
+
+						++$result['failed'];
+						++$row['failed'];
+					}
+
+					if ( $row['assigned'] > 0 || $row['skipped'] > 0 || $row['failed'] > 0 ) {
+						$result['post_types'][] = $row;
+					}
 				}
 
-				$group = $this->translations->link( 'post', $post_id, $language, null, $post_type );
-				if ( null !== $group ) {
-					++$result['assigned'];
-					++$row['assigned'];
-					continue;
-				}
-
-				// Treat a race that linked the object first as a skip.
-				if ( null !== $this->translations->find_for_object( 'post', $post_id ) ) {
-					++$result['skipped'];
-					++$row['skipped'];
-					continue;
-				}
-
-				++$result['failed'];
-				++$row['failed'];
+				return $result;
 			}
-
-			if ( $row['assigned'] > 0 || $row['skipped'] > 0 || $row['failed'] > 0 ) {
-				$result['post_types'][] = $row;
-			}
-		}
-
-		return $result;
+		);
 	}
 
 	/**
@@ -179,19 +215,23 @@ class DefaultLanguageAssignmentService {
 
 		$linked = $this->translations->find_for_objects( 'post', $ids );
 
-		foreach ( $ids as $post_id ) {
-			if ( isset( $linked[ $post_id ] ) ) {
-				++$result['skipped'];
-				continue;
-			}
+		return PostsCacheInvalidator::defer(
+			function () use ( $ids, $linked, $language_code, &$result ) {
+				foreach ( $ids as $post_id ) {
+					if ( isset( $linked[ $post_id ] ) ) {
+						++$result['skipped'];
+						continue;
+					}
 
-			$post_type = get_post_type( $post_id );
-			if ( $post_type && null !== $this->translations->link( 'post', $post_id, (string) $language_code, null, $post_type ) ) {
-				++$result['assigned'];
-			}
-		}
+					$post_type = get_post_type( $post_id );
+					if ( $post_type && null !== $this->translations->link( 'post', $post_id, (string) $language_code, null, $post_type ) ) {
+						++$result['assigned'];
+					}
+				}
 
-		return $result;
+				return $result;
+			}
+		);
 	}
 
 	/**

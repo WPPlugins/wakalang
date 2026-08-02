@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.6.4
+Stable tag: 0.6.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,11 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.5 =
+* Cap default-language assignment to a bounded batch per call.
+* Batch translation group lookups in the post list table.
+* Restore quality threshold baseline.
 
 = 0.6.4 =
 * Memoize merged settings and schema defaults.

@@ -803,8 +803,13 @@ class TranslationHubPage {
 
 		check_admin_referer( PostTranslationMetaBox::CREATE_NONCE );
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified above.
-		$raw     = isset( $_POST[ self::SELECTION_FIELD ] ) && is_array( $_POST[ self::SELECTION_FIELD ] ) ? wp_unslash( $_POST[ self::SELECTION_FIELD ] ) : array();
+		$raw = isset( $_POST[ self::SELECTION_FIELD ] ) && is_array( $_POST[ self::SELECTION_FIELD ] ) ? array_map(
+			static function ( $value ) {
+				return is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+			},
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the bulk nonce is verified above; each scalar checkbox value is sanitized before parse_selection() validates its id and language.
+			wp_unslash( $_POST[ self::SELECTION_FIELD ] )
+		) : array();
 		$user_id = get_current_user_id();
 		$pairs   = array();
 

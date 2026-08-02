@@ -65,6 +65,10 @@ class DefaultLanguageAssignmentAbilities {
 						'default'     => true,
 						'description' => __( 'Preview without writing (default true).', 'wakalang' ),
 					),
+					'limit'   => array(
+						'type'        => 'integer',
+						'description' => __( 'Maximum published items to assign in this call (ignored when dry_run is true). Defaults to a limit that keeps one call within a request; call the ability again to continue a larger backlog (already-assigned items are skipped automatically).', 'wakalang' ),
+					),
 				),
 				'additionalProperties' => false,
 			),
@@ -76,7 +80,11 @@ class DefaultLanguageAssignmentAbilities {
 				$input   = is_array( $input ) ? $input : array();
 				$dry_run = ! isset( $input['dry_run'] ) || ! empty( $input['dry_run'] );
 
-				return $dry_run ? $service->preview() : $service->assign();
+				if ( $dry_run ) {
+					return $service->preview();
+				}
+
+				return isset( $input['limit'] ) ? $service->assign( (int) $input['limit'] ) : $service->assign();
 			},
 			'meta'                => array(
 				'show_in_rest' => true,
@@ -97,6 +105,7 @@ class DefaultLanguageAssignmentAbilities {
 			'assigned'         => array( 'type' => 'integer' ),
 			'skipped'          => array( 'type' => 'integer' ),
 			'failed'           => array( 'type' => 'integer' ),
+			'remaining'        => array( 'type' => 'integer' ),
 			'post_types'       => array( 'type' => 'array' ),
 		);
 	}

@@ -39,8 +39,8 @@ class PluginLinks {
 	/**
 	 * Prepend a "Settings" link to the plugin's action links.
 	 *
-	 * @param array $links Existing action links.
-	 * @return array
+	 * @param array<int,string> $links Existing action links.
+	 * @return array<int,string>
 	 */
 	public function add_action_links( $links ) {
 		$settings = sprintf(
@@ -64,10 +64,10 @@ class PluginLinks {
 	 * installs (or slugs not yet mirrored by the wp.org API), where core adds
 	 * neither.
 	 *
-	 * @param array  $meta        Existing row-meta links.
-	 * @param string $plugin_file Plugin file the row meta is rendered for.
-	 * @param array  $plugin_data Plugin data, including the wp.org `slug` when known.
-	 * @return array
+	 * @param array<int,mixed>    $meta Existing row-meta links.
+	 * @param string              $plugin_file Plugin file the row meta is rendered for.
+	 * @param array<string,mixed> $plugin_data Plugin data, including the wp.org `slug` when known.
+	 * @return array<int,mixed>
 	 */
 	public function add_row_meta( $meta, $plugin_file, $plugin_data = array() ) {
 		if ( $this->plugin_basename() !== $plugin_file ) {

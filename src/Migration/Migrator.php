@@ -8,6 +8,7 @@
 namespace WakaLang\Migration;
 
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -82,12 +83,36 @@ class Migrator {
 	/**
 	 * Walk the source once, projecting (dry run) or applying (execute) the import.
 	 *
+	 * The write path (used by both a direct `migrate()` call and, via
+	 * {@see \WakaLang\Migration\RelationshipTransfer}, a relationship import)
+	 * can link many objects in one run; invalidation for the whole run is
+	 * deferred to a single bump ({@see PostsCacheInvalidator::defer()}) instead
+	 * of one per linked object (issue #434). A dry run performs no writes, so
+	 * deferring it is a harmless no-op.
+	 *
 	 * @param MigrationSource     $source  Source to read.
 	 * @param array<string,mixed> $opts    Options.
 	 * @param bool                $execute Whether to write.
 	 * @return array<string,mixed>
 	 */
 	private function run( MigrationSource $source, array $opts, $execute ) {
+		return PostsCacheInvalidator::defer(
+			function () use ( $source, $opts, $execute ) {
+				return $this->run_deferred( $source, $opts, $execute );
+			}
+		);
+	}
+
+	/**
+	 * The actual walk behind {@see run()}, split out so the deferred-invalidation
+	 * wrapper stays a thin, single-purpose scope.
+	 *
+	 * @param MigrationSource     $source  Source to read.
+	 * @param array<string,mixed> $opts    Options.
+	 * @param bool                $execute Whether to write.
+	 * @return array<string,mixed>
+	 */
+	private function run_deferred( MigrationSource $source, array $opts, $execute ) {
 		$import_languages = ! isset( $opts['import_languages'] ) || (bool) $opts['import_languages'];
 		$limit            = isset( $opts['limit'] ) ? max( 0, (int) $opts['limit'] ) : self::DEFAULT_LIMIT;
 

@@ -71,7 +71,7 @@ class LanguageSwitcherBlock {
 	 * @return string
 	 */
 	public function render( $attributes ) {
-		return wp_kses(
+		$rendered = wp_kses(
 			$this->switcher->render(
 				array(
 					'show'         => isset( $attributes['show'] ) ? $attributes['show'] : 'native',
@@ -83,5 +83,18 @@ class LanguageSwitcherBlock {
 			),
 			LanguageSwitcher::allowed_html()
 		);
+
+		// Core style supports are emitted through the block wrapper. Keep the
+		// fallback for older WordPress versions and the vendor-free test stubs.
+		if ( ! function_exists( 'get_block_wrapper_attributes' ) ) {
+			return $rendered;
+		}
+
+		$wrapper_attributes = (string) get_block_wrapper_attributes();
+		if ( '' === $wrapper_attributes ) {
+			return $rendered;
+		}
+
+		return '<div ' . $wrapper_attributes . '>' . $rendered . '</div>';
 	}
 }

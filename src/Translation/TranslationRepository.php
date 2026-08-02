@@ -304,36 +304,21 @@ class TranslationRepository {
 	/**
 	 * All links sharing a group id.
 	 *
+	 * Delegates to {@see find_for_groups()} (issue #433) so the two methods
+	 * share one query/cache implementation instead of duplicating it: a lone
+	 * `translations_in_group()` call still costs a single query, while a
+	 * caller that needs several groups can call `find_for_groups()` directly
+	 * to batch them into one `IN (...)` query instead of calling this once per
+	 * group.
+	 *
 	 * @param string $group_id Group id.
 	 * @return TranslationLink[]
 	 */
 	public function translations_in_group( $group_id ) {
 		$group_id = (string) $group_id;
-		$key      = $this->group_cache_key( $group_id );
+		$groups   = $this->find_for_groups( array( $group_id ) );
 
-		$cached = wp_cache_get( $key, self::CACHE_GROUP );
-		if ( is_array( $cached ) ) {
-			return $this->links_from_rows( $cached );
-		}
-
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; name is a trusted constant; cached above.
-		$rows = $this->select(
-			$this->wpdb->prepare(
-				"SELECT * FROM {$this->table} WHERE group_id = %s ORDER BY language_code ASC",
-				$group_id
-			)
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-
-		// get_results( …, ARRAY_A ) already yields associative-array rows, so the
-		// cache stores them as-is; links_from_rows() casts each row defensively.
-		// Only cache a successful query's result — see find_for_objects()
-		// (issue #446).
-		if ( $this->last_query_ok() ) {
-			wp_cache_set( $key, $rows, self::CACHE_GROUP );
-		}
-
-		return $this->links_from_rows( $rows );
+		return isset( $groups[ $group_id ] ) ? $groups[ $group_id ] : array();
 	}
 
 	/**

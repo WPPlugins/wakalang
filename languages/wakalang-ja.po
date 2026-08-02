@@ -99,6 +99,10 @@ msgstr ""
 msgid "Preview without writing (default true)."
 msgstr "書き込まずにプレビューします（既定: true）。"
 
+#: src/Abilities/DefaultLanguageAssignmentAbilities.php:70
+msgid "Maximum published items to assign in this call (ignored when dry_run is true). Defaults to a limit that keeps one call within a request; call the ability again to continue a larger backlog (already-assigned items are skipped automatically)."
+msgstr "この呼び出しで割り当てる公開済みアイテムの最大件数（dry_run が true の場合は無視されます）。既定値は1回の呼び出しがリクエスト内に収まる上限です。バックログがそれより大きい場合は、この能力を再度呼び出すことで続きから処理できます（割り当て済みのアイテムは自動的にスキップされます）。"
+
 #: src/Abilities/DiagnosticsAbilities.php:78
 msgid "Diagnose multilingual health"
 msgstr "多言語の健全性を診断"
@@ -2120,6 +2124,12 @@ msgstr "%1$d 件の公開済み項目が未割り当てで、%2$s としてタ�
 msgid "%1$s: %2$d"
 msgstr "%1$s: %2$d"
 
+#. translators: %d: maximum items assigned per click.
+#: src/Admin/ToolsPage.php:1115
+#, php-format
+msgid "This assigns up to %d item(s) per click; run it again to work through the rest of a larger backlog."
+msgstr "1回のクリックで最大 %d 件まで割り当てます。バックログがそれより大きい場合は、再度実行して残りを処理してください。"
+
 #: src/Admin/ToolsPage.php:592
 msgid "Assign default language"
 msgstr "デフォルト言語を割り当てる"
@@ -2254,6 +2264,12 @@ msgstr "移行前のバックアップから設定と言語レジストリを復
 #: src/Admin/ToolsPage.php:935
 msgid "Restore failed: no pre-cutover backup was found."
 msgstr "復元に失敗しました: 移行前のバックアップが見つかりませんでした。"
+
+#. translators: 1: assigned count, 2: skipped count, 3: failed count, 4: count left for a further run.
+#: src/Admin/ToolsPage.php:1512
+#, php-format
+msgid "Default-language assignment: assigned %1$d, skipped %2$d, failed %3$d. %4$d item(s) remain — run the assignment again to continue."
+msgstr "デフォルト言語の割り当て: %1$d 件割り当て、%2$d 件スキップ、%3$d 件失敗しました。%4$d 件が残っています — 続けるには再度実行してください。"
 
 #. translators: 1: assigned count, 2: skipped count, 3: failed count.
 #: src/Admin/ToolsPage.php:938

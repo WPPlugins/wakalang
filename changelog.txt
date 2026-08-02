@@ -6,6 +6,14 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.5] - 2026-08-02
+### Added
+- Cap default-language assignment to a bounded batch per call.
+### Changed
+- Batch translation group lookups in the post list table.
+### Fixed
+- Restore quality threshold baseline.
+
 ## [0.6.4] - 2026-07-31
 ### Changed
 - Memoize merged settings and schema defaults.

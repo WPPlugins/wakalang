@@ -23,6 +23,29 @@ defined( 'ABSPATH' ) || exit;
 class PostsCacheInvalidator {
 
 	/**
+	 * Re-entrancy depth of an active {@see defer()} scope. While this is above
+	 * zero, {@see bump()} records that a bump is owed instead of performing it.
+	 *
+	 * @var int
+	 */
+	private static $suspended = 0;
+
+	/**
+	 * Whether a bump was suppressed during the current defer() scope and still
+	 * needs to be replayed once the outermost scope ends.
+	 *
+	 * @var bool
+	 */
+	private static $pending = false;
+
+	/**
+	 * Whether the {@see shutdown_fallback()} safety net is registered.
+	 *
+	 * @var bool
+	 */
+	private static $shutdown_fallback_registered = false;
+
+	/**
 	 * Hook into translation-group changes.
 	 *
 	 * @return void
@@ -34,6 +57,10 @@ class PostsCacheInvalidator {
 	/**
 	 * Invalidate cached posts queries.
 	 *
+	 * Deferred (not performed) while a {@see defer()} scope is active, so a
+	 * batch of writes bumps the shared marker at most once instead of once per
+	 * write (issue #434).
+	 *
 	 * @param string $group_id   Group id (unused; the whole posts group is bumped).
 	 * @param int[]  $object_ids Object ids in the group (unused).
 	 * @return void
@@ -41,6 +68,79 @@ class PostsCacheInvalidator {
 	public function bump( $group_id = '', $object_ids = array() ) {
 		unset( $group_id, $object_ids );
 
+		if ( self::$suspended > 0 ) {
+			self::$pending = true;
+			return;
+		}
+
 		wp_cache_set_last_changed( 'posts' );
+	}
+
+	/**
+	 * Run a batch of translation-group writes with invalidation deferred to a
+	 * single bump at the end, instead of once per write (issue #434) — the
+	 * bulk default-language assignment, the Polylang/WPML migrator, and the
+	 * translation-relationship import each write many links in one request.
+	 *
+	 * Re-entrant: a nested defer() call (a batch writer that itself calls
+	 * another batch writer, e.g. the relationship importer delegating to the
+	 * migrator) flattens to the outermost scope, so the whole operation still
+	 * bumps at most once. Never bumps at all when the batch made no writes.
+	 *
+	 * A PHP fatal error (e.g. the request's own execution-time limit — the
+	 * exact failure mode this defer() exists to make less likely, on a host
+	 * where the chunk limit is still too large) does not run `finally`, so a
+	 * {@see shutdown_fallback()} safety net is armed for the life of the
+	 * process: if the batch never reaches its own `finally`, the still-pending
+	 * bump still lands when PHP shuts down instead of silently never
+	 * happening. A normal return or a caught/rethrown exception is handled by
+	 * `finally` alone; the shutdown function then finds nothing pending.
+	 *
+	 * @param callable $batch Batch of writes to run with invalidation deferred.
+	 * @return mixed $batch's return value.
+	 */
+	public static function defer( callable $batch ) {
+		self::arm_shutdown_fallback();
+
+		++self::$suspended;
+
+		try {
+			return $batch();
+		} finally {
+			--self::$suspended;
+
+			if ( 0 === self::$suspended && self::$pending ) {
+				self::$pending = false;
+				wp_cache_set_last_changed( 'posts' );
+			}
+		}
+	}
+
+	/**
+	 * Register the shutdown-time fallback bump once per process.
+	 *
+	 * @return void
+	 */
+	private static function arm_shutdown_fallback() {
+		if ( self::$shutdown_fallback_registered ) {
+			return;
+		}
+
+		self::$shutdown_fallback_registered = true;
+		register_shutdown_function( array( __CLASS__, 'flush_on_shutdown' ) );
+	}
+
+	/**
+	 * Replay a bump left pending by a defer() scope that never reached its own
+	 * `finally` (a fatal error mid-batch). A no-op on a normal shutdown, since
+	 * `finally` will already have cleared `$pending`.
+	 *
+	 * @return void
+	 */
+	public static function flush_on_shutdown() {
+		if ( self::$pending ) {
+			self::$pending = false;
+			wp_cache_set_last_changed( 'posts' );
+		}
 	}
 }

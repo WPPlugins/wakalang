@@ -237,10 +237,10 @@ class TranslationPermissionService {
 	 * `map_meta_cap` filter: narrow a guarded meta capability to the acting
 	 * user's assigned-language allow-list.
 	 *
-	 * @param string[] $caps    Capabilities core has already resolved.
-	 * @param string   $cap     The meta capability being checked.
-	 * @param int      $user_id Acting user id.
-	 * @param array    $args    Meta-cap args; `$args[0]` is the post id for every
+	 * @param string[]         $caps    Capabilities core has already resolved.
+	 * @param string           $cap     The meta capability being checked.
+	 * @param int              $user_id Acting user id.
+	 * @param array<int,mixed> $args Meta-cap args; `$args[0]` is the post id for every
 	 *                          capability in {@see GUARDED_META_CAPS}.
 	 * @return string[]
 	 */
