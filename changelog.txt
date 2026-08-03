@@ -6,6 +6,10 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.6] - 2026-08-03
+### Changed
+- Speed up the Translation Hub and translation coverage report on large sites.
+
 ## [0.6.5] - 2026-08-02
 ### Added
 - Cap default-language assignment to a bounded batch per call.

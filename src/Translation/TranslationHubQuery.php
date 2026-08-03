@@ -37,6 +37,25 @@ defined( 'ABSPATH' ) || exit;
  * {@see count_query()} and {@see list_query()} share one FROM/JOIN/WHERE core
  * (the {@see CoverageReport} idiom) so the listed rows are exactly the counted
  * rows and pagination never drifts from the total.
+ *
+ * ## Default order and index usage
+ * {@see DEFAULT_ORDERBY} resolves the unsorted default view to `p.ID`, which
+ * scales far better than the prior `post_modified_gmt` default (issue #435).
+ * {@see list_query()} pins this to a `p`-driven join with `STRAIGHT_JOIN`
+ * rather than leaving it to the optimiser: MariaDB's own join-order choice
+ * for the same SQL differs by version (observed: 10.11 already drives from
+ * `p`; 11 prefers the translations table's `language_code` index instead,
+ * which cannot satisfy `p.ID` order and therefore filesorts — the failure
+ * {@see \WakaLang\Tests\Integration\TranslationHubQueryTest::test_default_order_avoids_a_filesort()}
+ * catches). Forcing the `p`-driven plan is still a real trade-off, not a free
+ * win: a site with very few default-language-linked rows relative to
+ * `wp_posts` (or a narrowing `status`/`language` filter) pays for a scan of
+ * `wp_posts` by primary key up to the LIMIT rather than the cheap indexed
+ * anti-join `status`/`language` filtering otherwise gets — worth reassessing
+ * if a future profiling pass on a real large, sparsely-linked site finds it
+ * wanting. `count_query()` is unaffected (no `ORDER BY`, so no filesort risk),
+ * and an explicit `?orderby=` choice ({@see SORTABLE_COLUMNS}) is unaffected
+ * too (already documented as accepting a filesort).
  */
 class TranslationHubQuery {
 
@@ -76,10 +95,23 @@ class TranslationHubQuery {
 	);
 
 	/**
-	 * Default sort when `orderby`/`order` are absent or invalid — the row's own
-	 * freshness, most-recently-modified first (the table's historical order).
+	 * `orderby` value meaning "no explicit sort requested" — an empty string,
+	 * deliberately not a {@see SORTABLE_COLUMNS} key. {@see order_by_clause()}
+	 * resolves this to `p.ID` (issue #435): `wp_posts` carries no index on
+	 * `post_modified_gmt` or `post_title`, so both {@see SORTABLE_COLUMNS}
+	 * columns need a filesort regardless of scale — acceptable for an explicit,
+	 * infrequent `?orderby=` choice, not for the page every Hub visit loads by
+	 * default. `p.ID` avoids that filesort because {@see list_query()} pins the
+	 * join order to `p` first with `STRAIGHT_JOIN` whenever this default is in
+	 * effect — confirmed via `EXPLAIN` in
+	 * {@see \WakaLang\Tests\Integration\TranslationHubQueryTest::test_default_order_avoids_a_filesort()}.
+	 * Both `SORTABLE_COLUMNS` columns remain explicitly choosable via `?orderby=`;
+	 * only the unsorted default view changes. Keeping this out of
+	 * `SORTABLE_COLUMNS` also keeps the Hub's "Content"/"Updated" column headers
+	 * from claiming to be the active sort on a page that was never actually
+	 * sorted by either.
 	 */
-	const DEFAULT_ORDERBY = 'updated';
+	const DEFAULT_ORDERBY = '';
 	const DEFAULT_ORDER   = 'DESC';
 
 	/**
@@ -159,27 +191,57 @@ class TranslationHubQuery {
 		$window   = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
 		$own      = self::ALIAS_OWN;
 		$order_by = $this->order_by_clause( $filters );
+		// The unsorted default view (order by p.ID) needs the join driven from
+		// `p` — see is_default_orderby() — deterministically, not merely
+		// hoped for from the optimiser (issue #435 follow-up: MariaDB 11's
+		// planner favours driving from the translations table's own
+		// `language_code` index instead, which is ineligible for `p.ID` order
+		// and therefore filesorts; MariaDB 10.11 already picks the `p`-driven
+		// plan unaided). `STRAIGHT_JOIN` only fixes the join order for `p` vs.
+		// the two tables written after it in from_join_where(); it does not
+		// change which index either side uses.
+		$straight = $this->is_default_orderby( $filters ) ? 'STRAIGHT_JOIN ' : '';
 
-		return "SELECT p.ID, p.post_title, p.post_type, p.post_status, p.post_modified_gmt, {$own}.group_id AS wakalang_group_id "
+		return "SELECT {$straight}p.ID, p.post_title, p.post_type, p.post_status, p.post_modified_gmt, {$own}.group_id AS wakalang_group_id "
 			. $core . " ORDER BY {$order_by}" . $window;
+	}
+
+	/**
+	 * Whether the current request is the unsorted default view — `orderby` is
+	 * absent or not a recognised {@see SORTABLE_COLUMNS} key, so
+	 * {@see order_by_clause()} resolves to `p.ID` alone.
+	 *
+	 * @param array<string,mixed> $filters Same shape as {@see count_query()}, plus optional `orderby`.
+	 * @return bool
+	 */
+	private function is_default_orderby( array $filters ) {
+		$requested = isset( $filters['orderby'] ) ? sanitize_key( (string) $filters['orderby'] ) : '';
+
+		return ! isset( self::SORTABLE_COLUMNS[ $requested ] );
 	}
 
 	/**
 	 * The `ORDER BY` fragment for the current sort request, with `p.ID` as a
 	 * stable tiebreaker in the same direction — an allowlisted column
-	 * ({@see SORTABLE_COLUMNS}), never the raw `orderby` value.
+	 * ({@see SORTABLE_COLUMNS}), never the raw `orderby` value. Absent or
+	 * unrecognised `orderby` falls back to `p.ID` alone (see
+	 * {@see DEFAULT_ORDERBY}), not a {@see SORTABLE_COLUMNS} column — the
+	 * unsorted default view must resolve through an index.
 	 *
 	 * @param array<string,mixed> $filters Same shape as {@see count_query()}, plus optional `orderby`/`order`.
 	 * @return string
 	 */
 	private function order_by_clause( array $filters ) {
 		$requested = isset( $filters['orderby'] ) ? sanitize_key( (string) $filters['orderby'] ) : '';
-		$column    = isset( self::SORTABLE_COLUMNS[ $requested ] ) ? self::SORTABLE_COLUMNS[ $requested ] : self::SORTABLE_COLUMNS[ self::DEFAULT_ORDERBY ];
 
 		$requested_order = isset( $filters['order'] ) ? strtoupper( sanitize_key( (string) $filters['order'] ) ) : '';
 		$order           = in_array( $requested_order, array( 'ASC', 'DESC' ), true ) ? $requested_order : self::DEFAULT_ORDER;
 
-		return "{$column} {$order}, p.ID {$order}";
+		if ( ! isset( self::SORTABLE_COLUMNS[ $requested ] ) ) {
+			return "p.ID {$order}";
+		}
+
+		return self::SORTABLE_COLUMNS[ $requested ] . " {$order}, p.ID {$order}";
 	}
 
 	/**

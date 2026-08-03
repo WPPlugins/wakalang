@@ -45,6 +45,24 @@ defined( 'ABSPATH' ) || exit;
  * Table/posts names are interpolated because an identifier cannot be a prepared
  * placeholder; every language value goes through prepare(), and post-type slugs
  * (trusted, WP-registered) through esc_sql().
+ *
+ * ## summary() is memoised per instance
+ * {@see summary()} runs 2 anti-join queries per enabled non-default language
+ * (count + needs-update count) — not cheap on a large site (issue #435). The
+ * Plugin boot wiring shares one instance across a request (passed to both
+ * {@see \WakaLang\Diagnostics\HealthReport} and the Tools screen's coverage
+ * panel), so nothing calling `summary()` a second time on that shared instance
+ * should pay for the anti-joins again — today's two consumers happen never to
+ * both run in the same request (HealthReport only serves the `wakalang/diagnose`
+ * ability and `wp wakalang doctor`; the Tools panel is a distinct admin screen
+ * request), so this is a contract the class upholds for any future or added
+ * caller sharing the instance, not a fix for an observed double-query today. The
+ * result is cached on first call, mirroring
+ * {@see \WakaLang\Diagnostics\MultilingualDoctor::run()}'s own request-scoped
+ * memo. Safe without a cache-invalidation anchor because a `CoverageReport`
+ * instance never outlives the request that built it (no persistent storage, no
+ * static state) and every current consumer only reads it — nothing re-queries
+ * after a write within the same request.
  */
 class CoverageReport {
 
@@ -57,6 +75,13 @@ class CoverageReport {
 	 * SQL alias for the anti-joined target-language sibling.
 	 */
 	const ALIAS_TARGET = 'wakalang_tgt';
+
+	/**
+	 * SQL alias for the translation row in {@see needs_update_core()}. A single
+	 * constant so the definition ({@see needs_update_core()}) and the ORDER BY
+	 * consumer ({@see list_needs_update_for()}) cannot drift out of step.
+	 */
+	const ALIAS_NEEDS_UPDATE = 'wakalang_upd';
 
 	/**
 	 * Object type this report covers. Posts, pages and CPTs all use 'post'.
@@ -95,6 +120,14 @@ class CoverageReport {
 	 * @var string|null
 	 */
 	private $post_types_in;
+
+	/**
+	 * Memoised {@see summary()} result (stable within a request; see the class
+	 * docblock's "summary() is memoised per instance").
+	 *
+	 * @var array<int,array{language:\WakaLang\Language\Language,count:int,needs_update_count:int}>|null
+	 */
+	private $summary_cache;
 
 	/**
 	 * Constructor.
@@ -172,14 +205,14 @@ class CoverageReport {
 	 * @return int
 	 */
 	public function count_needs_update_for( $target_language ) {
-		$sql = $this->needs_update_query( $target_language, true, self::PER_PAGE, 0 );
+		$core = $this->needs_update_core( $target_language );
 
-		if ( '' === $sql ) {
+		if ( '' === $core ) {
 			return 0;
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_query(); maintenance-only report.
-		return (int) $this->wpdb->get_var( $sql );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_core(); maintenance-only report.
+		return (int) $this->wpdb->get_var( 'SELECT COUNT(*) ' . $core );
 	}
 
 	/**
@@ -212,13 +245,16 @@ class CoverageReport {
 	 * @return array<int,array<string,mixed>> Rows of { ID, post_title }.
 	 */
 	public function list_needs_update_for( $target_language, $limit, $offset ) {
-		$sql = $this->needs_update_query( $target_language, false, $limit, $offset );
+		$core = $this->needs_update_core( $target_language );
 
-		if ( '' === $sql ) {
+		if ( '' === $core ) {
 			return array();
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_query(); maintenance-only report.
+		$window = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
+		$sql    = 'SELECT p.ID, p.post_title ' . $core . ' ORDER BY ' . self::ALIAS_NEEDS_UPDATE . '.needs_update_since DESC, p.ID DESC' . $window;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_core(); maintenance-only report.
 		$rows = $this->wpdb->get_results( $sql, ARRAY_A );
 
 		return is_array( $rows ) ? $rows : array();
@@ -230,6 +266,10 @@ class CoverageReport {
 	 * @return array<int,array{language:\WakaLang\Language\Language,count:int,needs_update_count:int}>
 	 */
 	public function summary() {
+		if ( null !== $this->summary_cache ) {
+			return $this->summary_cache;
+		}
+
 		$default = $this->languages->default_code();
 		$summary = array();
 
@@ -245,19 +285,19 @@ class CoverageReport {
 			);
 		}
 
+		$this->summary_cache = $summary;
+
 		return $summary;
 	}
 
 	/**
-	 * SQL for the "needs update" count/list.
+	 * The shared FROM/JOIN/WHERE core for the "needs update" count and list
+	 * (mirrors {@see from_join_where()}'s COUNT/enumeration split).
 	 *
 	 * @param string $target_language Target language code.
-	 * @param bool   $count           Whether to return COUNT(*) instead of rows.
-	 * @param int    $limit           Page size.
-	 * @param int    $offset          Row offset.
-	 * @return string Prepared SQL, or '' when unusable.
+	 * @return string Prepared SQL beginning with 'FROM ', or '' when unusable.
 	 */
-	private function needs_update_query( $target_language, $count, $limit, $offset ) {
+	private function needs_update_core( $target_language ) {
 		$target = (string) $target_language;
 
 		if ( '' === $target || $target === $this->languages->default_code() || ! $this->languages->is_valid_code( $target ) ) {
@@ -265,26 +305,19 @@ class CoverageReport {
 		}
 
 		$posts   = (string) $this->wpdb->posts;
+		$upd     = self::ALIAS_NEEDS_UPDATE;
 		$type    = self::OBJECT_TYPE;
 		$type_in = $this->public_post_types_in();
 
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- identifiers are trusted; language value is prepared below.
 		$core = "FROM {$posts} p"
-			. " INNER JOIN {$this->table} tr ON ( tr.object_id = p.ID AND tr.object_type = '{$type}' )"
+			. " INNER JOIN {$this->table} {$upd} ON ( {$upd}.object_id = p.ID AND {$upd}.object_type = '{$type}' )"
 			. " WHERE p.post_status = 'publish' AND p.post_type IN ( {$type_in} )"
-			. ' AND tr.language_code = %s AND tr.needs_update = 1';
+			. " AND {$upd}.language_code = %s AND {$upd}.needs_update = 1";
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared here; only identifiers were interpolated above.
-		$core = $this->wpdb->prepare( $core, $target );
-
-		if ( $count ) {
-			return 'SELECT COUNT(*) ' . $core;
-		}
-
-		$window = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
-
-		return 'SELECT p.ID, p.post_title ' . $core . ' ORDER BY tr.needs_update_since DESC, p.ID DESC' . $window;
+		return $this->wpdb->prepare( $core, $target );
 	}
 
 	/**
