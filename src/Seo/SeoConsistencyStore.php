@@ -10,17 +10,18 @@ namespace WakaLang\Seo;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The read/write seam between the front-end {@see SeoConsistencyProbe} (which
- * observes each language's real SEO output) and the admin-side
+ * The read/write seam between {@see SeoConsistencyObserver} (which records each
+ * language's real SEO output) and the admin-side
  * {@see \WakaLang\Diagnostics\Checks\SeoConsistencyCheck} (which reports it),
  * for issue #289.
  *
- * State lives in a single **autoloaded** option keyed by language code, so the
- * front-end freshness check (run on every request via {@see self::page_is_fresh()})
- * reads it from the bulk `alloptions` load rather than issuing a per-request DB
- * query — the dominant recurring cost of the feature on sites without a
- * persistent object cache (PRODUCT_SPEC §14.4). The payload is small and bounded
- * (one entry per enabled language). The probe re-observes a language at most once
+ * State lives in a single **non-autoloaded** option keyed by language code. It
+ * was autoloaded while the front end checked freshness on every request; since
+ * issue #436 moved both the freshness check and the write into the admin
+ * (see {@see \WakaLang\Admin\SeoConsistencyScanController}), every reader is a
+ * diagnostic screen, so paying for it in the bulk `alloptions` load of every
+ * front-end request — and invalidating that cache site-wide on each write —
+ * bought nothing (PRODUCT_SPEC §14.4). A language is re-observed at most once
  * per {@see self::REFRESH_TTL}.
  */
 class SeoConsistencyStore {
@@ -72,6 +73,9 @@ class SeoConsistencyStore {
 			'issues'      => array_values( $issues ),
 		);
 
-		update_option( self::OPTION, $result, true );
+		// Explicit `false`: WordPress writes the autoload flag alongside a changed
+		// value, so an install that still carries the old autoloaded row is
+		// migrated by the first observation recorded after the upgrade.
+		update_option( self::OPTION, $result, false );
 	}
 }

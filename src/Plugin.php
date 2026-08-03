@@ -325,24 +325,15 @@ class Plugin {
 		$static_front_page = new StaticFrontPageCoverage( $translation_resolver, $this->repository );
 		$health            = new Diagnostics\HealthReport( $coverage, $orphans, $this->repository, $static_front_page );
 
-		// SEO output consistency diagnostic (issue #289): a front-end probe observes
-		// the page's real canonical / OG / Twitter / Schema output (output-buffering
-		// wp_head — no external request) and records, per language, whether it matches
-		// the current language into a store the Doctor's SEO check reads. Registered on
-		// wp_head; self-guards to the front end and re-observes each language at most
-		// once per interval.
-		// Registered on template_redirect (not the init + self-guard convention the
-		// sibling front-end filters use) because the probe only ever runs on the
-		// front end and template_redirect is the earliest front-end-only hook that
-		// still precedes wp_head, where it installs its capture.
-		$seo_store = new Seo\SeoConsistencyStore();
-		add_action(
-			'template_redirect',
-			array(
-				new Seo\SeoConsistencyProbe( $this->context, $this->repository, $builder, $seo_store ),
-				'register',
-			)
-		);
+		// SEO output consistency diagnostic (issue #289): records, per language,
+		// whether the real canonical / OG / Twitter / Schema output of that
+		// language's front-end page matches the language, into a store the Doctor's
+		// SEO check reads. Nothing here runs on a front-end request — since issue
+		// #436 the head is fetched same-origin by the administrator's own browser
+		// while they look at a screen that shows the diagnostic, and recorded by
+		// Admin\SeoConsistencyScanController (registered in the admin block below).
+		$seo_store    = new Seo\SeoConsistencyStore();
+		$seo_observer = new Seo\SeoConsistencyObserver( $this->repository, $builder, $seo_store );
 
 		// Multilingual Doctor (issue #286): the rule engine over the same read-only
 		// sources, shared by the ability, the WP-CLI doctor, the Tools screen and
@@ -534,6 +525,10 @@ class Plugin {
 			// Surface the Multilingual Doctor findings on WordPress Site Health
 			// (issue #286). Admin-only; the filters only fire on the health screen.
 			( new Diagnostics\SiteHealth( $doctor ) )->register();
+
+			// Refresh the SEO consistency observation from the admin (issue #436):
+			// on the two screens that display it, and only for a stale language.
+			( new Admin\SeoConsistencyScanController( $seo_observer ) )->register();
 		}
 	}
 

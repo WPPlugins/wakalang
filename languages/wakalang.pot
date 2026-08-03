@@ -195,6 +195,7 @@ msgid "Add an object to a translation group for a language (creating the group w
 msgstr ""
 
 #: src/Abilities/TranslationAbilities.php:202
+#: src/Admin/SeoConsistencyScanController.php:181
 msgid "Unknown language."
 msgstr ""
 
@@ -2356,7 +2357,7 @@ msgid "SEO output has not been observed yet"
 msgstr ""
 
 #: src/Diagnostics/Checks/SeoConsistencyCheck.php:79
-msgid "Visit your front-end pages in each language so WakaLang can check that canonical, Open Graph, Twitter Card and Schema.org tags match each page language."
+msgid "Open WakaLang → Tools or Site Health in your browser so WakaLang can check that canonical, Open Graph, Twitter Card and Schema.org tags match each page language. Those screens read each language home page and record the result for every surface, including WP-CLI."
 msgstr ""
 
 #: src/Diagnostics/Checks/SeoConsistencyCheck.php:92
@@ -2996,4 +2997,16 @@ msgstr ""
 
 #: src/Integrations/MarkdownRendererIntegration.php:382
 msgid "Match the hide-default-prefix setting in both plugins."
+msgstr ""
+
+#: src/Admin/SeoConsistencyScanController.php:156
+msgid "You are not allowed to run this scan."
+msgstr ""
+
+#: src/Admin/SeoConsistencyScanController.php:170
+msgid "The page head was too large to analyse."
+msgstr ""
+
+#: src/Admin/SeoConsistencyScanController.php:177
+msgid "The page head was empty."
 msgstr ""

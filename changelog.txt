@@ -6,6 +6,12 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.7] - 2026-08-04
+### Changed
+- Move SEO consistency observation off front-end requests.
+### Fixed
+- Reject a redirected or empty head in the consistency scan.
+
 ## [0.6.6] - 2026-08-03
 ### Changed
 - Speed up the Translation Hub and translation coverage report on large sites.

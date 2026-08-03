@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * WakaLang emits no canonical / Open Graph / Twitter Card / Schema.org tags of
  * its own — those come from WordPress core or an SEO plugin. This check performs
  * no I/O; it reads the last front-end observation recorded by
- * {@see \WakaLang\Seo\SeoConsistencyProbe} in the {@see SeoConsistencyStore}, so
+ * {@see \WakaLang\Seo\SeoConsistencyObserver} in the {@see SeoConsistencyStore}, so
  * it stays read-only and bounded (one option read) and every surface — the Tools
  * panel, WP-CLI, the ability and Site Health — reports the same observation.
  *
@@ -76,7 +76,7 @@ class SeoConsistencyCheck extends AbstractCheck {
 				$this->recommended(
 					'not_observed',
 					__( 'SEO output has not been observed yet', 'wakalang' ),
-					__( 'Visit your front-end pages in each language so WakaLang can check that canonical, Open Graph, Twitter Card and Schema.org tags match each page language.', 'wakalang' )
+					__( 'Open WakaLang → Tools or Site Health in your browser so WakaLang can check that canonical, Open Graph, Twitter Card and Schema.org tags match each page language. Those screens read each language home page and record the result for every surface, including WP-CLI.', 'wakalang' )
 				),
 			);
 		}

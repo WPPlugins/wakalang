@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.6.6
+Stable tag: 0.6.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,10 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.7 =
+* Move SEO consistency observation off front-end requests.
+* Reject a redirected or empty head in the consistency scan.
 
 = 0.6.6 =
 * Speed up the Translation Hub and translation coverage report on large sites.

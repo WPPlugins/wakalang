@@ -227,6 +227,7 @@ msgid ""
 msgstr "オブジェクトをある言語の翻訳グループに追加します（グループが指定されていない場合は新規作成します）。"
 
 #: src/Abilities/TranslationAbilities.php:202
+#: src/Admin/SeoConsistencyScanController.php:181
 msgid "Unknown language."
 msgstr "不明な言語です。"
 
@@ -2665,12 +2666,15 @@ msgstr "SEO 出力はまだ観測されていません"
 
 #: src/Diagnostics/Checks/SeoConsistencyCheck.php:79
 msgid ""
-"Visit your front-end pages in each language so WakaLang can check that "
-"canonical, Open Graph, Twitter Card and Schema.org tags match each page "
-"language."
+"Open WakaLang → Tools or Site Health in your browser so WakaLang can check "
+"that canonical, Open Graph, Twitter Card and Schema.org tags match each page "
+"language. Those screens read each language home page and record the result "
+"for every surface, including WP-CLI."
 msgstr ""
-"各言語のフロントエンドページにアクセスすると、WakaLang が canonical、Open Graph、Twitter "
-"Card、Schema.org タグが各ページの言語と一致しているかを確認できます。"
+"ブラウザーで WakaLang → Tools または Site Health を開くと、WakaLang が "
+"canonical、Open Graph、Twitter Card、Schema.org タグが各ページの言語と一致して"
+"いるかを確認します。これらの画面が各言語のホームページを読み取り、結果は "
+"WP-CLI を含むすべての経路へ記録されます。"
 
 #: src/Diagnostics/Checks/SeoConsistencyCheck.php:92
 msgid "SEO output matches each page language"
@@ -3490,3 +3494,15 @@ msgstr "両方のプラグインでデフォルト言語のプレフィックス
 #~ "Choose header or footer to show the switcher in the site layout instead of "
 #~ "placing it inside post content."
 #~ msgstr "投稿本文内ではなくサイトレイアウトにスイッチャーを表示するには、ヘッダーまたはフッターを選択します。"
+
+#: src/Admin/SeoConsistencyScanController.php:156
+msgid "You are not allowed to run this scan."
+msgstr "このスキャンを実行する権限がありません。"
+
+#: src/Admin/SeoConsistencyScanController.php:170
+msgid "The page head was too large to analyse."
+msgstr "ページの head が大きすぎるため解析できませんでした。"
+
+#: src/Admin/SeoConsistencyScanController.php:177
+msgid "The page head was empty."
+msgstr "ページの head が空でした。"

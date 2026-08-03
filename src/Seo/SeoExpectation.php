@@ -112,7 +112,7 @@ class SeoExpectation {
 
 	/**
 	 * The first path segment of a URL ('' for a bare root), used to classify the
-	 * URL's language prefix. Shared with {@see SeoConsistencyProbe::prefix_map()}
+	 * URL's language prefix. Shared with {@see SeoConsistencyObserver::prefix_map()}
 	 * so both build the segment key the same way.
 	 *
 	 * @param string $url URL (absolute or relative).

@@ -49,7 +49,7 @@ class DoctorFactory {
 	 * @param StaticFrontPageCoverage $static_front_page Static front/posts page coverage.
 	 * @param MenuLocations           $menu_locations    Classic menu-location assignments.
 	 * @param NavigationRefs          $navigation_refs   Block-navigation assignments.
-	 * @param SeoConsistencyStore     $seo_store         Front-end SEO observation store (read only).
+	 * @param SeoConsistencyStore     $seo_store         SEO output observation store (read only).
 	 * @return MultilingualDoctor
 	 */
 	public static function create( \wpdb $wpdb, LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store ) {
