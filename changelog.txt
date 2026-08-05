@@ -6,6 +6,14 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.8] - 2026-08-05
+### Added
+- Add translationGroupId field and own i18n catalog.
+### Fixed
+- Bump minimum Free version to 0.3.1 for TranslationGraphBuilder.
+- Suppress nonce-verification false positives in Pro admin pages.
+- Guard adapter package against Pro declarations.
+
 ## [0.6.7] - 2026-08-04
 ### Changed
 - Move SEO consistency observation off front-end requests.
@@ -70,9 +78,10 @@ All notable changes to WakaLang are documented here. The format is based on
 ## [0.3.1] - 2026-07-20
 ### Added
 - Add per-block language scope override to Query Loop.
-- Add WPGraphQL companion adapter for translation graph.
+- Add the WPGraphQL companion adapter for the translation graph. It is a
+  separate free plugin for sites running WPGraphQL, not part of this plugin —
+  download it from https://github.com/my-biz-dev/wakalang/releases
 - Add per-language translation permission model.
-- Add Cloudflare translation Worker package (Issue #334).
 - Add WordPress Playground Live Preview blueprint.
 - Add frontend performance benchmark harness.
 ### Documentation

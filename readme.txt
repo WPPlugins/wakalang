@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 0.6.7
+Stable tag: 0.6.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -128,7 +128,7 @@ Adds site-to-site export and import of translation relationships, so language as
 Adds an opt-in notice on 404 pages linking to an existing translation of the requested path. Off by default; nothing changes until you enable it.
 
 = 0.3.1 =
-Adds a per-block language scope for the Query Loop block, a WPGraphQL companion adapter, and a per-language translation permission model. Existing behaviour is unchanged.
+Adds a per-block language scope for the Query Loop block and a per-language translation permission model. Existing behaviour is unchanged.
 
 = 0.3.0 =
 Adds the declarative content schema for translation drafts. hreflang x-default now derives from the current page's default-language URL when x_default_url is left empty; sites that set x_default_url keep the previous behaviour.
@@ -137,6 +137,12 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.8 =
+* Add translationGroupId field and own i18n catalog.
+* Bump minimum Free version to 0.3.1 for TranslationGraphBuilder.
+* Suppress nonce-verification false positives in Pro admin pages.
+* Guard adapter package against Pro declarations.
 
 = 0.6.7 =
 * Move SEO consistency observation off front-end requests.
@@ -177,9 +183,8 @@ Maintenance update for the plugin details link.
 
 = 0.3.1 =
 * Add per-block language scope override to Query Loop.
-* Add WPGraphQL companion adapter for translation graph.
+* Add the WPGraphQL companion adapter for the translation graph. It is a separate free plugin for sites running WPGraphQL, not part of this plugin — download it from https://github.com/my-biz-dev/wakalang/releases
 * Add per-language translation permission model.
-* Add Cloudflare translation Worker package (Issue #334).
 * Add WordPress Playground Live Preview blueprint.
 * Add frontend performance benchmark harness.
 * Pin Free AI translation spike findings for Cloudflare Workers AI.

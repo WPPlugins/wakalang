@@ -1113,7 +1113,7 @@ class ToolsPage {
 				printf(
 					/* translators: %d: maximum items assigned per click. */
 					esc_html__( 'This assigns up to %d item(s) per click; run it again to work through the rest of a larger backlog.', 'wakalang' ),
-					DefaultLanguageAssignmentService::DEFAULT_LIMIT
+					(int) DefaultLanguageAssignmentService::DEFAULT_LIMIT
 				);
 				?>
 			</p>
