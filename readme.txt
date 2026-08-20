@@ -2,9 +2,9 @@
 Contributors: noricku, wakalab
 Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.13
+Stable tag: 0.6.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -137,6 +137,11 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.14 =
+* Prevent WP 7.1 handle_404 false positive on sitemap requests.
+* Send 200 explicitly and tighten pre_handle_404 test coverage.
+* Declare WordPress 7.1 compatibility.
 
 = 0.6.10 =
 * Add bulk approve/reject to Translation Review queue.

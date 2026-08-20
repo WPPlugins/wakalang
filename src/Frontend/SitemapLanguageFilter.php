@@ -32,8 +32,10 @@ defined( 'ABSPATH' ) || exit;
  * `REQUEST_URI`), exactly as {@see QueryLanguageFilter} does — never from a query
  * var. The same localized `home_url()` makes `WP_Sitemaps_Provider::get_sitemap_url()`
  * emit `/en/…` sub-sitemap loc URLs, and `get_permalink()` (via {@see LinkFilter})
- * emits `/en/…` entry URLs. This class adds only the *content* half: restricting
- * which posts/terms each language's sitemap lists.
+ * emits `/en/…` entry URLs. Most of this class is the *content* half: restricting
+ * which posts/terms each language's sitemap lists. {@see prevent_sitemap_404()}
+ * is the one piece that is not language-specific at all — it keeps a sitemap
+ * request out of a core 404 misdetection regardless of language or prefix.
  *
  * ## How the providers are filtered
  * Core builds each provider's url-list with a `WP_Query` (posts) / `get_terms()`
@@ -108,14 +110,17 @@ class SitemapLanguageFilter {
 	}
 
 	/**
-	 * Register the sitemap query-arg filters (front-end requests only).
+	 * Register the sitemap query-arg filters, and the `pre_handle_404` 404
+	 * guard, front-end requests only.
 	 *
 	 * Guards only on the request type here (sitemaps are a front-end render, never
 	 * admin/AJAX/cron/REST). The enable flag is read *per request* in the arg
 	 * filters below — not here — because {@see register()} runs once on `init`,
 	 * before the languages option is read on a real site and before a settings
 	 * toggle would otherwise need a re-init to take effect. This mirrors
-	 * {@see QueryLanguageFilter::register()}.
+	 * {@see QueryLanguageFilter::register()}. {@see prevent_sitemap_404()} is
+	 * registered unconditionally here (not gated on the query-filter enable flag)
+	 * since it fixes route/status correctness, not sitemap content.
 	 *
 	 * @return void
 	 */
@@ -127,6 +132,63 @@ class SitemapLanguageFilter {
 		add_filter( 'wp_sitemaps_post_types', array( $this, 'filter_post_types' ) );
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_posts_query_args' ), 10, 2 );
 		add_filter( 'wp_sitemaps_taxonomies_query_args', array( $this, 'filter_taxonomies_query_args' ), 10, 2 );
+		add_filter( 'pre_handle_404', array( $this, 'prevent_sitemap_404' ), 10, 2 );
+	}
+
+	/**
+	 * Keep a core sitemap/stylesheet request out of `WP::handle_404()`'s
+	 * fallback 404.
+	 *
+	 * Through WP 7.0, `WP_Query::parse_query()` had no concept of a sitemap
+	 * request: none of is_singular/is_archive/is_search/is_feed matched one, so
+	 * it fell into `is_home`, the catch-all "nothing else matched" default —
+	 * which `WP::handle_404()`'s own bail-out list happens to also treat as a
+	 * non-404 (`is_home() || is_search() || is_feed()`). That was never a
+	 * deliberate "sitemaps are the home page" contract; it was an accident of
+	 * `is_home`'s fallback position that `handle_404()` incidentally rode on.
+	 *
+	 * WordPress 7.1 added a dedicated `WP_Query::$is_sitemap` flag and
+	 * correctly excludes it from the `is_home` fallback, but `handle_404()`'s
+	 * bail-out list was not updated to check `is_sitemap()` too. A sitemap
+	 * request is now neither is_home nor anything else on that list, so
+	 * `handle_404()` marks it 404 (wrong HTTP status — `WP_Sitemaps::
+	 * render_sitemaps()` on `template_redirect` still renders valid sitemap
+	 * XML afterwards regardless, since it never checks `is_404()`, and neither
+	 * `WP_Sitemaps_Renderer` nor `WP_Sitemaps_Stylesheet` ever re-asserts a
+	 * status code). This restores the pre-7.1 non-404 outcome on every
+	 * supported WordPress version, independent of the `is_home` accident it
+	 * used to depend on. Unconditional on the language query-filter setting —
+	 * this is route/status correctness, not content filtering, and affects a
+	 * plain (unprefixed) sitemap request exactly the same as a language-
+	 * prefixed one. `sitemap-stylesheet` is included alongside `sitemap` even
+	 * though only `sitemap` feeds `WP_Query::$is_sitemap` — the two share the
+	 * same `is_home`-accident history pre-7.1 and the same "bail early" check
+	 * in `render_sitemaps()`, so a `.xsl` request is covered defensively even
+	 * though nothing in core currently 404s it.
+	 *
+	 * Calls `status_header( 200 )` itself before returning, matching exactly
+	 * what `handle_404()`'s own non-404 branch (`else { status_header( 200 ); }`)
+	 * would have done — short-circuiting via `pre_handle_404` skips that branch
+	 * entirely, so without this call nothing would explicitly assert the 200
+	 * status (or fire the `status_header` filter third-party caching/CDN code
+	 * may hook) for a sitemap request on any WordPress version, not only 7.1.
+	 *
+	 * @param bool|mixed $preempt Whether to short-circuit `handle_404()`.
+	 * @param \WP_Query  $query   The main query.
+	 * @return bool|mixed
+	 */
+	public function prevent_sitemap_404( $preempt, $query ) {
+		if ( false !== $preempt ) {
+			return $preempt;
+		}
+
+		if ( empty( $query->get( 'sitemap' ) ) && empty( $query->get( 'sitemap-stylesheet' ) ) ) {
+			return false;
+		}
+
+		status_header( 200 );
+
+		return true;
 	}
 
 	/**
