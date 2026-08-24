@@ -23,6 +23,7 @@ use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Api\ExtensionApi;
 use WakaLang\Blocks\LanguageSwitcherBlock;
 use WakaLang\Blocks\QueryLoopLanguageScopeEditorAssets;
+use WakaLang\Frontend\AdminBarLanguageMenu;
 use WakaLang\Frontend\BlockLinkFilter;
 use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Frontend\HreflangRenderer;
@@ -236,6 +237,12 @@ class Plugin {
 		$this->switcher = new LanguageSwitcher( $this->repository, $this->context, $resolver, $fallback, $redirects, $options );
 		add_action( 'init', array( $this->switcher, 'register' ) );
 		add_action( 'init', array( new LanguageSwitcherBlock( $this->switcher ), 'register' ) );
+
+		// Admin bar language indicator + switcher (Issue #635). Registered
+		// unconditionally (not inside the is_admin() block below) because
+		// admin_bar_menu fires on front-end requests too.
+		$admin_bar_menu = new AdminBarLanguageMenu( $this->repository, $this->context, $resolver, $this->switcher, $this->translations, $options );
+		add_action( 'init', array( $admin_bar_menu, 'register' ) );
 
 		// hreflang alternate links in wp_head.
 		( new HreflangRenderer( $this->repository, $resolver, $options ) )->register();

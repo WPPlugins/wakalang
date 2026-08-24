@@ -321,6 +321,18 @@ class SettingsPage {
 			self::SWITCHER_SECTION
 		);
 
+		add_settings_field(
+			'admin_bar_language_menu_enabled',
+			__( 'Show admin bar language menu', 'wakalang' ),
+			array( $this, 'render_checkbox_field' ),
+			self::SWITCHER_PAGE,
+			self::SWITCHER_SECTION,
+			array(
+				'key'         => 'admin_bar_language_menu_enabled',
+				'description' => __( 'Show the current language in the WordPress admin bar, with a submenu linking to other language versions on the front end. Independent of the "Show language switcher" setting.', 'wakalang' ),
+			)
+		);
+
 		// --- SEO & hreflang section ------------------------------------------
 		add_settings_section(
 			self::SEO_SECTION,
@@ -1325,7 +1337,7 @@ class SettingsPage {
 				'label'             => __( 'Language switcher', 'wakalang' ),
 				'icon'              => 'translation',
 				'settings_api_page' => self::SWITCHER_PAGE,
-				'keys'              => array( 'show_switcher', 'switcher_display_mode', 'switcher_style', 'switcher_location' ),
+				'keys'              => array( 'show_switcher', 'switcher_display_mode', 'switcher_style', 'switcher_location', 'admin_bar_language_menu_enabled' ),
 			),
 			self::TAB_SEO      => array(
 				'label'             => __( 'SEO & hreflang', 'wakalang' ),

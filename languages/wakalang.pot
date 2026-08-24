@@ -1057,6 +1057,14 @@ msgstr ""
 msgid "Language switcher position"
 msgstr ""
 
+#: src/Admin/SettingsPage.php:326
+msgid "Show admin bar language menu"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:332
+msgid "Show the current language in the WordPress admin bar, with a submenu linking to other language versions on the front end. Independent of the \"Show language switcher\" setting."
+msgstr ""
+
 #: src/Admin/SettingsPage.php:327
 #: src/Admin/SettingsPage.php:1319
 msgid "SEO & hreflang"

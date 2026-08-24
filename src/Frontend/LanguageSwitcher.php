@@ -21,10 +21,27 @@ defined( 'ABSPATH' ) || exit;
  * template function. Each enabled language links to its translation of the
  * current page; when no translation exists the configured fallback decides
  * whether to hide the language or link to a substitute (the URL prefix remains
- * the source of truth for the current language).
+ * the source of truth for the current language). Link hrefs are always the
+ * clean translation URLs — identical to the hreflang alternates (Issue #633);
+ * when the preferred-language cookie is enabled, a small front-end script
+ * persists it on click instead of a query-parameter redirect hop.
  */
 class LanguageSwitcher {
 	const STYLE_HANDLE = 'wakalang-switcher';
+
+	/**
+	 * Front-end script persisting the preferred-language cookie on click.
+	 *
+	 * The switcher hrefs are the clean translation URLs (identical to the
+	 * hreflang alternates, Issue #633); this script carries the cookie write
+	 * instead of a `?wakalang_switch_language=` redirect hop.
+	 */
+	const COOKIE_SCRIPT_HANDLE = 'wakalang-switcher-cookie';
+
+	/**
+	 * Localized JS config object for {@see self::COOKIE_SCRIPT_HANDLE}.
+	 */
+	const COOKIE_CONFIG_NAME = 'wakalangSwitcherCookie';
 
 	/**
 	 * Language registry.
@@ -55,7 +72,7 @@ class LanguageSwitcher {
 	private $fallback;
 
 	/**
-	 * Redirect controller for explicit switch cookie markers.
+	 * Redirect controller supplying the cookie-persistence script config.
 	 *
 	 * @var RedirectController|null
 	 */
@@ -102,12 +119,13 @@ class LanguageSwitcher {
 			'ul'      => array(),
 			'li'      => array( 'class' => true ),
 			'a'       => array(
-				'href'         => true,
-				'hreflang'     => true,
-				'lang'         => true,
-				'aria-current' => true,
-				'aria-label'   => true,
-				'title'        => true,
+				'href'                   => true,
+				'hreflang'               => true,
+				'lang'                   => true,
+				'aria-current'           => true,
+				'aria-label'             => true,
+				'title'                  => true,
+				'data-wakalang-language' => true,
 			),
 			'details' => array( 'class' => true ),
 			'summary' => array(
@@ -171,7 +189,9 @@ class LanguageSwitcher {
 	}
 
 	/**
-	 * Enqueue the frontend stylesheet used by all switcher placements.
+	 * Enqueue the frontend stylesheet used by all switcher placements, plus
+	 * the cookie-persistence script when the preferred-language cookie is on
+	 * (Issue #633: switcher hrefs stay clean, the script writes the cookie).
 	 *
 	 * @return void
 	 */
@@ -187,6 +207,24 @@ class LanguageSwitcher {
 			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false
 		);
 		wp_enqueue_style( self::STYLE_HANDLE );
+
+		if ( ! $this->redirects || ! $this->options ) {
+			return;
+		}
+
+		if ( empty( $this->options->get_settings()['store_preferred_language_cookie'] ) ) {
+			return;
+		}
+
+		wp_register_script(
+			self::COOKIE_SCRIPT_HANDLE,
+			plugins_url( 'assets/frontend/language-switcher.js', WAKALANG_PLUGIN_FILE ),
+			array(),
+			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
+			true
+		);
+		wp_localize_script( self::COOKIE_SCRIPT_HANDLE, self::COOKIE_CONFIG_NAME, $this->redirects->switch_script_data() );
+		wp_enqueue_script( self::COOKIE_SCRIPT_HANDLE );
 	}
 
 	/**
@@ -305,7 +343,7 @@ class LanguageSwitcher {
 				'code'       => $code,
 				'label'      => $language->display_name( $show ),
 				'flag'       => $want_flag ? Flag::for_language( $language ) : '',
-				'url'        => ( ! $is_current && $this->redirects ) ? $this->redirects->mark_switch_url( $url, $code ) : $url,
+				'url'        => $url,
 				'is_current' => $is_current,
 			);
 		}
@@ -380,7 +418,7 @@ class LanguageSwitcher {
 					? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 					: '';
 
-				$html .= '<a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '"' . $label_attr . '>' . $inner . '</a>';
+				$html .= '<a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '" data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $label_attr . '>' . $inner . '</a>';
 			}
 
 			$html .= '</li>';
@@ -423,7 +461,7 @@ class LanguageSwitcher {
 				? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 				: '';
 
-			$html .= '<li class="' . esc_attr( $item_class ) . '"><a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '"' . $aria . $label_attr . '>' . $inner . '</a></li>';
+			$html .= '<li class="' . esc_attr( $item_class ) . '"><a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '" data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $aria . $label_attr . '>' . $inner . '</a></li>';
 		}
 
 		$html .= '</ul></details></nav>';

@@ -106,6 +106,12 @@ class RedirectController {
 	/**
 	 * Append the explicit-switch marker to a switcher URL.
 	 *
+	 * Retained for add-on backward compatibility: since Issue #633 the core
+	 * switcher emits clean URLs (matching the hreflang alternates) and the
+	 * preferred-language cookie is persisted by a front-end script
+	 * ({@see self::switch_script_data()}). The query-parameter flow itself
+	 * keeps working via {@see self::handle_explicit_switch()}.
+	 *
 	 * @param string $url  Switcher URL.
 	 * @param string $code Target language code.
 	 * @return string
@@ -116,6 +122,32 @@ class RedirectController {
 		}
 
 		return add_query_arg( self::SWITCH_QUERY_PARAM, $code, $url );
+	}
+
+	/**
+	 * Config for the front-end switcher cookie script (Issue #633).
+	 *
+	 * Mirrors the attributes {@see self::set_preferred_cookie()} writes so the
+	 * JS-persisted cookie is indistinguishable from a server-set one; the read
+	 * path re-validates the value against the enabled-language registry.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function switch_script_data() {
+		$codes = array();
+
+		foreach ( $this->repository->enabled() as $language ) {
+			$codes[] = $language->code();
+		}
+
+		return array(
+			'cookieName'   => self::COOKIE_NAME,
+			'codes'        => $codes,
+			'cookiePath'   => $this->cookie_path(),
+			'cookieDomain' => $this->cookie_domain(),
+			'secure'       => (bool) is_ssl(),
+			'lifetime'     => defined( 'YEAR_IN_SECONDS' ) ? YEAR_IN_SECONDS : 31536000,
+		);
 	}
 
 	/**

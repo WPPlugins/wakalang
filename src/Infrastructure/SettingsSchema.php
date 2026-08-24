@@ -127,6 +127,10 @@ class SettingsSchema {
 				'choices' => array( 'list', 'dropdown' ),
 				'default' => 'list',
 			),
+			'admin_bar_language_menu_enabled'     => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
 			'query_filter_enabled'                => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,

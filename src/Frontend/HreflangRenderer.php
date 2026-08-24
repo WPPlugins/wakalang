@@ -17,9 +17,13 @@ defined( 'ABSPATH' ) || exit;
  * Emits `<link rel="alternate" hreflang="…">` tags in wp_head for the current
  * page's language variants (URL-prefix model), plus an optional x-default.
  *
- * Output is limited to singular/front/taxonomy archive pages so that
- * search/404/paged requests never declare alternates. For accurate SEO the
- * content under each prefix must actually be translated; the
+ * Output covers singular/front/taxonomy archive pages, post type/author/date
+ * archives, and page 2+ of any of these listings (each paginated URL declares
+ * its own alternates; the prefix swap keeps the page number). Search and 404
+ * requests never declare alternates. Post type/author/date archives are already
+ * language-scoped at the query level ({@see QueryLanguageFilter}), so their
+ * targets resolve through the prefix swap alone. For accurate SEO the content
+ * under each prefix must actually be translated; the
  * `wakalang_translate_post_url` filter / translation table refine the targets,
  * and `wakalang_hreflang_entries` can suppress output entirely (e.g. to avoid
  * double output with another SEO plugin).
@@ -151,13 +155,19 @@ class HreflangRenderer {
 
 		$is_singular = function_exists( 'is_singular' ) && is_singular();
 		$is_front    = function_exists( 'is_front_page' ) && is_front_page();
-		$is_paged    = function_exists( 'is_paged' ) && is_paged();
 		$is_term     = ( function_exists( 'is_category' ) && is_category() )
 			|| ( function_exists( 'is_tag' ) && is_tag() )
 			|| ( function_exists( 'is_tax' ) && is_tax() )
 			|| $this->queried_object_is_term();
+		// Archive kinds without a translation relationship: the per-language
+		// target is the prefix-swapped current URL (already language-scoped at
+		// the query level). Paged requests are included on purpose — each
+		// paginated URL declares its own alternates with the page number kept.
+		$is_archive = ( function_exists( 'is_post_type_archive' ) && is_post_type_archive() )
+			|| ( function_exists( 'is_author' ) && is_author() )
+			|| ( function_exists( 'is_date' ) && is_date() );
 
-		return ( $is_singular || $is_front || $is_term ) && ! $is_paged;
+		return $is_singular || $is_front || $is_term || $is_archive;
 	}
 
 	/**

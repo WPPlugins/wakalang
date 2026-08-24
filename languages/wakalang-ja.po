@@ -1208,6 +1208,14 @@ msgstr "言語スイッチャーのスタイル"
 msgid "Language switcher position"
 msgstr "言語スイッチャーの表示位置"
 
+#: src/Admin/SettingsPage.php:326
+msgid "Show admin bar language menu"
+msgstr "管理バーに言語メニューを表示する"
+
+#: src/Admin/SettingsPage.php:332
+msgid "Show the current language in the WordPress admin bar, with a submenu linking to other language versions on the front end. Independent of the \"Show language switcher\" setting."
+msgstr "WordPress の管理バーに現在の言語を表示し、フロントエンドでは他言語版へのリンクをサブメニューに表示します。「言語スイッチャーを表示する」設定とは独立しています。"
+
 #: src/Admin/SettingsPage.php:327 src/Admin/SettingsPage.php:1319
 msgid "SEO & hreflang"
 msgstr "SEO・hreflang"

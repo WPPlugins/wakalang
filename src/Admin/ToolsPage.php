@@ -1376,9 +1376,9 @@ class ToolsPage {
 			printf(
 				/* translators: 1: duplicate reference count, 2: orphaned reference count, 3: incomplete group count. */
 				esc_html__( 'Source data findings: %1$d duplicate reference(s), %2$d reference(s) to content that no longer exists, %3$d translation group(s) missing a language.', 'wakalang' ),
-				$duplicates,
-				$orphaned,
-				$incomplete
+				(int) $duplicates,
+				(int) $orphaned,
+				(int) $incomplete
 			);
 			?>
 		</p>

@@ -253,6 +253,21 @@ class Options {
 	}
 
 	/**
+	 * Whether the admin bar shows the current-language indicator (and, on the
+	 * front end, a submenu of other-language links).
+	 *
+	 * Independent of {@see show_switcher()} — the admin bar is a different UI
+	 * surface from the shortcode/block/template switcher (Issue #635).
+	 *
+	 * @return bool
+	 */
+	public function admin_bar_language_menu_enabled() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['admin_bar_language_menu_enabled'] );
+	}
+
+	/**
 	 * The configured URL mode.
 	 *
 	 * @return string One of `prefix_all`, `hide_default_prefix`.
