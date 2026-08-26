@@ -204,18 +204,19 @@ class TranslationUrlFilter {
 	}
 
 	/**
-	 * Batch-prime translation links for a menu's post-linked items before
-	 * WordPress resolves each item's own URL (Issue #431).
+	 * Batch-prime translation links for a menu's post- and term-linked items
+	 * before WordPress resolves each item's own URL (Issue #431 / #639).
 	 *
 	 * `wp_get_nav_menu_items()` fetches `nav_menu_item` posts via `get_posts()`
 	 * — firing `the_posts` here — and only *afterwards* runs its own per-item
 	 * `array_map( 'wp_setup_nav_menu_item', $items )` loop, which is what calls
-	 * `get_permalink()` (→ `post_link` → `LinkFilter` → this class) for each
-	 * item and is where the per-item translation lookup actually happens. That
-	 * loop finishes before `wp_nav_menu_objects` ever fires, so priming there
-	 * (as MenuFilter's own filter runs) would find every link already resolved
-	 * one at a time — this hook is the only point early enough to turn N
-	 * single-object lookups into one batched query.
+	 * `get_permalink()` / `get_term_link()` (→ `post_link` / `LinkFilter` /
+	 * `MenuFilter` → this class) for each item and is where the per-item
+	 * translation lookup actually happens. That loop finishes before
+	 * `wp_nav_menu_objects` ever fires, so priming there (as MenuFilter's own
+	 * filter runs) would find every link already resolved one at a time — this
+	 * hook is the only point early enough to turn N single-object lookups into
+	 * one batched query, for both `post_type` and `taxonomy` items.
 	 *
 	 * @param mixed $posts Query result posts.
 	 * @param mixed $query Query that produced the posts.
@@ -226,22 +227,29 @@ class TranslationUrlFilter {
 			return $posts;
 		}
 
-		$ids = array();
+		$post_ids = array();
+		$term_ids = array();
 		foreach ( $posts as $post ) {
 			if ( ! is_object( $post ) || ! isset( $post->ID ) ) {
 				continue;
 			}
 
 			$type      = get_post_meta( (int) $post->ID, '_menu_item_type', true );
-			$object_id = get_post_meta( (int) $post->ID, '_menu_item_object_id', true );
+			$object_id = (int) get_post_meta( (int) $post->ID, '_menu_item_object_id', true );
 
-			if ( 'post_type' === $type && (int) $object_id > 0 ) {
-				$ids[] = (int) $object_id;
+			if ( 'post_type' === $type && $object_id > 0 ) {
+				$post_ids[] = $object_id;
+			} elseif ( 'taxonomy' === $type && $object_id > 0 ) {
+				$term_ids[] = $object_id;
 			}
 		}
 
-		if ( ! empty( $ids ) ) {
-			$this->resolver->prime_post_links( $ids );
+		if ( ! empty( $post_ids ) ) {
+			$this->resolver->prime_post_links( $post_ids );
+		}
+
+		if ( ! empty( $term_ids ) ) {
+			$this->resolver->prime_term_links( $term_ids );
 		}
 
 		return $posts;

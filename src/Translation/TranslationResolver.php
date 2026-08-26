@@ -46,6 +46,13 @@ class TranslationResolver {
 	private $primed_groups = array();
 
 	/**
+	 * Groups whose member term caches have already been primed this request.
+	 *
+	 * @var array<string,bool>
+	 */
+	private $primed_term_groups = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository $repository Translation links repository.
@@ -138,6 +145,11 @@ class TranslationResolver {
 			return null;
 		}
 
+		// Mirrors resolve_post_url()'s prime_group_posts(): the switcher/hreflang
+		// loop resolves the same source term once per enabled language, each ending
+		// in get_term_link() for a different group member — an N+1 over WP_Term.
+		$this->prime_term_groups( array( $link->group_id() ) );
+
 		$target = $this->repository->find_in_group_by_language( $link->group_id(), 'term', (string) $target_language );
 		if ( null === $target ) {
 			return '';
@@ -222,6 +234,87 @@ class TranslationResolver {
 		if ( ! empty( $ids ) ) {
 			// Post objects only — get_permalink() needs the WP_Post, not its meta.
 			_prime_post_caches( $ids, false, false );
+		}
+	}
+
+	/**
+	 * Batch-warm three things for a list of source term ids: the WP_Term cache
+	 * for $term_ids itself, the repository link row for each, and — for every id
+	 * that turns out to be linked — the WP_Term cache for its whole group's other
+	 * language members too (via prime_term_groups(), which may cover a larger id
+	 * set than $term_ids).
+	 *
+	 * The first (direct) WP_Term batch removes the get_term() WordPress core
+	 * itself runs per taxonomy menu item while building it — this must happen
+	 * before that per-item processing, not inside resolve_term_url(), since by
+	 * then each item's own get_term() call has already fired individually. The
+	 * repository batch removes the per-item find_for_object() query a caller
+	 * would otherwise run one at a time via resolve_term_url(). The group batch
+	 * removes the get_term_link() resolve_term_url() itself would otherwise run
+	 * once per resolved target. _prime_term_caches() is cache-aware, so an id
+	 * already warmed by the direct batch costs nothing extra when the group
+	 * batch reaches it again.
+	 *
+	 * @param int[] $term_ids Source term ids (e.g. from menu items).
+	 * @return void
+	 */
+	public function prime_term_links( array $term_ids ) {
+		if ( function_exists( '_prime_term_caches' ) ) {
+			_prime_term_caches( $term_ids );
+		}
+
+		$links = $this->repository->find_for_objects( 'term', $term_ids );
+		if ( empty( $links ) ) {
+			return;
+		}
+
+		$group_ids = array();
+		foreach ( $links as $link ) {
+			$group_ids[ $link->group_id() ] = true;
+		}
+
+		$this->prime_term_groups( array_keys( $group_ids ) );
+	}
+
+	/**
+	 * Warm the WP_Term cache for every member across several translation groups
+	 * in one batch, memoised per group (so a later single-group resolve, e.g. the
+	 * hreflang loop, is already warm).
+	 *
+	 * Unlike {@see prime_group_posts()}, several groups can be primed together in
+	 * one call — find_for_groups() batches the repository read across all of them
+	 * — which is what lets a menu of many taxonomy items resolve without one
+	 * get_term_link() per item.
+	 *
+	 * @param string[] $group_ids Translation group ids.
+	 * @return void
+	 */
+	private function prime_term_groups( array $group_ids ) {
+		$to_prime = array();
+		foreach ( $group_ids as $group_id ) {
+			$group_id = (string) $group_id;
+			if ( '' === $group_id || isset( $this->primed_term_groups[ $group_id ] ) ) {
+				continue;
+			}
+			$this->primed_term_groups[ $group_id ] = true;
+			$to_prime[]                            = $group_id;
+		}
+
+		if ( empty( $to_prime ) || ! function_exists( '_prime_term_caches' ) ) {
+			return;
+		}
+
+		$ids = array();
+		foreach ( $this->repository->find_for_groups( $to_prime ) as $members ) {
+			foreach ( $members as $member ) {
+				if ( 'term' === $member->object_type() ) {
+					$ids[] = $member->object_id();
+				}
+			}
+		}
+
+		if ( ! empty( $ids ) ) {
+			_prime_term_caches( $ids );
 		}
 	}
 }

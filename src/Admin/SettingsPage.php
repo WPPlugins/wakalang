@@ -7,6 +7,11 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Admin\Settings\FieldMarkup;
+use WakaLang\Admin\Settings\HiddenFieldPreserver;
+use WakaLang\Admin\Settings\MenuAssignmentRenderer;
+use WakaLang\Admin\Settings\SettingsSidebar;
+use WakaLang\Admin\Settings\SimpleSectionsRegistrar;
 use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\NavigationRefDetector;
 use WakaLang\Infrastructure\NavigationRefs;
@@ -86,18 +91,39 @@ class SettingsPage {
 	private $navigation_refs;
 
 	/**
-	 * Translatable post-type selector and resolver.
+	 * Shared single-purpose field-body renderer (General/Switcher/SEO/Content).
 	 *
-	 * @var TranslatablePostTypes
+	 * @var FieldMarkup
 	 */
-	private $translatable_post_types;
+	private $fields;
 
 	/**
-	 * Detects which navigation the site's core/navigation blocks reference.
+	 * Registers the General/Switcher/SEO/Content sections' Settings API fields.
 	 *
-	 * @var NavigationRefDetector
+	 * @var SimpleSectionsRegistrar
 	 */
-	private $navigation_detector;
+	private $simple_sections;
+
+	/**
+	 * Renders (and registers) the Navigation menus section.
+	 *
+	 * @var MenuAssignmentRenderer
+	 */
+	private $menu_assignment;
+
+	/**
+	 * Add-on sidebar-entry normalisation (the {@see SECTIONS_FILTER} extension seam).
+	 *
+	 * @var SettingsSidebar
+	 */
+	private $sidebar;
+
+	/**
+	 * Cross-tab hidden-field preservation.
+	 *
+	 * @var HiddenFieldPreserver
+	 */
+	private $hidden_fields;
 
 	/**
 	 * Memoised Free section registry for the current request.
@@ -132,12 +158,19 @@ class SettingsPage {
 	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post-type resolver.
 	 */
 	public function __construct( Options $options, ?LanguageRepository $repository = null, ?MenuLocations $menu_locations = null, ?NavigationRefs $navigation_refs = null, ?NavigationRefDetector $navigation_detector = null, ?TranslatablePostTypes $translatable_post_types = null ) {
-		$this->options                 = $options;
-		$this->repository              = $repository ? $repository : new LanguageRepository( $options );
-		$this->menu_locations          = $menu_locations ? $menu_locations : new MenuLocations();
-		$this->navigation_refs         = $navigation_refs ? $navigation_refs : new NavigationRefs();
-		$this->navigation_detector     = $navigation_detector ? $navigation_detector : new NavigationRefDetector();
-		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( $options );
+		$this->options         = $options;
+		$this->repository      = $repository ? $repository : new LanguageRepository( $options );
+		$this->menu_locations  = $menu_locations ? $menu_locations : new MenuLocations();
+		$this->navigation_refs = $navigation_refs ? $navigation_refs : new NavigationRefs();
+
+		$navigation_detector     = $navigation_detector ? $navigation_detector : new NavigationRefDetector();
+		$translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( $options );
+
+		$this->fields          = new FieldMarkup( $options, $translatable_post_types );
+		$this->simple_sections = new SimpleSectionsRegistrar( $this->fields );
+		$this->menu_assignment = new MenuAssignmentRenderer( $options, $this->repository, $this->menu_locations, $this->navigation_refs, $navigation_detector, $this->fields, self::MENUS_SECTION );
+		$this->sidebar         = new SettingsSidebar();
+		$this->hidden_fields   = new HiddenFieldPreserver( $options );
 	}
 
 	/**
@@ -211,247 +244,14 @@ class SettingsPage {
 			)
 		);
 
-		add_settings_section(
-			self::SECTION,
-			__( 'General', 'wakalang' ),
-			'__return_false',
-			self::PAGE_SLUG
-		);
-
 		$markdown_renderer = $this->markdown_renderer_active();
 
-		if ( ! $markdown_renderer ) {
-			add_settings_field(
-				'url_mode',
-				__( 'URL mode', 'wakalang' ),
-				array( $this, 'render_url_mode_field' ),
-				self::PAGE_SLUG,
-				self::SECTION
-			);
-		}
+		$this->simple_sections->register_general( self::PAGE_SLUG, self::SECTION, $markdown_renderer );
+		$this->simple_sections->register_switcher( self::SWITCHER_PAGE, self::SWITCHER_SECTION );
+		$this->simple_sections->register_seo( self::SEO_PAGE, self::SEO_SECTION );
+		$this->simple_sections->register_content( self::CONTENT_PAGE, self::CONTENT_SECTION );
 
-		add_settings_field(
-			'fallback_mode',
-			__( 'Fallback when no translation exists', 'wakalang' ),
-			array( $this, 'render_fallback_field' ),
-			self::PAGE_SLUG,
-			self::SECTION
-		);
-
-		add_settings_field(
-			'detect_browser_language_on_root',
-			__( 'Detect browser language on the site root', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::PAGE_SLUG,
-			self::SECTION,
-			array( 'key' => 'detect_browser_language_on_root' )
-		);
-
-		add_settings_field(
-			'enable_locale_switch',
-			__( 'Switch site language to match the URL', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::PAGE_SLUG,
-			self::SECTION,
-			array(
-				'key'         => 'enable_locale_switch',
-				'description' => __( 'Load theme and plugin translations, dates and numbers in the language of the current URL prefix (e.g. /en/ uses English).', 'wakalang' ),
-			)
-		);
-
-		add_settings_field(
-			'store_preferred_language_cookie',
-			__( 'Remember the visitor\'s chosen language (cookie)', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::PAGE_SLUG,
-			self::SECTION,
-			array( 'key' => 'store_preferred_language_cookie' )
-		);
-
-		add_settings_field(
-			'delete_data_on_uninstall',
-			__( 'Delete all WakaLang data on uninstall', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::PAGE_SLUG,
-			self::SECTION,
-			array( 'key' => 'delete_data_on_uninstall' )
-		);
-
-		// --- Language switcher section ---------------------------------------
-		add_settings_section(
-			self::SWITCHER_SECTION,
-			__( 'Language switcher', 'wakalang' ),
-			'__return_false',
-			self::SWITCHER_PAGE
-		);
-
-		add_settings_field(
-			'show_switcher',
-			__( 'Show language switcher', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::SWITCHER_PAGE,
-			self::SWITCHER_SECTION,
-			array(
-				'key'         => 'show_switcher',
-				'description' => __( 'Globally show or hide the language switcher (shortcode, block and template function) without removing where it is placed.', 'wakalang' ),
-			)
-		);
-
-		add_settings_field(
-			'switcher_display_mode',
-			__( 'Language switcher display', 'wakalang' ),
-			array( $this, 'render_switcher_display_mode_field' ),
-			self::SWITCHER_PAGE,
-			self::SWITCHER_SECTION
-		);
-
-		add_settings_field(
-			'switcher_style',
-			__( 'Language switcher style', 'wakalang' ),
-			array( $this, 'render_switcher_style_field' ),
-			self::SWITCHER_PAGE,
-			self::SWITCHER_SECTION
-		);
-
-		add_settings_field(
-			'switcher_location',
-			__( 'Language switcher position', 'wakalang' ),
-			array( $this, 'render_switcher_location_field' ),
-			self::SWITCHER_PAGE,
-			self::SWITCHER_SECTION
-		);
-
-		add_settings_field(
-			'admin_bar_language_menu_enabled',
-			__( 'Show admin bar language menu', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::SWITCHER_PAGE,
-			self::SWITCHER_SECTION,
-			array(
-				'key'         => 'admin_bar_language_menu_enabled',
-				'description' => __( 'Show the current language in the WordPress admin bar, with a submenu linking to other language versions on the front end. Independent of the "Show language switcher" setting.', 'wakalang' ),
-			)
-		);
-
-		// --- SEO & hreflang section ------------------------------------------
-		add_settings_section(
-			self::SEO_SECTION,
-			__( 'SEO & hreflang', 'wakalang' ),
-			'__return_false',
-			self::SEO_PAGE
-		);
-
-		add_settings_field(
-			'enable_x_default',
-			__( 'Emit hreflang x-default', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::SEO_PAGE,
-			self::SEO_SECTION,
-			array( 'key' => 'enable_x_default' )
-		);
-
-		add_settings_field(
-			'x_default_url',
-			__( 'hreflang x-default URL', 'wakalang' ),
-			array( $this, 'render_x_default_url_field' ),
-			self::SEO_PAGE,
-			self::SEO_SECTION
-		);
-
-		// --- Content & queries section ---------------------------------------
-		add_settings_section(
-			self::CONTENT_SECTION,
-			__( 'Content & queries', 'wakalang' ),
-			'__return_false',
-			self::CONTENT_PAGE
-		);
-
-		add_settings_field(
-			'translatable_post_types',
-			__( 'Translate additional public post types', 'wakalang' ),
-			array( $this, 'render_translatable_post_types_field' ),
-			self::CONTENT_PAGE,
-			self::CONTENT_SECTION
-		);
-
-		add_settings_field(
-			'query_filter_enabled',
-			__( 'Filter post listings by language', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::CONTENT_PAGE,
-			self::CONTENT_SECTION,
-			array(
-				'key'         => 'query_filter_enabled',
-				'description' => __( 'Limit the blog index, archives and search results to posts that belong in the current URL language (e.g. /en/ shows only English posts).', 'wakalang' ),
-			)
-		);
-
-		add_settings_field(
-			'query_filter_untagged',
-			__( 'Posts with no language assigned', 'wakalang' ),
-			array( $this, 'render_query_filter_untagged_field' ),
-			self::CONTENT_PAGE,
-			self::CONTENT_SECTION
-		);
-
-		add_settings_field(
-			'secondary_query_filter_enabled',
-			__( 'Also filter widgets, blocks and other secondary queries', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::CONTENT_PAGE,
-			self::CONTENT_SECTION,
-			array(
-				'key'         => 'secondary_query_filter_enabled',
-				'description' => __( 'Extend the language scope to secondary post queries such as Recent Posts widgets and Latest Posts blocks, not just the main listing. Requires the option above to be enabled. A theme can keep a specific query showing every language with the wakalang_filter_secondary_queries filter.', 'wakalang' ),
-			)
-		);
-
-		add_settings_field(
-			'not_found_language_fallback_enabled',
-			__( 'Suggest another language on 404', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::CONTENT_PAGE,
-			self::CONTENT_SECTION,
-			array(
-				'key'         => 'not_found_language_fallback_enabled',
-				'description' => __( 'When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically.', 'wakalang' ),
-			)
-		);
-
-		add_settings_section(
-			self::MENUS_SECTION,
-			__( 'Navigation menus', 'wakalang' ),
-			array( $this, 'render_menus_section_intro' ),
-			self::MENUS_PAGE
-		);
-
-		add_settings_field(
-			'menu_assignment_enabled',
-			__( 'Assign a menu per language', 'wakalang' ),
-			array( $this, 'render_checkbox_field' ),
-			self::MENUS_PAGE,
-			self::MENUS_SECTION,
-			array(
-				'key'         => 'menu_assignment_enabled',
-				'description' => __( 'Show the menu you assign for each language at its theme location (e.g. /en/ shows the English menu). Only menus placed through a theme menu location are affected.', 'wakalang' ),
-			)
-		);
-
-		add_settings_field(
-			'wakalang_menu_locations',
-			__( 'Menu by location and language', 'wakalang' ),
-			array( $this, 'render_menu_assignments_field' ),
-			self::MENUS_PAGE,
-			self::MENUS_SECTION
-		);
-
-		add_settings_field(
-			'wakalang_navigation_refs',
-			__( 'Block navigation by language', 'wakalang' ),
-			array( $this, 'render_navigation_refs_field' ),
-			self::MENUS_PAGE,
-			self::MENUS_SECTION
-		);
+		$this->menu_assignment->register( self::MENUS_PAGE, self::MENUS_SECTION );
 
 		if ( $markdown_renderer ) {
 			add_settings_section(
@@ -464,7 +264,7 @@ class SettingsPage {
 			add_settings_field(
 				'url_mode',
 				__( 'URL mode', 'wakalang' ),
-				array( $this, 'render_url_mode_field' ),
+				array( $this->fields, 'render_url_mode_field' ),
 				self::GFMR_PAGE,
 				self::GFMR_SECTION
 			);
@@ -544,7 +344,7 @@ class SettingsPage {
 			<form method="post" action="options.php">
 				<?php
 				settings_fields( self::OPTION_GROUP );
-				$this->render_hidden_settings_fields( $sections[ $active ]['keys'] );
+				$this->hidden_fields->render( $sections[ $active ]['keys'] );
 				do_settings_sections( $sections[ $active ]['settings_api_page'] );
 				submit_button();
 				?>
@@ -613,50 +413,12 @@ class SettingsPage {
 	}
 
 	/**
-	 * Render a `<select>` settings field bound to one settings key.
-	 *
-	 * Shared by every dropdown on the screen so they emit identical markup and the
-	 * "saved value pre-selected" / optional description behaviour lives in one
-	 * place. The boolean equivalent is {@see render_checkbox_field()}.
-	 *
-	 * @param string               $key           Settings key (the option sub-key and field name).
-	 * @param array<string,string> $choices       value => human label map.
-	 * @param string               $default_value Value selected when nothing is saved.
-	 * @param string               $description   Optional help text shown beneath the select.
-	 * @return void
-	 */
-	private function render_select_field( $key, array $choices, $default_value, $description = '' ) {
-		$settings = $this->options->get_settings();
-		$current  = isset( $settings[ $key ] ) ? $settings[ $key ] : $default_value;
-		?>
-		<select name="<?php echo esc_attr( Options::SETTINGS . '[' . $key . ']' ); ?>">
-			<?php foreach ( $choices as $value => $label ) : ?>
-				<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $current, $value ); ?>>
-					<?php echo esc_html( $label ); ?>
-				</option>
-			<?php endforeach; ?>
-		</select>
-		<?php if ( '' !== $description ) : ?>
-			<p class="description"><?php echo esc_html( $description ); ?></p>
-		<?php endif; ?>
-		<?php
-	}
-
-	/**
 	 * Render the fallback-mode select.
 	 *
 	 * @return void
 	 */
 	public function render_fallback_field() {
-		$this->render_select_field(
-			'fallback_mode',
-			array(
-				'hide'             => __( 'Hide the link', 'wakalang' ),
-				'default_language' => __( 'Link to the default language', 'wakalang' ),
-				'language_home'    => __( 'Link to the language home', 'wakalang' ),
-			),
-			'hide'
-		);
+		$this->fields->render_fallback_field();
 	}
 
 	/**
@@ -665,14 +427,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_url_mode_field() {
-		$this->render_select_field(
-			'url_mode',
-			array(
-				'prefix_all'          => __( 'Prefix all languages', 'wakalang' ),
-				'hide_default_prefix' => __( 'Hide the default language prefix', 'wakalang' ),
-			),
-			'prefix_all'
-		);
+		$this->fields->render_url_mode_field();
 	}
 
 	/**
@@ -681,18 +436,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_switcher_location_field() {
-		$this->render_select_field(
-			'switcher_location',
-			array(
-				'manual'     => __( 'Manual placement (shortcode, block, or template)', 'wakalang' ),
-				'header'     => __( 'Page header', 'wakalang' ),
-				'footer'     => __( 'Page footer', 'wakalang' ),
-				'post_start' => __( 'Post content start', 'wakalang' ),
-				'post_end'   => __( 'Post content end', 'wakalang' ),
-			),
-			'manual',
-			__( 'Choose where WakaLang should output the switcher automatically. Manual keeps the shortcode, block, and template function only; post start/end place the switcher before or after the post content.', 'wakalang' )
-		);
+		$this->fields->render_switcher_location_field();
 	}
 
 	/**
@@ -701,16 +445,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_query_filter_untagged_field() {
-		$this->render_select_field(
-			'query_filter_untagged',
-			array(
-				'show_in_default' => __( 'Show only in the default language', 'wakalang' ),
-				'show_everywhere' => __( 'Show in every language', 'wakalang' ),
-				'hide'            => __( 'Hide from every language', 'wakalang' ),
-			),
-			'show_in_default',
-			__( 'Where posts that have not been assigned a language appear when listings are filtered by language.', 'wakalang' )
-		);
+		$this->fields->render_query_filter_untagged_field();
 	}
 
 	/**
@@ -719,16 +454,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_switcher_display_mode_field() {
-		$this->render_select_field(
-			'switcher_display_mode',
-			array(
-				'name'          => __( 'Language name', 'wakalang' ),
-				'flag'          => __( 'Flag only', 'wakalang' ),
-				'flag_and_name' => __( 'Flag and language name', 'wakalang' ),
-			),
-			'name',
-			__( 'Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
-		);
+		$this->fields->render_switcher_display_mode_field();
 	}
 
 	/**
@@ -737,15 +463,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_switcher_style_field() {
-		$this->render_select_field(
-			'switcher_style',
-			array(
-				'list'     => __( 'List', 'wakalang' ),
-				'dropdown' => __( 'Dropdown', 'wakalang' ),
-			),
-			'list',
-			__( 'Choose whether the switcher renders as an inline list or a native details dropdown. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
-		);
+		$this->fields->render_switcher_style_field();
 	}
 
 	/**
@@ -754,32 +472,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_translatable_post_types_field() {
-		$choices  = $this->translatable_post_types->available_choices();
-		$settings = $this->options->get_settings();
-		$current  = isset( $settings['translatable_post_types'] ) && is_array( $settings['translatable_post_types'] )
-			? $settings['translatable_post_types']
-			: array();
-
-		?>
-		<p class="description"><?php esc_html_e( 'Posts and pages are always translatable. Check any additional public post types that should also use WakaLang meta boxes, list flags, and SEO output.', 'wakalang' ); ?></p>
-		<?php if ( empty( $choices ) ) : ?>
-			<p class="description" role="status"><?php esc_html_e( 'No additional public post types are currently available on this site.', 'wakalang' ); ?></p>
-		<?php else : ?>
-			<fieldset>
-				<?php foreach ( $choices as $slug => $label ) : ?>
-					<label>
-						<input
-							type="checkbox"
-							name="<?php echo esc_attr( Options::SETTINGS . '[translatable_post_types][]' ); ?>"
-							value="<?php echo esc_attr( $slug ); ?>"
-							<?php checked( in_array( $slug, $current, true ) ); ?>
-						/>
-						<?php echo esc_html( $label ); ?>
-					</label><br />
-				<?php endforeach; ?>
-			</fieldset>
-		<?php endif; ?>
-		<?php
+		$this->fields->render_translatable_post_types_field();
 	}
 
 	/**
@@ -789,48 +482,16 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_checkbox_field( $args ) {
-		$key         = isset( $args['key'] ) ? $args['key'] : '';
-		$description = isset( $args['description'] ) ? $args['description'] : '';
-		$settings    = $this->options->get_settings();
-		$checked     = ! empty( $settings[ $key ] );
-		?>
-		<label>
-			<input
-				type="checkbox"
-				name="<?php echo esc_attr( Options::SETTINGS . '[' . $key . ']' ); ?>"
-				value="1"
-				<?php checked( $checked ); ?>
-			/>
-		</label>
-		<?php if ( '' !== $description ) : ?>
-			<p class="description"><?php echo esc_html( $description ); ?></p>
-		<?php endif; ?>
-		<?php
+		$this->fields->render_checkbox_field( $args );
 	}
 
 	/**
 	 * Render the hreflang x-default URL field.
 	 *
-	 * Empty is allowed: when blank, the renderer derives x-default from the
-	 * current page's default-language URL. Because this key is now surfaced, an
-	 * empty submit stores an empty string (not the previous value), which is the
-	 * intended "auto-derive" behaviour.
-	 *
 	 * @return void
 	 */
 	public function render_x_default_url_field() {
-		$settings = $this->options->get_settings();
-		$value    = isset( $settings['x_default_url'] ) ? (string) $settings['x_default_url'] : '';
-		?>
-		<input
-			type="url"
-			class="regular-text code"
-			name="<?php echo esc_attr( Options::SETTINGS . '[x_default_url]' ); ?>"
-			value="<?php echo esc_attr( $value ); ?>"
-			placeholder="https://example.com/"
-		/>
-		<p class="description"><?php esc_html_e( 'Absolute URL for the hreflang x-default entry. Leave empty to derive it automatically from each page\'s default-language version.', 'wakalang' ); ?></p>
-		<?php
+		$this->fields->render_x_default_url_field();
 	}
 
 	/**
@@ -839,13 +500,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_menus_section_intro() {
-		// Explicit scroll anchor: do_settings_sections() does not give the section
-		// an id, so MenuAssignmentNotice links here via #MENUS_SECTION.
-		printf( '<span id="%s"></span>', esc_attr( self::MENUS_SECTION ) );
-		?>
-		<p><?php esc_html_e( 'Create one menu per language under Appearance → Menus, then choose which menu appears at each theme location for each language. The default language always uses the theme\'s own assignment.', 'wakalang' ); ?></p>
-		<p><?php esc_html_e( 'Block themes render their menus with Navigation blocks instead of theme locations. If your theme uses them, assign a Navigation block per language in the block table below.', 'wakalang' ); ?></p>
-		<?php
+		$this->menu_assignment->render_menus_section_intro();
 	}
 
 	/**
@@ -854,118 +509,7 @@ class SettingsPage {
 	 * @return void
 	 */
 	public function render_menu_assignments_field() {
-		$locations = get_registered_nav_menus();
-
-		if ( empty( $locations ) ) {
-			?>
-			<p class="description" role="status">
-				<?php esc_html_e( 'The active theme registers no classic menu locations, so there is nothing to assign here. For block themes, use the Navigation block table below.', 'wakalang' ); ?>
-			</p>
-			<?php
-			return;
-		}
-
-		$settings = $this->options->get_settings();
-		if ( empty( $settings['menu_assignment_enabled'] ) ) {
-			?>
-			<div class="notice notice-warning inline">
-				<p><?php esc_html_e( 'Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it.', 'wakalang' ); ?></p>
-			</div>
-			<?php
-		}
-
-		$languages  = $this->repository->enabled();
-		$menus      = wp_get_nav_menus();
-		$menu_names = wp_list_pluck( $menus, 'name', 'term_id' );
-		$theme_map  = get_nav_menu_locations();
-		$assigned   = $this->menu_locations->get_all();
-		?>
-		<table class="widefat striped">
-			<thead>
-				<tr>
-					<th scope="col"><?php esc_html_e( 'Location', 'wakalang' ); ?></th>
-					<?php foreach ( $languages as $language ) : ?>
-						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
-					<?php endforeach; ?>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ( $locations as $location => $description ) : ?>
-					<tr>
-						<th scope="row"><?php echo esc_html( $description ); ?></th>
-						<?php
-						foreach ( $languages as $language ) {
-							if ( $language->is_default() ) {
-								$this->render_default_menu_cell( $location, $description, $language, $theme_map, $menu_names );
-							} else {
-								$this->render_menu_select_cell( $location, $description, $language, $menus, $assigned );
-							}
-						}
-						?>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
-		<p class="description"><?php esc_html_e( 'Only menus shown through a theme menu location are affected. Menus placed by a fixed menu id are left untouched.', 'wakalang' ); ?></p>
-		<?php
-	}
-
-	/**
-	 * Render the read-only "Theme default" cell for the default language.
-	 *
-	 * @param string                      $location    Location slug.
-	 * @param string                      $description Human location label.
-	 * @param \WakaLang\Language\Language $language    Default language.
-	 * @param array<string,int>           $theme_map   Theme's own location => menu id map.
-	 * @param array<int,string>           $menu_names  menu id => menu name lookup.
-	 * @return void
-	 */
-	private function render_default_menu_cell( $location, $description, $language, array $theme_map, array $menu_names ) {
-		$menu_id   = isset( $theme_map[ $location ] ) ? (int) $theme_map[ $location ] : 0;
-		$menu_name = isset( $menu_names[ $menu_id ] ) ? (string) $menu_names[ $menu_id ] : '';
-
-		$label = '' !== $menu_name
-			/* translators: %s: menu name currently assigned by the theme. */
-			? sprintf( __( 'Theme default (%s)', 'wakalang' ), $menu_name )
-			: __( 'Theme default', 'wakalang' );
-		?>
-		<td>
-			<span aria-label="<?php echo esc_attr( $description . ' – ' . $language->display_name() ); ?>"><?php echo esc_html( $label ); ?></span>
-		</td>
-		<?php
-	}
-
-	/**
-	 * Render a menu-picker cell for a non-default language.
-	 *
-	 * @param string                          $location    Location slug.
-	 * @param string                          $description Human location label.
-	 * @param \WakaLang\Language\Language     $language    Non-default language.
-	 * @param array<int,object>               $menus       Available menus.
-	 * @param array<string,array<string,int>> $assigned Stored assignments.
-	 * @return void
-	 */
-	private function render_menu_select_cell( $location, $description, $language, array $menus, array $assigned ) {
-		$code    = $language->code();
-		$current = isset( $assigned[ $location ][ $code ] ) ? (int) $assigned[ $location ][ $code ] : 0;
-		$name    = MenuLocations::OPTION . '[' . $location . '][' . $code . ']';
-		?>
-		<td>
-			<select
-				name="<?php echo esc_attr( $name ); ?>"
-				aria-label="<?php echo esc_attr( $description . ' – ' . $language->display_name() ); ?>"
-			>
-				<option value="0" <?php selected( $current, 0 ); ?>><?php esc_html_e( '— Theme default —', 'wakalang' ); ?></option>
-				<?php foreach ( $menus as $menu ) : ?>
-					<?php if ( isset( $menu->term_id, $menu->name ) ) : ?>
-						<option value="<?php echo esc_attr( (string) $menu->term_id ); ?>" <?php selected( $current, (int) $menu->term_id ); ?>>
-							<?php echo esc_html( (string) $menu->name ); ?>
-						</option>
-					<?php endif; ?>
-				<?php endforeach; ?>
-			</select>
-		</td>
-		<?php
+		$this->menu_assignment->render_menu_assignments_field();
 	}
 
 	/**
@@ -1002,198 +546,10 @@ class SettingsPage {
 	/**
 	 * Render the per-language block-navigation matrix.
 	 *
-	 * Block-theme counterpart of {@see render_menu_assignments_field()}. A block theme
-	 * has no menu locations: it renders menus through `core/navigation` blocks, each
-	 * referencing a `wp_navigation` post (`ref`). The table is therefore a matrix —
-	 * one row per **base navigation** (a navigation the site's templates reference), one
-	 * column per non-default language — so a site with separate header and footer
-	 * navigations can map each one independently. Base navigations are discovered
-	 * automatically by {@see NavigationRefDetector}, unioned with any source already
-	 * stored ({@see NavigationRefs}) so a saved row survives even if detection misses it
-	 * (e.g. a navigation nested in a synced pattern). The default language keeps each
-	 * block's own ref and is never stored, so it has no column.
-	 *
 	 * @return void
 	 */
 	public function render_navigation_refs_field() {
-		$navigations = get_posts(
-			array(
-				'post_type'   => 'wp_navigation',
-				'post_status' => 'publish',
-				'numberposts' => -1,
-				'orderby'     => 'title',
-				'order'       => 'ASC',
-			)
-		);
-
-		if ( empty( $navigations ) ) {
-			?>
-			<p class="description" role="status">
-				<?php esc_html_e( 'This site has no Navigation blocks yet. Add a Navigation block (Editor → Navigation), then return here to choose one per language.', 'wakalang' ); ?>
-			</p>
-			<?php
-			return;
-		}
-
-		$settings    = $this->options->get_settings();
-		$detection   = $this->navigation_detector->detect();
-		$assignments = $this->navigation_refs->get_all();
-		$base_refs   = $this->navigation_base_refs( $detection, $assignments );
-
-		if ( empty( $settings['menu_assignment_enabled'] ) ) {
-			?>
-			<div class="notice notice-warning inline">
-				<p><?php esc_html_e( 'Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it.', 'wakalang' ); ?></p>
-			</div>
-			<?php
-		}
-
-		if ( empty( $base_refs ) ) {
-			// No navigation the runtime could swap: a ref-less inline navigation, or no
-			// navigation referenced by any template yet. Guide the admin instead of an
-			// empty table.
-			?>
-			<p class="description" role="status">
-				<?php esc_html_e( 'No Navigation block on this site references a saved menu yet. In the Site Editor, select a menu on your Navigation block (header, footer, …); each one then appears below to map per language.', 'wakalang' ); ?>
-			</p>
-			<?php
-			return;
-		}
-
-		// id => title map so the matrix can label each base row.
-		$titles = array();
-		foreach ( $navigations as $navigation ) {
-			$nav_id = (int) $navigation->ID;
-			if ( $nav_id > 0 ) {
-				$titles[ $nav_id ] = $this->navigation_title( $navigation );
-			}
-		}
-
-		$languages = array();
-		foreach ( $this->repository->enabled() as $language ) {
-			if ( ! $language->is_default() ) {
-				$languages[] = $language;
-			}
-		}
-		?>
-		<table class="widefat striped">
-			<thead>
-				<tr>
-					<th scope="col"><?php esc_html_e( 'Base navigation', 'wakalang' ); ?></th>
-					<?php foreach ( $languages as $language ) : ?>
-						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
-					<?php endforeach; ?>
-				</tr>
-			</thead>
-			<tbody>
-				<?php foreach ( $base_refs as $base_ref ) : ?>
-					<tr>
-						<th scope="row">
-							<?php
-							echo esc_html( $titles[ $base_ref ] ?? $this->navigation_name( $base_ref ) );
-							echo ' ';
-							/* translators: marks the default-language (base) navigation. */
-							esc_html_e( '(default)', 'wakalang' );
-							?>
-						</th>
-						<?php foreach ( $languages as $language ) : ?>
-							<?php $selected = isset( $assignments[ $base_ref ][ $language->code() ] ) ? (int) $assignments[ $base_ref ][ $language->code() ] : 0; ?>
-							<?php $this->render_navigation_matrix_cell( $base_ref, $language, $navigations, $selected ); ?>
-						<?php endforeach; ?>
-					</tr>
-				<?php endforeach; ?>
-			</tbody>
-		</table>
-		<p class="description"><?php esc_html_e( 'Each row is a navigation your site uses (set the menu on the Navigation block in the Site Editor). The default language keeps that menu; for each other language, choose the menu to show in its place — or leave it the same as the default.', 'wakalang' ); ?></p>
-		<?php
-	}
-
-	/**
-	 * The base (source) navigation refs to show as matrix rows.
-	 *
-	 * Union of the navigations the site's templates actually reference
-	 * ({@see NavigationRefDetector}) with any source already stored
-	 * ({@see NavigationRefs}), so a saved assignment is still editable even if detection
-	 * no longer finds its navigation (e.g. nested in a synced pattern). Normalised to
-	 * positive ints and de-duplicated, preserving detected-then-stored order.
-	 *
-	 * @param array{refs:array<int,int>,has_refless:bool} $detection   Detector result.
-	 * @param array<int,array<string,int>>                $assignments Stored source => lang => target map.
-	 * @return array<int,int>
-	 */
-	private function navigation_base_refs( array $detection, array $assignments ) {
-		$refs = array();
-
-		foreach ( array_merge( $detection['refs'], array_keys( $assignments ) ) as $ref ) {
-			$ref = (int) $ref;
-			if ( $ref > 0 ) {
-				$refs[ $ref ] = $ref;
-			}
-		}
-
-		return array_values( $refs );
-	}
-
-	/**
-	 * Resolve a navigation id to a display name, falling back to "Navigation #id".
-	 *
-	 * @param int $id wp_navigation post id.
-	 * @return string
-	 */
-	private function navigation_name( $id ) {
-		/* translators: %d: wp_navigation post id. */
-		return sprintf( __( 'Navigation #%d', 'wakalang' ), (int) $id );
-	}
-
-	/**
-	 * Render one matrix cell: the navigation `<select>` for a base ref × language.
-	 *
-	 * @param int                         $base_ref    The base (source) navigation this row is for.
-	 * @param \WakaLang\Language\Language $language    The language this column is for.
-	 * @param array<int,object>           $navigations Available wp_navigation posts.
-	 * @param int                         $selected    Pre-selected navigation id (0 = placeholder).
-	 * @return void
-	 */
-	private function render_navigation_matrix_cell( $base_ref, $language, array $navigations, $selected ) {
-		$name = NavigationRefs::OPTION . '[' . (int) $base_ref . '][' . $language->code() . ']';
-		?>
-		<td>
-			<select
-				name="<?php echo esc_attr( $name ); ?>"
-				aria-label="<?php echo esc_attr( $language->display_name() ); ?>"
-			>
-				<option value="0" <?php selected( $selected, 0 ); ?>><?php esc_html_e( '— Same as default —', 'wakalang' ); ?></option>
-				<?php foreach ( $navigations as $navigation ) : ?>
-					<?php
-					$nav_id = isset( $navigation->ID ) ? (int) $navigation->ID : 0;
-					if ( 0 === $nav_id ) {
-						continue;
-					}
-					?>
-					<option value="<?php echo esc_attr( (string) $nav_id ); ?>" <?php selected( $selected, $nav_id ); ?>>
-						<?php echo esc_html( $this->navigation_title( $navigation ) ); ?>
-					</option>
-				<?php endforeach; ?>
-			</select>
-		</td>
-		<?php
-	}
-
-	/**
-	 * Human label for a wp_navigation post (falls back to its id when untitled).
-	 *
-	 * @param object $navigation wp_navigation post object.
-	 * @return string
-	 */
-	private function navigation_title( $navigation ) {
-		$title = isset( $navigation->post_title ) ? (string) $navigation->post_title : '';
-
-		if ( '' !== $title ) {
-			return $title;
-		}
-
-		/* translators: %d: wp_navigation post id. */
-		return sprintf( __( 'Navigation #%d', 'wakalang' ), isset( $navigation->ID ) ? (int) $navigation->ID : 0 );
+		$this->menu_assignment->render_navigation_refs_field();
 	}
 
 	/**
@@ -1403,113 +759,9 @@ class SettingsPage {
 			$position   += 10;
 		}
 
-		/**
-		 * Filter the settings-screen sidebar sections.
-		 *
-		 * Historically declared for "settings tabs"; the screen is now a left
-		 * sidebar, so an entry is a section. Add-ons APPEND their own descriptors
-		 * (see docs/HOOKS.md for the shape and rules). WakaLang re-asserts its own
-		 * sections afterwards, so an add-on cannot override them.
-		 *
-		 * @param array<int, array<string,mixed>> $free Free-owned sidebar entries.
-		 */
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- SECTIONS_FILTER is the wakalang_-prefixed literal 'wakalang_settings_tabs_list'.
-		$filtered = apply_filters( self::SECTIONS_FILTER, array_values( $free ) );
-
-		$this->entries = $this->normalize_entries( $filtered, $free );
+		$this->entries = $this->sidebar->normalize( self::SECTIONS_FILTER, $free );
 
 		return $this->entries;
-	}
-
-	/**
-	 * Normalise the filtered sidebar entries.
-	 *
-	 * WakaLang's own sections are re-asserted from $free so an add-on cannot
-	 * relabel, reorder over, or attach a renderer to them. Add-on entries (any
-	 * id WakaLang does not own) are accepted only after defensive validation: a
-	 * sanitised id, a plain-text label kept raw for output-time escaping, an
-	 * exclusive render callback OR a same-host url, and sanitised classes.
-	 *
-	 * @param mixed                              $filtered Filter output (any value a misbehaving filter returned).
-	 * @param array<string, array<string,mixed>> $free     Free-owned entries keyed by id.
-	 * @return array<string, array<string,mixed>>
-	 */
-	private function normalize_entries( $filtered, array $free ) {
-		$entries = $free;
-
-		if ( ! is_array( $filtered ) ) {
-			return $entries;
-		}
-
-		foreach ( $filtered as $entry ) {
-			if ( ! is_array( $entry ) || ! isset( $entry['id'] ) ) {
-				continue;
-			}
-
-			$id = sanitize_key( (string) $entry['id'] );
-			if ( '' === $id || isset( $free[ $id ] ) ) {
-				// Empty, or an attempt to override a Free section — ignore.
-				continue;
-			}
-
-			$render = ( isset( $entry['render'] ) && is_callable( $entry['render'] ) ) ? $entry['render'] : null;
-
-			$url = '';
-			if ( null === $render && isset( $entry['url'] ) ) {
-				$candidate = esc_url_raw( (string) $entry['url'] );
-				if ( '' !== $candidate && $this->is_same_host_url( $candidate ) ) {
-					$url = $candidate;
-				}
-			}
-
-			// An entry with neither a renderer nor a valid link is not useful.
-			if ( null === $render && '' === $url ) {
-				continue;
-			}
-
-			$class = '';
-			if ( isset( $entry['class'] ) ) {
-				$parts = preg_split( '/\s+/', (string) $entry['class'], -1, PREG_SPLIT_NO_EMPTY );
-				$class = implode( ' ', array_map( 'sanitize_html_class', (array) $parts ) );
-			}
-
-			$entries[ $id ] = array(
-				'id'       => $id,
-				'label'    => isset( $entry['label'] ) ? (string) $entry['label'] : $id,
-				'icon'     => isset( $entry['icon'] ) ? sanitize_html_class( (string) $entry['icon'] ) : '',
-				'position' => isset( $entry['position'] ) ? (int) $entry['position'] : 999,
-				'render'   => $render,
-				'url'      => $url,
-				'class'    => $class,
-			);
-		}
-
-		uasort(
-			$entries,
-			static function ( $a, $b ) {
-				return $a['position'] <=> $b['position'];
-			}
-		);
-
-		return $entries;
-	}
-
-	/**
-	 * Whether a URL points at the current site host (sidebar link guard).
-	 *
-	 * @param string $url Candidate URL.
-	 * @return bool
-	 */
-	private function is_same_host_url( $url ) {
-		$host = wp_parse_url( $url, PHP_URL_HOST );
-		if ( null === $host || '' === $host ) {
-			// Relative URL — same host by definition.
-			return true;
-		}
-
-		$home = wp_parse_url( home_url(), PHP_URL_HOST );
-
-		return is_string( $home ) && strtolower( (string) $host ) === strtolower( $home );
 	}
 
 	/**
@@ -1526,43 +778,5 @@ class SettingsPage {
 			self::TAB_MENUS,
 			menu_page_url( self::PAGE_SLUG, false )
 		) . '#' . self::MENUS_SECTION;
-	}
-
-	/**
-	 * Preserve settings stored in the same option but hidden on another section.
-	 *
-	 * @param string[] $visible_keys Keys rendered as normal fields.
-	 * @return void
-	 */
-	private function render_hidden_settings_fields( array $visible_keys ) {
-		$settings = $this->options->get_settings();
-
-		foreach ( Options::default_settings() as $key => $default ) {
-			if ( in_array( $key, $visible_keys, true ) ) {
-				continue;
-			}
-
-			$value = isset( $settings[ $key ] ) ? $settings[ $key ] : $default;
-			if ( is_bool( $default ) ) {
-				$value = ! empty( $value ) ? '1' : '0';
-				?>
-				<input type="hidden" name="<?php echo esc_attr( Options::SETTINGS . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
-				<?php
-			} elseif ( is_array( $default ) ) {
-				$values = is_array( $value ) ? $value : $default;
-				foreach ( $values as $entry ) {
-					if ( ! is_scalar( $entry ) ) {
-						continue;
-					}
-					?>
-					<input type="hidden" name="<?php echo esc_attr( Options::SETTINGS . '[' . $key . '][]' ); ?>" value="<?php echo esc_attr( (string) $entry ); ?>" />
-					<?php
-				}
-			} else {
-				?>
-				<input type="hidden" name="<?php echo esc_attr( Options::SETTINGS . '[' . $key . ']' ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
-				<?php
-			}
-		}
 	}
 }

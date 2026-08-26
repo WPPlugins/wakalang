@@ -1,0 +1,258 @@
+<?php
+/**
+ * Settings API registration for the General, Switcher, SEO & hreflang, and
+ * Content & queries sidebar sections.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Admin\Settings;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Registers the `add_settings_section()` / `add_settings_field()` calls for
+ * the four sidebar sections whose fields are all plain selects, checkboxes,
+ * or the post-type checklist — i.e. every field {@see FieldMarkup} renders.
+ * Split out of {@see \WakaLang\Admin\SettingsPage::register_settings()}: the
+ * Settings API page/section slugs and field keys are unchanged, so this is a
+ * pure relocation of the wiring for these four sections.
+ */
+class SimpleSectionsRegistrar {
+
+	/**
+	 * Shared field-body renderer.
+	 *
+	 * @var FieldMarkup
+	 */
+	private $fields;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param FieldMarkup $fields Shared field-body renderer.
+	 */
+	public function __construct( FieldMarkup $fields ) {
+		$this->fields = $fields;
+	}
+
+	/**
+	 * Register the General section's fields.
+	 *
+	 * @param string $page               Settings API page slug.
+	 * @param string $section            Settings API section id.
+	 * @param bool   $markdown_renderer  Whether Markdown Renderer for GitHub is active
+	 *                                   (url_mode moves to its own section when true).
+	 * @return void
+	 */
+	public function register_general( $page, $section, $markdown_renderer ) {
+		add_settings_section( $section, __( 'General', 'wakalang' ), '__return_false', $page );
+
+		if ( ! $markdown_renderer ) {
+			add_settings_field(
+				'url_mode',
+				__( 'URL mode', 'wakalang' ),
+				array( $this->fields, 'render_url_mode_field' ),
+				$page,
+				$section
+			);
+		}
+
+		add_settings_field(
+			'fallback_mode',
+			__( 'Fallback when no translation exists', 'wakalang' ),
+			array( $this->fields, 'render_fallback_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'detect_browser_language_on_root',
+			__( 'Detect browser language on the site root', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array( 'key' => 'detect_browser_language_on_root' )
+		);
+
+		add_settings_field(
+			'enable_locale_switch',
+			__( 'Switch site language to match the URL', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'enable_locale_switch',
+				'description' => __( 'Load theme and plugin translations, dates and numbers in the language of the current URL prefix (e.g. /en/ uses English).', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'store_preferred_language_cookie',
+			__( 'Remember the visitor\'s chosen language (cookie)', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array( 'key' => 'store_preferred_language_cookie' )
+		);
+
+		add_settings_field(
+			'delete_data_on_uninstall',
+			__( 'Delete all WakaLang data on uninstall', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array( 'key' => 'delete_data_on_uninstall' )
+		);
+	}
+
+	/**
+	 * Register the Language switcher section's fields.
+	 *
+	 * @param string $page    Settings API page slug.
+	 * @param string $section Settings API section id.
+	 * @return void
+	 */
+	public function register_switcher( $page, $section ) {
+		add_settings_section( $section, __( 'Language switcher', 'wakalang' ), '__return_false', $page );
+
+		add_settings_field(
+			'show_switcher',
+			__( 'Show language switcher', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'show_switcher',
+				'description' => __( 'Globally show or hide the language switcher (shortcode, block and template function) without removing where it is placed.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'switcher_display_mode',
+			__( 'Language switcher display', 'wakalang' ),
+			array( $this->fields, 'render_switcher_display_mode_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'switcher_style',
+			__( 'Language switcher style', 'wakalang' ),
+			array( $this->fields, 'render_switcher_style_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'switcher_location',
+			__( 'Language switcher position', 'wakalang' ),
+			array( $this->fields, 'render_switcher_location_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'admin_bar_language_menu_enabled',
+			__( 'Show admin bar language menu', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'admin_bar_language_menu_enabled',
+				'description' => __( 'Show the current language in the WordPress admin bar, with a submenu linking to other language versions on the front end. Independent of the "Show language switcher" setting.', 'wakalang' ),
+			)
+		);
+	}
+
+	/**
+	 * Register the SEO & hreflang section's fields.
+	 *
+	 * @param string $page    Settings API page slug.
+	 * @param string $section Settings API section id.
+	 * @return void
+	 */
+	public function register_seo( $page, $section ) {
+		add_settings_section( $section, __( 'SEO & hreflang', 'wakalang' ), '__return_false', $page );
+
+		add_settings_field(
+			'enable_x_default',
+			__( 'Emit hreflang x-default', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array( 'key' => 'enable_x_default' )
+		);
+
+		add_settings_field(
+			'x_default_url',
+			__( 'hreflang x-default URL', 'wakalang' ),
+			array( $this->fields, 'render_x_default_url_field' ),
+			$page,
+			$section
+		);
+	}
+
+	/**
+	 * Register the Content & queries section's fields.
+	 *
+	 * @param string $page    Settings API page slug.
+	 * @param string $section Settings API section id.
+	 * @return void
+	 */
+	public function register_content( $page, $section ) {
+		add_settings_section( $section, __( 'Content & queries', 'wakalang' ), '__return_false', $page );
+
+		add_settings_field(
+			'translatable_post_types',
+			__( 'Translate additional public post types', 'wakalang' ),
+			array( $this->fields, 'render_translatable_post_types_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'query_filter_enabled',
+			__( 'Filter post listings by language', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'query_filter_enabled',
+				'description' => __( 'Limit the blog index, archives and search results to posts that belong in the current URL language (e.g. /en/ shows only English posts).', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'query_filter_untagged',
+			__( 'Posts with no language assigned', 'wakalang' ),
+			array( $this->fields, 'render_query_filter_untagged_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'secondary_query_filter_enabled',
+			__( 'Also filter widgets, blocks and other secondary queries', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'secondary_query_filter_enabled',
+				'description' => __( 'Extend the language scope to secondary post queries such as Recent Posts widgets and Latest Posts blocks, not just the main listing. Requires the option above to be enabled. A theme can keep a specific query showing every language with the wakalang_filter_secondary_queries filter.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'not_found_language_fallback_enabled',
+			__( 'Suggest another language on 404', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'not_found_language_fallback_enabled',
+				'description' => __( 'When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically.', 'wakalang' ),
+			)
+		);
+	}
+}
