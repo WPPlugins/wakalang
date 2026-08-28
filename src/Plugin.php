@@ -276,8 +276,14 @@ class Plugin {
 		// Split WP core's wp-sitemap.xml by language: each /en/ sitemap lists only
 		// the posts/terms that belong in that language. Reuses the same clause
 		// builder, enable flag and unassigned policy as the archive filter above,
-		// and self-guards to front-end requests inside register().
-		add_action( 'init', array( new SitemapLanguageFilter( $query_clauses, $parser, $this->repository, $options ), 'register' ) );
+		// and self-guards to front-end requests inside register(). The
+		// wp_sitemaps_enabled override registers immediately (not on `init`) so
+		// it is in place before WordPress core's own init-hooked
+		// wp_sitemaps_get_server() runs its one-time enabled check (Issue #679;
+		// see register_early()'s own docblock).
+		$sitemap_language_filter = new SitemapLanguageFilter( $query_clauses, $parser, $this->repository, $options );
+		$sitemap_language_filter->register_early();
+		add_action( 'init', array( $sitemap_language_filter, 'register' ) );
 
 		// Keep internal links, classic + block nav-menu URLs and home_url() output
 		// on the current language. The services self-guard to front-end requests
@@ -532,6 +538,13 @@ class Plugin {
 			// Surface the Multilingual Doctor findings on WordPress Site Health
 			// (issue #286). Admin-only; the filters only fire on the health screen.
 			( new Diagnostics\SiteHealth( $doctor ) )->register();
+
+			// Dashboard widget summarizing untranslated / needs-update coverage
+			// (issue #636), reusing the same CoverageReport instance as the Tools
+			// screen's coverage panel and the health/doctor diagnostics above,
+			// and the same TranslationPermissionService instance TranslationHubPage
+			// uses to scope its rows to a restricted translator's allow-list.
+			( new Admin\DashboardWidget( $coverage, $translation_permissions ) )->init();
 
 			// Refresh the SEO consistency observation from the admin (issue #436):
 			// on the two screens that display it, and only for a stale language.

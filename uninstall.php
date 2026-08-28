@@ -32,6 +32,10 @@ if ( $wakalang_should_delete ) {
 		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_wakalang\\_relations\\_report\\_%' OR option_name LIKE '\\_transient\\_timeout\\_wakalang\\_relations\\_report\\_%'" );
 	}
 
+	// Dashboard widget summary cache (Issue #636) — a single site-wide key, so
+	// delete_transient() (not the per-user LIKE query above) is enough.
+	delete_transient( 'wakalang_dashboard_coverage_summary' );
+
 	delete_option( 'wakalang_languages' );
 	delete_option( 'wakalang_string_translations' );
 	delete_option( 'wakalang_menu_locations' );

@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.16
+Stable tag: 0.6.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,11 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.6.17 =
+* Add translation coverage dashboard widget.
+* Scope dashboard widget by allow-list and fix broken empty-state link.
+* Keep core sitemap alive alongside an SEO plugin.
+
 = 0.6.16 =
 * Translation Exchange (Pro) can now include excerpt, per-translation SEO title/meta description and slugs in an export via opt-in checkboxes, and taxonomy term names as a separate unit type; imports apply the new fields, hold slugs for explicit manual application, and keep title/content-only files working unchanged (Issue #466).
 
@@ -225,7 +230,4 @@ Maintenance update for the plugin details link.
 = 0.2.0 =
 * Exclude pro scope commits from the free changelog.
 * Replace wporg screenshot placeholders.
-
-= 0.1.1 =
-* Settings and "View details" action links on the Plugins list row.
 

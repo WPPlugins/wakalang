@@ -10,6 +10,7 @@ namespace WakaLang\Diagnostics\Checks;
 use WakaLang\Diagnostics\AbstractCheck;
 use WakaLang\Diagnostics\Finding;
 use WakaLang\Diagnostics\SeoEnvironment;
+use WakaLang\Infrastructure\Options;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -32,12 +33,21 @@ class SitemapCheck extends AbstractCheck {
 	private $seo;
 
 	/**
+	 * Plugin options.
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param SeoEnvironment $seo SEO plugin detection.
+	 * @param SeoEnvironment $seo     SEO plugin detection.
+	 * @param Options|null   $options Plugin options.
 	 */
-	public function __construct( SeoEnvironment $seo ) {
-		$this->seo = $seo;
+	public function __construct( SeoEnvironment $seo, ?Options $options = null ) {
+		$this->seo     = $seo;
+		$this->options = $options ? $options : new Options();
 	}
 
 	/**
@@ -87,11 +97,17 @@ class SitemapCheck extends AbstractCheck {
 			$findings[] = $this->recommended(
 				'competing_sitemap',
 				__( 'An SEO plugin provides its own sitemap', 'wakalang' ),
-				sprintf(
-					/* translators: %s: SEO plugin name. */
-					__( '%s provides its own sitemap, which WakaLang does not split by language. Prefer the core sitemap, or add per-language sitemaps in the SEO plugin.', 'wakalang' ),
-					$plugin
-				),
+				$this->options->sitemap_force_core_with_seo_plugin()
+					? sprintf(
+						/* translators: %s: SEO plugin name. */
+						__( '%s provides its own sitemap, which WakaLang does not split by language. The core per-language sitemap is enabled alongside it ("Also emit the core sitemap alongside an SEO plugin", Settings -> SEO & hreflang).', 'wakalang' ),
+						$plugin
+					)
+					: sprintf(
+						/* translators: %s: SEO plugin name. */
+						__( '%1$s provides its own sitemap, which WakaLang does not split by language. Enable "Also emit the core sitemap alongside an SEO plugin" under Settings -> SEO & hreflang to keep the language-split core sitemap running alongside it, or add per-language sitemaps in %1$s itself.', 'wakalang' ),
+						$plugin
+					),
 				array(
 					'type'  => 'plugin',
 					'value' => $plugin,

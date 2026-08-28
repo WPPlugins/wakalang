@@ -359,10 +359,6 @@ class RedirectController {
 	 * @return string
 	 */
 	private function raw_home_url() {
-		return (string) HomeUrlFilter::without(
-			static function () {
-				return home_url( '/' );
-			}
-		);
+		return HomeUrlFilter::raw_home_url();
 	}
 }

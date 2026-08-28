@@ -7,6 +7,7 @@
 
 namespace WakaLang\Frontend;
 
+use WakaLang\Diagnostics\SeoEnvironment;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
@@ -93,6 +94,13 @@ class SitemapLanguageFilter {
 	private $translatable_post_types;
 
 	/**
+	 * SEO plugin detection.
+	 *
+	 * @var SeoEnvironment
+	 */
+	private $seo;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LanguageQueryClauses       $clauses    Language-scoping SQL builder.
@@ -100,13 +108,50 @@ class SitemapLanguageFilter {
 	 * @param LanguageRepository         $repository Language registry.
 	 * @param Options                    $options    Plugin options.
 	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post types.
+	 * @param SeoEnvironment|null        $seo        SEO plugin detection.
 	 */
-	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, ?TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( LanguageQueryClauses $clauses, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, ?TranslatablePostTypes $translatable_post_types = null, ?SeoEnvironment $seo = null ) {
 		$this->clauses                 = $clauses;
 		$this->parser                  = $parser;
 		$this->repository              = $repository;
 		$this->options                 = $options;
 		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( $options );
+		$this->seo                     = $seo ? $seo : new SeoEnvironment();
+	}
+
+	/**
+	 * Register the `wp_sitemaps_enabled` override immediately — not deferred to
+	 * `init` like {@see register()}.
+	 *
+	 * WordPress core's own `wp_sitemaps_get_server()` is itself registered on
+	 * `init` by `wp-includes/default-filters.php`, which is loaded before any
+	 * plugin file. At the same default priority, a hook fires in registration
+	 * order, so core's callback — which runs `WP_Sitemaps::init()`'s *one-time*
+	 * `sitemaps_enabled()` check and, if false, skips registering the
+	 * posts/taxonomies providers entirely — would always fire before an
+	 * `init`-hooked WakaLang callback got the chance to add this override
+	 * (Issue #679). No `PHP_INT_MAX` priority can fix that: the race is about
+	 * *registration* order on `init`, not filter *priority* on
+	 * `wp_sitemaps_enabled`. Calling this directly from `Plugin::boot()` (itself
+	 * invoked while this plugin's own file loads, well before `do_action( 'init' )`
+	 * fires) guarantees the filter exists before `WP_Sitemaps::init()` ever runs,
+	 * mirroring {@see LocaleSwitcher}'s same early-registration reasoning for
+	 * `determine_locale`.
+	 *
+	 * Unconditional (not gated on front-end requests): the Multilingual Doctor's
+	 * {@see \WakaLang\Diagnostics\Checks\SitemapCheck} reads `wp_sitemaps_enabled`
+	 * from an admin-context request and must see the same outcome a real
+	 * front-end sitemap request would.
+	 *
+	 * @return void
+	 */
+	public function register_early() {
+		// PHP_INT_MAX still matters for priority among filters that ARE
+		// registered before evaluation (e.g. an SEO plugin's own
+		// `add_filter( 'wp_sitemaps_enabled', '__return_false' )`), so this
+		// still wins the final value regardless of the SEO plugin's own priority
+		// or load order relative to WakaLang.
+		add_filter( 'wp_sitemaps_enabled', array( $this, 'maybe_force_core_sitemap_enabled' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -133,6 +178,35 @@ class SitemapLanguageFilter {
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'filter_posts_query_args' ), 10, 2 );
 		add_filter( 'wp_sitemaps_taxonomies_query_args', array( $this, 'filter_taxonomies_query_args' ), 10, 2 );
 		add_filter( 'pre_handle_404', array( $this, 'prevent_sitemap_404' ), 10, 2 );
+	}
+
+	/**
+	 * Keep the core sitemap enabled even after a third-party SEO plugin has
+	 * disabled it, when the admin has opted into running both side by side
+	 * (Issue #679 — an SEO plugin's own combined sitemap has no notion of
+	 * WakaLang's languages, so an enabled language's content never gets its own
+	 * `/en/…` sitemap entries without the core, language-split sitemap this
+	 * class provides).
+	 *
+	 * Scoped to a *detected SEO plugin* specifically — never overrides a site's
+	 * own `wp_sitemaps_enabled === false` for an unrelated reason, most notably
+	 * `blog_public` (WordPress's "Discourage search engines" setting), which
+	 * `WP_Sitemaps::sitemaps_enabled()` seeds the filter's input with before any
+	 * filter runs. Overriding that would fight the site owner's own explicit
+	 * indexing preference, which this setting was never meant to touch.
+	 *
+	 * Never turns the core sitemap OFF: an already-true value (no SEO plugin, or
+	 * one that leaves it alone) passes through unchanged.
+	 *
+	 * @param bool $enabled Whether `WP_Sitemaps` would otherwise be enabled.
+	 * @return bool
+	 */
+	public function maybe_force_core_sitemap_enabled( $enabled ) {
+		if ( $enabled || null === $this->seo->active_plugin() ) {
+			return $enabled;
+		}
+
+		return $this->options->sitemap_force_core_with_seo_plugin();
 	}
 
 	/**

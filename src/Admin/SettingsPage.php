@@ -699,7 +699,7 @@ class SettingsPage {
 				'label'             => __( 'SEO & hreflang', 'wakalang' ),
 				'icon'              => 'search',
 				'settings_api_page' => self::SEO_PAGE,
-				'keys'              => array( 'enable_x_default', 'x_default_url' ),
+				'keys'              => array( 'enable_x_default', 'x_default_url', 'sitemap_force_core_with_seo_plugin' ),
 			),
 			self::TAB_CONTENT  => array(
 				'label'             => __( 'Content & queries', 'wakalang' ),

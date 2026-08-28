@@ -1917,6 +1917,14 @@ msgstr "ルーマニア"
 msgid "Hungary"
 msgstr "ハンガリー"
 
+#: src/Admin/DashboardWidget.php:111
+msgid "WakaLang Translation Coverage"
+msgstr "WakaLang 翻訳カバレッジ"
+
+#: src/Admin/DashboardWidget.php:144
+msgid "Manage languages"
+msgstr "言語を管理"
+
 #: src/Admin/ToolsCoveragePanel.php:61 src/Admin/ToolsPage.php:362
 msgid "Translation coverage"
 msgstr "翻訳カバレッジ"
@@ -1931,6 +1939,7 @@ msgstr "デフォルト言語の公開済み投稿・固定ページのうち、
 msgid "Open the Translation Hub for the full matrix."
 msgstr "全体のマトリクスを見るには翻訳ハブを開いてください。"
 
+#: src/Admin/DashboardWidget.php:140
 #: src/Admin/ToolsCoveragePanel.php:71
 msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr "翻訳カバレッジを表示するには、デフォルト以外の有効な言語を追加してください。"
@@ -2761,6 +2770,7 @@ msgid ""
 "page."
 msgstr "有効なすべての言語に、静的フロントページと投稿ページの翻訳があります。"
 
+#: src/Admin/DashboardWidget.php:170
 #: src/Diagnostics/Checks/StaticFrontPageCheck.php:89
 msgid "Open the Translation Hub"
 msgstr "翻訳ハブを開く"

@@ -69,6 +69,24 @@ class HomeUrlFilter {
 	}
 
 	/**
+	 * The site's raw `home_url( $path )`, immune to this filter's own
+	 * relocalization — for a caller that has already built a specific target
+	 * language's path itself (e.g. {@see \WakaLang\Routing\UrlBuilder::home()}),
+	 * where relocalizing to the *current visitor's* language would silently
+	 * overwrite the intended target (Issue #679).
+	 *
+	 * @param string $path Path to resolve (default the bare site root).
+	 * @return string
+	 */
+	public static function raw_home_url( $path = '/' ) {
+		return (string) self::without(
+			static function () use ( $path ) {
+				return home_url( $path );
+			}
+		);
+	}
+
+	/**
 	 * URL localizer (prefix + exclusion policy).
 	 *
 	 * @var LinkLocalizer

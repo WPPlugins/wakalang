@@ -7,6 +7,7 @@
 
 namespace WakaLang\Routing;
 
+use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
 
@@ -84,6 +85,14 @@ class UrlBuilder {
 	 * Shared by the switcher fallback and the internal-link fallback so both
 	 * resolve a "language home" identically (PRODUCT_SPEC §4.1 / §7.3).
 	 *
+	 * Built via {@see HomeUrlFilter::raw_home_url()}, not a plain `home_url()`
+	 * call: {@see HomeUrlFilter} re-localizes any *unprefixed* path it is given
+	 * to the current visitor's language, which is exactly wrong here when the
+	 * caller is asking for a *different* language's home (e.g. resolving the
+	 * hidden-default-prefix language's `/` home while browsing `/en/` — see
+	 * Issue #679). The already-correct target prefix built below must reach
+	 * `home_url()` verbatim.
+	 *
 	 * @param string $language_code Target language code.
 	 * @return string
 	 */
@@ -95,12 +104,11 @@ class UrlBuilder {
 		}
 
 		$prefix = $language->url_prefix();
+		$path   = $this->is_unprefixed_default( $language->code() )
+			? '/'
+			: '/' . ( '' !== $prefix ? $prefix . '/' : '' );
 
-		if ( $this->is_unprefixed_default( $language->code() ) ) {
-			return home_url( '/' );
-		}
-
-		return home_url( '/' . ( '' !== $prefix ? $prefix . '/' : '' ) );
+		return HomeUrlFilter::raw_home_url( $path );
 	}
 
 	/**

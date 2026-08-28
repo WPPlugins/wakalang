@@ -152,6 +152,10 @@ class SettingsSchema {
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
 			),
+			'sitemap_force_core_with_seo_plugin'  => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
+			),
 		);
 	}
 

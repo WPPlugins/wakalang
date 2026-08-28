@@ -6,6 +6,13 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.17] - 2026-08-28
+### Added
+- Add translation coverage dashboard widget.
+### Fixed
+- Scope dashboard widget by allow-list and fix broken empty-state link.
+- Keep core sitemap alive alongside an SEO plugin.
+
 ## [0.6.16] - 2026-08-26
 ### Added
 - Translation Exchange (Pro) can now include excerpt, per-translation SEO title/meta description and slugs in an export via opt-in checkboxes, and taxonomy term names as a separate unit type; imports apply the new fields, hold slugs for explicit manual application, and keep title/content-only files working unchanged (Issue #466).

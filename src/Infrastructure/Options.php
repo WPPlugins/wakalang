@@ -365,6 +365,25 @@ class Options {
 	}
 
 	/**
+	 * Whether the core per-language sitemap should stay enabled even when a
+	 * third-party SEO plugin (Yoast/Rank Math) has disabled WordPress core's own
+	 * sitemap in favour of its own.
+	 *
+	 * Off by default: an SEO plugin's own sitemap decision is respected unless the
+	 * admin explicitly opts into running the language-split core sitemap alongside
+	 * it (Issue #679 — the SEO plugin's own combined sitemap has no notion of
+	 * WakaLang's languages, so an enabled language's content never gets its own
+	 * `/en/…` sitemap entries without this).
+	 *
+	 * @return bool
+	 */
+	public function sitemap_force_core_with_seo_plugin() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['sitemap_force_core_with_seo_plugin'] );
+	}
+
+	/**
 	 * Persist settings after sanitising.
 	 *
 	 * @param array<string,mixed> $settings Raw settings.

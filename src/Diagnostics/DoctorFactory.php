@@ -67,7 +67,7 @@ class DoctorFactory {
 				new HreflangCheck( $languages, $options ),
 				new CanonicalCheck( $seo ),
 				new SearchVisibilityCheck(),
-				new SitemapCheck( $seo ),
+				new SitemapCheck( $seo, $options ),
 				new MenuLanguageCheck( $languages, $options, $menu_locations, $navigation_refs ),
 				new StaticFrontPageCheck( $static_front_page ),
 				new RelationshipIntegrityCheck( $orphans ),

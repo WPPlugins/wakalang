@@ -1684,6 +1684,14 @@ msgstr ""
 msgid "Hungary"
 msgstr ""
 
+#: src/Admin/DashboardWidget.php:111
+msgid "WakaLang Translation Coverage"
+msgstr ""
+
+#: src/Admin/DashboardWidget.php:144
+msgid "Manage languages"
+msgstr ""
+
 #: src/Admin/ToolsCoveragePanel.php:61
 #: src/Admin/ToolsPage.php:362
 msgid "Translation coverage"
@@ -1697,6 +1705,7 @@ msgstr ""
 msgid "Open the Translation Hub for the full matrix."
 msgstr ""
 
+#: src/Admin/DashboardWidget.php:140
 #: src/Admin/ToolsCoveragePanel.php:71
 msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr ""
@@ -2426,6 +2435,7 @@ msgstr ""
 msgid "Every enabled language has a translation of the static front page and posts page."
 msgstr ""
 
+#: src/Admin/DashboardWidget.php:170
 #: src/Diagnostics/Checks/StaticFrontPageCheck.php:89
 msgid "Open the Translation Hub"
 msgstr ""
