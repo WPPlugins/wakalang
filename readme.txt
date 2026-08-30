@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.17
+Stable tag: 0.6.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,12 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.6.18 =
+* Add language filter to taxonomy term list tables.
+* Memoize UrlResolver::resolve_for_language() per request.
+* Batch translation graph priming for REST post collections.
+* Stabilize admin site-health and permissions specs.
+
 = 0.6.17 =
 * Add translation coverage dashboard widget.
 * Scope dashboard widget by allow-list and fix broken empty-state link.
@@ -226,8 +232,4 @@ Maintenance update for the plugin details link.
 * Agent-assisted migration from Polylang and WPML: import existing language assignments and translation groups into WakaLang locally (no external requests), via the WakaLang → Tools screen, the `wp wakalang migrate polylang|wpml` command, or the `import-from-polylang` / `import-from-wpml` abilities. Post content and slugs are never moved; imports default to a dry-run preview and are bounded per run.
 * Expose WakaLang's agent abilities on the core WordPress Abilities REST API (WP 6.9+) via `meta.show_in_rest`. Read-safe abilities (list languages, get settings, diagnose, …) are reachable over REST; writes stay behind authentication and capability checks.
 * Languages screen: reject adding a language whose URL prefix is already used by another language (previously only a duplicate code was caught, so two languages could share a URL prefix). Code and URL-prefix conflicts now show an error notice, matching the REST/CLI behavior.
-
-= 0.2.0 =
-* Exclude pro scope commits from the free changelog.
-* Replace wporg screenshot placeholders.
 

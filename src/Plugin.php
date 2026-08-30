@@ -520,7 +520,7 @@ class Plugin {
 				new TranslationCandidateFinder( $this->translations, $this->repository, $translatable_post_types )
 			) )->register();
 			( new Admin\EditorMetaBox( $post_translations, $post_categories, $post_seo ) )->register();
-			( new TermTranslationFields( $this->translations, $this->repository ) )->register();
+			( new TermTranslationFields( $this->translations, $this->repository, $query_clauses ) )->register();
 			( new ToolsPage(
 				$orphans,
 				$settings_transfer,

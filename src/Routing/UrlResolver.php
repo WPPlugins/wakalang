@@ -25,6 +25,25 @@ class UrlResolver {
 	private $builder;
 
 	/**
+	 * Per-request memo of resolve_for_language() results, keyed by a
+	 * null-byte-joined "{$current_url}{$code}{$queried_object_id}" tuple — the
+	 * full input set of the `wakalang_translate_post_url` filter this method
+	 * dispatches, so a memoized result can never be reused for an input the
+	 * filter never saw. Plugin::boot() hands the same UrlResolver instance to
+	 * the language switcher, the admin bar menu (via the switcher), the
+	 * switcher's fallback resolver, and the hreflang renderer, all of which
+	 * resolve the same (current URL, language) pairs for the same request; a
+	 * plain array is enough since the memo only needs to live as long as this
+	 * instance (one per request in production). A long-lived instance (e.g.
+	 * WP_UnitTestCase's single boot() per PHPUnit process) keeps this memo for
+	 * every test method that shares it, so Track B tests must not rely on two
+	 * different results for the same (URL, language, queried object) tuple.
+	 *
+	 * @var array<string,string>
+	 */
+	private $memo = array();
+
+	/**
 	 * Constructor.
 	 *
 	 * @param UrlBuilder $builder URL builder.
@@ -75,6 +94,13 @@ class UrlResolver {
 	 * @return string Resolved URL (possibly empty).
 	 */
 	public function resolve_for_language( $current_url, $code ) {
+		$object_id = $this->queried_object_id();
+		$memo_key  = $current_url . "\0" . $code . "\0" . $object_id;
+
+		if ( array_key_exists( $memo_key, $this->memo ) ) {
+			return $this->memo[ $memo_key ];
+		}
+
 		$url = $this->builder->build( $current_url, $code );
 
 		/**
@@ -82,12 +108,21 @@ class UrlResolver {
 		 * — the signature may change before 1.0.) $object_id is the queried
 		 * object id, or 0 on non-singular requests (home/archive/search/404).
 		 *
+		 * Dispatched at most once per (current URL, language, queried object)
+		 * tuple within one UrlResolver instance's lifetime (one per request in
+		 * production; see the $memo docblock) — a listener must be idempotent
+		 * for repeated identical inputs.
+		 *
 		 * @since 0.1.0
 		 *
 		 * @param string $url            Default (prefix-swapped) URL.
 		 * @param int    $object_id      Queried object id, or 0.
 		 * @param string $target_language Target language code.
 		 */
-		return (string) apply_filters( 'wakalang_translate_post_url', $url, $this->queried_object_id(), $code );
+		$resolved = (string) apply_filters( 'wakalang_translate_post_url', $url, $object_id, $code );
+
+		$this->memo[ $memo_key ] = $resolved;
+
+		return $resolved;
 	}
 }

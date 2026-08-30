@@ -11,6 +11,7 @@ use WakaLang\Application\TermTranslationDraftService;
 use WakaLang\Infrastructure\TranslatableTaxonomies;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
+use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\TermCandidateFinder;
 use WakaLang\Translation\TranslationGroupResolver;
 use WakaLang\Translation\TranslationRepository;
@@ -27,6 +28,14 @@ class TermTranslationFields {
 	const CREATE_NONCE         = 'wakalang_create_term_translation';
 	const CREATE_ACTION        = 'wakalang_create_term_translation';
 	const SEARCH_SCRIPT_HANDLE = 'wakalang-term-translation-search';
+
+	/**
+	 * Request var carrying the picked language code for the list-table filter
+	 * (issue #637). Same value as {@see \WakaLang\Admin\PostListLanguageFlags::FILTER_VAR}
+	 * for URL consistency between the post and term list tables; each screen has
+	 * its own query string, so there is no collision.
+	 */
+	const FILTER_VAR = 'wakalang_lang';
 
 	/**
 	 * Translation links repository.
@@ -71,10 +80,27 @@ class TermTranslationFields {
 	private $taxonomy_registry;
 
 	/**
+	 * Shared language-scoping SQL builder (issue #637, same builder
+	 * {@see \WakaLang\Admin\PostListLanguageFlags} uses for posts).
+	 *
+	 * @var LanguageQueryClauses
+	 */
+	private $clauses;
+
+	/**
+	 * Language code carried from {@see filter_get_terms_args()} to the one-shot
+	 * {@see filter_clauses()} injector for the active list-table filter.
+	 *
+	 * @var string
+	 */
+	private $filter_language = '';
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository                         $translations      Translation links repository.
 	 * @param LanguageRepository                            $languages         Language registry.
+	 * @param LanguageQueryClauses                          $clauses           Shared language-scoping SQL builder.
 	 * @param TermTranslationFieldsRenderer|null            $renderer          Field/column renderer;
 	 *                                                                          defaults to a new instance
 	 *                                                                          over the same repositories
@@ -94,6 +120,7 @@ class TermTranslationFields {
 	public function __construct(
 		TranslationRepository $translations,
 		LanguageRepository $languages,
+		LanguageQueryClauses $clauses,
 		?TermTranslationFieldsRenderer $renderer = null,
 		?TermTranslationDraftService $draft_service = null,
 		?TermTranslationCandidateSearchController $search_controller = null,
@@ -101,6 +128,7 @@ class TermTranslationFields {
 	) {
 		$this->translations      = $translations;
 		$this->languages         = $languages;
+		$this->clauses           = $clauses;
 		$this->renderer          = null !== $renderer ? $renderer : new TermTranslationFieldsRenderer( $translations, $languages );
 		$this->draft_service     = null !== $draft_service ? $draft_service : new TermTranslationDraftService( $translations, $languages );
 		$this->taxonomy_registry = null !== $taxonomies ? $taxonomies : new TranslatableTaxonomies();
@@ -125,6 +153,13 @@ class TermTranslationFields {
 			add_action( $taxonomy . '_edit_form_fields', array( $this, 'render_edit_fields' ), 10, 2 );
 			add_filter( 'manage_edit-' . $taxonomy . '_columns', array( $this, 'filter_list_columns' ) );
 			add_filter( 'manage_' . $taxonomy . '_custom_column', array( $this, 'render_list_column' ), 10, 3 );
+
+			// Language filter drop-down (issue #637). Term list tables have no
+			// `restrict_manage_posts` equivalent (`WP_Terms_List_Table` never
+			// overrides `extra_tablenav()`), so the screen's `edit-{$taxonomy}`
+			// views row — the one hook WordPress core fires with markup a plugin
+			// can extend on this screen — carries it instead. See filter_views().
+			add_filter( 'views_edit-' . $taxonomy, array( $this, 'filter_views' ) );
 		}
 
 		$this->search_controller->register();
@@ -302,6 +337,13 @@ class TermTranslationFields {
 			return $name;
 		}
 
+		// The list-table language filter (issue #637) can surface a non-main
+		// row on its own terms — relabeling it to the main-language sibling's
+		// name here would defeat the point of picking that language.
+		if ( $this->should_filter_term_list() && $this->selected_language() === $link->language_code() ) {
+			return $name;
+		}
+
 		$main_code = $this->main_language_code();
 		if ( $link->language_code() === $main_code ) {
 			return $name;
@@ -322,7 +364,11 @@ class TermTranslationFields {
 
 	/**
 	 * Remove translated term rows from taxonomy list tables so only the main
-	 * language term remains visible for each group.
+	 * language term remains visible for each group — unless a specific language
+	 * was picked from the list-table filter (issue #637, see filter_views()), in
+	 * which case that pick supersedes this default exclusion and scopes the list
+	 * to that language (plus unassigned terms) via {@see filter_clauses()}
+	 * instead.
 	 *
 	 * @param array<string,mixed> $args      Terms query args.
 	 * @param string|string[]     $taxonomies Taxonomy names.
@@ -330,6 +376,18 @@ class TermTranslationFields {
 	 */
 	public function filter_get_terms_args( array $args, $taxonomies ) {
 		if ( ! $this->should_filter_term_list() ) {
+			return $args;
+		}
+
+		// `get_terms_args`/`terms_clauses` fire for every get_terms() call that
+		// happens during an edit-tags.php request, not just the list table's own
+		// row/count query — e.g. `_get_term_hierarchy()` rebuilds and persists
+		// `{$taxonomy}_children` via `get_terms( array( 'get' => 'all', ... ) )`
+		// whenever a term is saved/deleted on this screen (wp-includes/taxonomy.php).
+		// Scoping such a call to one language would bake an incomplete hierarchy
+		// into that site-wide option, so `get => 'all'` — a request only an
+		// internal "give me literally everything" caller makes — is left alone.
+		if ( isset( $args['get'] ) && 'all' === $args['get'] ) {
 			return $args;
 		}
 
@@ -344,6 +402,13 @@ class TermTranslationFields {
 			return $args;
 		}
 
+		$selected = $this->selected_language();
+		if ( '' !== $selected ) {
+			$this->filter_language = $selected;
+			add_filter( 'terms_clauses', array( $this, 'filter_clauses' ) );
+			return $args;
+		}
+
 		$exclude = isset( $args['exclude'] ) ? array_map( 'intval', (array) $args['exclude'] ) : array();
 		$exclude = array_merge( $exclude, $this->exclude_non_main_language_terms( $supported ) );
 		$exclude = array_values( array_unique( array_filter( $exclude ) ) );
@@ -355,6 +420,114 @@ class TermTranslationFields {
 		$args['exclude'] = $exclude;
 
 		return $args;
+	}
+
+	/**
+	 * Inject the language JOIN/WHERE into the taxonomy list-table's SQL clauses
+	 * for a picked language (issue #637). Removes itself immediately (like
+	 * {@see \WakaLang\Admin\PostListLanguageFlags::filter_clauses()}) so it never
+	 * leaks into a later terms query reusing the same request.
+	 *
+	 * Uses POLICY_SHOW_EVERYWHERE (not the POLICY_HIDE the default exclusion
+	 * above effectively produces) so an as-yet-unassigned term is never hidden
+	 * by picking a language — the acceptance criterion for issue #637.
+	 *
+	 * @param array<string,string> $clauses The terms SQL clause fragments.
+	 * @return array<string,string>
+	 */
+	public function filter_clauses( $clauses ) {
+		remove_filter( 'terms_clauses', array( $this, 'filter_clauses' ), 10 );
+
+		return $this->clauses->apply_to_term_clauses( $clauses, $this->filter_language, LanguageQueryClauses::POLICY_SHOW_EVERYWHERE );
+	}
+
+	/**
+	 * Add the language filter drop-down to the taxonomy list-table's views row.
+	 *
+	 * Term list tables have no `restrict_manage_posts` equivalent — unlike
+	 * `WP_Posts_List_Table`, `WP_Terms_List_Table` never overrides
+	 * `extra_tablenav()`, so there is no hook firing inside the top tablenav
+	 * actions bar. The `views_edit-{$taxonomy}` filter (fired by
+	 * `WP_List_Table::views()`, called just before the list table itself) is the
+	 * hook WordPress core actually provides for extending this screen's filter
+	 * row, so the drop-down is rendered there as its own small GET form — a
+	 * `<select>` picking the target language, mirroring
+	 * {@see \WakaLang\Admin\PostListLanguageFlags::render_language_dropdown()} —
+	 * rather than inside the (POST) form the list table itself renders into.
+	 *
+	 * @param array<string,string> $views Existing list-table views.
+	 * @return array<string,string>
+	 */
+	public function filter_views( array $views ) {
+		$languages = $this->languages->enabled();
+		if ( empty( $languages ) ) {
+			return $views;
+		}
+
+		$screen    = get_current_screen();
+		$taxonomy  = $screen ? (string) $screen->taxonomy : '';
+		$post_type = $screen ? (string) $screen->post_type : '';
+		$selected  = $this->selected_language();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, carried into a GET form field below so an active search survives picking a language; no state change.
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+
+		$options = '<option value="">' . esc_html__( 'All languages', 'wakalang' ) . '</option>';
+		foreach ( $languages as $language ) {
+			$options .= sprintf(
+				'<option value="%1$s"%2$s>%3$s</option>',
+				esc_attr( $language->code() ),
+				selected( $selected, $language->code(), false ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- selected() returns a fixed, safe attribute string.
+				esc_html( $language->display_name() )
+			);
+		}
+
+		ob_start();
+		submit_button( __( 'Filter', 'wakalang' ), '', '', false );
+		$submit = (string) ob_get_clean();
+
+		$markup  = '<form method="get" class="wakalang-admin-term-language-filter">';
+		$markup .= '<input type="hidden" name="taxonomy" value="' . esc_attr( $taxonomy ) . '" />';
+		$markup .= '<input type="hidden" name="post_type" value="' . esc_attr( $post_type ) . '" />';
+		if ( '' !== $search ) {
+			// Preserves an active search across a language pick — the post list's
+			// equivalent dropdown lives inside the same form as its search box, so
+			// it never loses this; this standalone form otherwise would.
+			$markup .= '<input type="hidden" name="s" value="' . esc_attr( $search ) . '" />';
+		}
+		$markup .= '<label class="screen-reader-text" for="' . esc_attr( self::FILTER_VAR ) . '">' . esc_html__( 'Filter by language', 'wakalang' ) . '</label>';
+		$markup .= '<select name="' . esc_attr( self::FILTER_VAR ) . '" id="' . esc_attr( self::FILTER_VAR ) . '">' . $options . '</select>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $options built from esc_attr()/esc_html()-escaped fragments above.
+		$markup .= $submit; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- submit_button() output is a fixed, safe markup fragment.
+		$markup .= '</form>';
+
+		$views['wakalang-language-filter'] = $markup;
+
+		return $views;
+	}
+
+	/**
+	 * The enabled language picked in the list-table filter, or '' for "all".
+	 *
+	 * Read-only GET filter (like core's own list-table drop-downs), so no
+	 * nonce; the value is validated against the enabled-language registry and
+	 * drives no state change.
+	 *
+	 * @return string
+	 */
+	private function selected_language() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list-table filter; value validated against the registry below, no state change.
+		if ( ! isset( $_GET[ self::FILTER_VAR ] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see note above.
+		$code     = sanitize_text_field( wp_unslash( $_GET[ self::FILTER_VAR ] ) );
+		$language = $this->languages->get( $code );
+
+		if ( ! $language || ! $language->is_enabled() ) {
+			return '';
+		}
+
+		return $language->code();
 	}
 
 	/**

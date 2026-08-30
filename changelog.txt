@@ -6,6 +6,15 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.18] - 2026-08-30
+### Added
+- Add language filter to taxonomy term list tables.
+### Changed
+- Memoize UrlResolver::resolve_for_language() per request.
+- Batch translation graph priming for REST post collections.
+### Fixed
+- Stabilize admin site-health and permissions specs.
+
 ## [0.6.17] - 2026-08-28
 ### Added
 - Add translation coverage dashboard widget.
