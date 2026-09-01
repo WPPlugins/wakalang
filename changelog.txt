@@ -6,6 +6,12 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.19] - 2026-09-01
+### Added
+- Add per-language/provider AI usage breakdown with CSV export.
+### Fixed
+- Refresh plugin screenshots.
+
 ## [0.6.18] - 2026-08-30
 ### Added
 - Add language filter to taxonomy term list tables.

@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.18
+Stable tag: 0.6.19
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -102,11 +102,11 @@ The additional database queries, autoload option payload, and TTFB impact WakaLa
 
 == Screenshots ==
 
-1. Initial language setup screen after activating the plugin.
-2. Main settings screen for URL behavior, switcher placement, and navigation options.
+1. Language registry with setup guidance and controls for editing, enabling, and ordering languages.
+2. Sectioned language switcher settings for display, style, placement, and the admin-bar menu.
 3. Post editor translation panel for assigning a language and linking translated versions.
-4. Front-end language switcher output on a prefixed page.
-5. Language Switcher block options in the block editor, rendered by the same front-end switcher.
+4. Front-end flag-and-name language switcher output on a prefixed page.
+5. Language Switcher block options for labels, flags, style, and current-language visibility.
 
 == Source Code ==
 
@@ -137,6 +137,10 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.19 =
+* Add per-language/provider AI usage breakdown with CSV export.
+* Refresh plugin screenshots.
 
 = 0.6.18 =
 * Add language filter to taxonomy term list tables.
@@ -227,9 +231,4 @@ Maintenance update for the plugin details link.
 
 = 0.2.4 =
 * Assign a different navigation menu per language to each theme menu location: on a non-default-language page (e.g. /en/) the menu you assigned for that language is shown in place of the theme's default, so labels, items and order can differ per language. Configure it under WakaLang → Settings → Navigation menus; the default language keeps the theme's own assignment. Only menus shown through a theme menu location are affected, and the feature can be turned off.
-
-= 0.2.1 =
-* Agent-assisted migration from Polylang and WPML: import existing language assignments and translation groups into WakaLang locally (no external requests), via the WakaLang → Tools screen, the `wp wakalang migrate polylang|wpml` command, or the `import-from-polylang` / `import-from-wpml` abilities. Post content and slugs are never moved; imports default to a dry-run preview and are bounded per run.
-* Expose WakaLang's agent abilities on the core WordPress Abilities REST API (WP 6.9+) via `meta.show_in_rest`. Read-safe abilities (list languages, get settings, diagnose, …) are reachable over REST; writes stay behind authentication and capability checks.
-* Languages screen: reject adding a language whose URL prefix is already used by another language (previously only a duplicate code was caught, so two languages could share a URL prefix). Code and URL-prefix conflicts now show an error notice, matching the REST/CLI behavior.
 
