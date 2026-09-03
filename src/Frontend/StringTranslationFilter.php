@@ -1,6 +1,6 @@
 <?php
 /**
- * Serves per-language site title / tagline on the front end.
+ * Serves per-language site "face" fields on the front end.
  *
  * @package WakaLang
  */
@@ -14,17 +14,27 @@ use WakaLang\Routing\UrlPrefixParser;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Returns the language-specific site title (`blogname`) and tagline
- * (`blogdescription`) when the visitor is browsing a non-default language, so
- * the site's "face" follows the URL prefix like the rest of the experience
- * (PRODUCT_SPEC §3.3).
+ * Returns the language-specific site title (`blogname`), tagline
+ * (`blogdescription`), date/time display format, week start day, logo
+ * (`custom_logo` theme mod) and site icon (`site_icon` option) when the
+ * visitor is browsing a non-default language, so the site's "face" follows the
+ * URL prefix like the rest of the experience (PRODUCT_SPEC §3.3, §4.1
+ * "サイト表層設定の言語別上書き", Issue #709).
  *
- * Hooks the `option_*` filters rather than gettext: the strings are stored
- * values, not translatable literals, so resolution is driven purely by the URL
- * prefix ({@see UrlPrefixParser} reading `REQUEST_URI`) and is independent of
- * WordPress core's locale ({@see LocaleSwitcher}). The default language and any
- * non-front-end request ({@see FrontRequestGuard}) pass the original through
- * untouched — the admin keeps the real site title.
+ * Hooks the `option_*` / `theme_mod_custom_logo` filters rather than gettext:
+ * the values are stored settings, not translatable literals, so resolution is
+ * driven purely by the URL prefix ({@see UrlPrefixParser} reading
+ * `REQUEST_URI`) and is independent of WordPress core's locale ({@see
+ * LocaleSwitcher}). The default language and any non-front-end request ({@see
+ * FrontRequestGuard}) pass the original through untouched — the admin keeps
+ * the real values, and neither the RSS `pubDate` (a fixed RFC-822 format core
+ * never reads from the `date_format` option) nor any other feed field this
+ * class does not hook is affected.
+ *
+ * `theme_mod_custom_logo` covers both the classic `the_custom_logo()` helper
+ * and the block-theme `core/site-logo` block, which both read the same theme
+ * mod. A language with no override falls back to the site's default logo /
+ * icon / format, so an unconfigured language never renders empty.
  */
 class StringTranslationFilter {
 
@@ -79,13 +89,18 @@ class StringTranslationFilter {
 	}
 
 	/**
-	 * Hook the two core site-string option filters.
+	 * Hook the core site-face option/theme_mod filters.
 	 *
 	 * @return void
 	 */
 	public function register() {
 		add_filter( 'option_blogname', array( $this, 'filter_blogname' ) );
 		add_filter( 'option_blogdescription', array( $this, 'filter_blogdescription' ) );
+		add_filter( 'option_date_format', array( $this, 'filter_date_format' ) );
+		add_filter( 'option_time_format', array( $this, 'filter_time_format' ) );
+		add_filter( 'option_start_of_week', array( $this, 'filter_start_of_week' ) );
+		add_filter( 'option_site_icon', array( $this, 'filter_site_icon' ) );
+		add_filter( 'theme_mod_custom_logo', array( $this, 'filter_custom_logo' ) );
 	}
 
 	/**
@@ -106,6 +121,56 @@ class StringTranslationFilter {
 	 */
 	public function filter_blogdescription( $value ) {
 		return $this->translate( 'blogdescription', $value );
+	}
+
+	/**
+	 * Filter the stored date format for the current language.
+	 *
+	 * @param mixed $value Stored date_format.
+	 * @return mixed
+	 */
+	public function filter_date_format( $value ) {
+		return $this->translate( 'date_format', $value );
+	}
+
+	/**
+	 * Filter the stored time format for the current language.
+	 *
+	 * @param mixed $value Stored time_format.
+	 * @return mixed
+	 */
+	public function filter_time_format( $value ) {
+		return $this->translate( 'time_format', $value );
+	}
+
+	/**
+	 * Filter the stored week start day for the current language.
+	 *
+	 * @param mixed $value Stored start_of_week.
+	 * @return mixed
+	 */
+	public function filter_start_of_week( $value ) {
+		return $this->translate( 'start_of_week', $value );
+	}
+
+	/**
+	 * Filter the stored site icon attachment id for the current language.
+	 *
+	 * @param mixed $value Stored site_icon.
+	 * @return mixed
+	 */
+	public function filter_site_icon( $value ) {
+		return $this->translate( 'site_icon', $value );
+	}
+
+	/**
+	 * Filter the stored logo attachment id (theme mod) for the current language.
+	 *
+	 * @param mixed $value Stored custom_logo theme mod.
+	 * @return mixed
+	 */
+	public function filter_custom_logo( $value ) {
+		return $this->translate( 'custom_logo', $value );
 	}
 
 	/**

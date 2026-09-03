@@ -22,12 +22,26 @@ defined( 'ABSPATH' ) || exit;
 class LanguageValidator {
 
 	/**
-	 * RFC-ish language code shape (e.g. "ja", "en", "pt-BR", "fil").
+	 * BCP 47-ish language code shape: a 2-3 letter language subtag, an
+	 * optional 4-letter script subtag, and an optional 2-letter or 3-digit
+	 * region subtag (e.g. "ja", "fil", "pt-BR", "zh-Hant-TW", "sr-Latn-RS").
+	 *
+	 * `sanitize_code()` always lowercases the stored value ({@see
+	 * self::sanitize_code()}), so this pattern's per-subtag case tolerance
+	 * only matters when `validate_code()` is called directly on unsanitized
+	 * input; every real call site sanitizes first. Use {@see LanguageTag}
+	 * to render a stored code back in its recommended display casing.
 	 */
-	const CODE_PATTERN = '/^[a-z]{2,3}(-[a-zA-Z]{2,4})?$/';
+	const CODE_PATTERN = '/^[a-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?$/';
 
 	/**
 	 * Sanitize a language code.
+	 *
+	 * Always lowercases the result (via `sanitize_key()`): WakaLang stores
+	 * and matches codes as lowercase for backward compatibility (URL
+	 * prefixes, cache keys, existing installs), even when the code carries
+	 * a script/region subtag (e.g. "zh-Hant-TW" is stored as "zh-hant-tw").
+	 * Use {@see LanguageTag::canonical()} to display it.
 	 *
 	 * @param mixed $value Raw value.
 	 * @return string
@@ -47,6 +61,21 @@ class LanguageValidator {
 	}
 
 	/**
+	 * Sanitize a `text_direction` preference (Issue #707) to one of 'ltr',
+	 * 'rtl', or 'auto'. Any other input (including empty) becomes 'auto' —
+	 * the safe default that keeps resolving dynamically rather than silently
+	 * storing an unrecognised value.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_text_direction( $value ) {
+		$value = sanitize_key( (string) $value );
+
+		return in_array( $value, array( 'ltr', 'rtl', 'auto' ), true ) ? $value : 'auto';
+	}
+
+	/**
 	 * Validate a language code.
 	 *
 	 * @param mixed $value Candidate code.
@@ -59,7 +88,7 @@ class LanguageValidator {
 
 		return new WP_Error(
 			'wakalang_invalid_code',
-			__( 'Language code must look like "ja", "en", or "pt-BR".', 'wakalang' ),
+			__( 'Language code must look like "ja", "pt-br", or "zh-hant-tw" (language, optional 4-letter script, optional 2-letter/3-digit region; always stored lowercase).', 'wakalang' ),
 			array( 'status' => 400 )
 		);
 	}

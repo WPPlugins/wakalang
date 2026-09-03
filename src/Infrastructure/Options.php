@@ -7,6 +7,8 @@
 
 namespace WakaLang\Infrastructure;
 
+use WakaLang\Language\LanguageValidator;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -549,13 +551,19 @@ class Options {
 			}
 
 			$clean[] = array(
-				'code'        => sanitize_key( $row['code'] ),
-				'locale'      => isset( $row['locale'] ) ? sanitize_text_field( $row['locale'] ) : '',
-				'name'        => isset( $row['name'] ) ? sanitize_text_field( $row['name'] ) : '',
-				'native_name' => isset( $row['native_name'] ) ? sanitize_text_field( $row['native_name'] ) : '',
-				'url_prefix'  => isset( $row['url_prefix'] ) ? sanitize_title( $row['url_prefix'] ) : '',
-				'enabled'     => ! empty( $row['enabled'] ),
-				'is_default'  => ! empty( $row['is_default'] ),
+				'code'           => sanitize_key( $row['code'] ),
+				'locale'         => isset( $row['locale'] ) ? sanitize_text_field( $row['locale'] ) : '',
+				'name'           => isset( $row['name'] ) ? sanitize_text_field( $row['name'] ) : '',
+				'native_name'    => isset( $row['native_name'] ) ? sanitize_text_field( $row['native_name'] ) : '',
+				'url_prefix'     => isset( $row['url_prefix'] ) ? sanitize_title( $row['url_prefix'] ) : '',
+				'enabled'        => ! empty( $row['enabled'] ),
+				'is_default'     => ! empty( $row['is_default'] ),
+				// Issue #707: reuses LanguageValidator's own allow-list/case
+				// normalisation (RewriteRules already depends on the Language
+				// domain from Infrastructure, so this isn't a new direction) —
+				// a duplicated inline check previously diverged in case
+				// sensitivity from every other write path.
+				'text_direction' => LanguageValidator::sanitize_text_direction( isset( $row['text_direction'] ) ? $row['text_direction'] : '' ),
 			);
 		}
 

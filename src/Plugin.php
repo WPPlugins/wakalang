@@ -27,6 +27,7 @@ use WakaLang\Frontend\AdminBarLanguageMenu;
 use WakaLang\Frontend\BlockLinkFilter;
 use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Frontend\HreflangRenderer;
+use WakaLang\Frontend\LanguageAttributesFilter;
 use WakaLang\Frontend\LanguageSwitcher;
 use WakaLang\Frontend\LinkFilter;
 use WakaLang\Frontend\LocaleSwitcher;
@@ -205,6 +206,14 @@ class Plugin {
 		// place before any theme/plugin `.mo` file loads. Reads the URL prefix
 		// directly, so it works this early — before LanguageContext::boot().
 		( new LocaleSwitcher( $this->repository, $parser, $options ) )->register();
+
+		// Guarantee <html lang>/dir directly from the language registry (Issue
+		// #707) — a defensive layer independent of whether the locale switch
+		// above succeeded (locale may be blank, the switch may be disabled, or
+		// the visitor's language pack may not be installed). Reads the URL
+		// prefix directly (like LocaleSwitcher above), falling back to the
+		// default language for an unprefixed page.
+		( new LanguageAttributesFilter( $this->repository, $parser ) )->register();
 
 		// Serve per-language site title / tagline on the front end. Registered
 		// directly (not on `init`) so the option filters are in place before any

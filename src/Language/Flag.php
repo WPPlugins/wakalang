@@ -99,14 +99,31 @@ class Flag {
 	public static function country_code( $locale, $code = '' ) {
 		$segments = array_values( array_filter( preg_split( '/[_-]/', (string) $locale ) ) );
 
-		// A region subtag is a 2-letter segment after the primary language subtag.
+		$has_script = false;
+
+		// A region subtag is a 2-letter segment after the primary language
+		// subtag; it always wins over a script subtag (4 letters, e.g.
+		// "Hant"), which is only noted here to gate the fallback below.
 		foreach ( array_slice( $segments, 1 ) as $segment ) {
 			if ( preg_match( '/^[A-Za-z]{2}$/', $segment ) ) {
 				return strtoupper( $segment );
 			}
+
+			if ( preg_match( '/^[A-Za-z]{4}$/', $segment ) ) {
+				$has_script = true;
+			}
 		}
 
-		// No region in the locale: fall back to the primary subtag, then the code.
+		// A script subtag without a region (e.g. "zh-Hant") names a real
+		// language variant, not necessarily the primary language's usual
+		// country (Traditional Chinese is not Mainland China), so guessing a
+		// flag from the bare primary subtag here would be misleading; the
+		// caller falls back to a text label instead (Issue #708).
+		if ( $has_script ) {
+			return '';
+		}
+
+		// No region or script in the locale: fall back to the primary subtag, then the code.
 		$primary = isset( $segments[0] ) ? strtolower( $segments[0] ) : strtolower( (string) $code );
 
 		if ( isset( self::$language_country[ $primary ] ) ) {

@@ -158,6 +158,14 @@ class ToolsPage {
 	private $notice;
 
 	/**
+	 * Tools submenu hook suffix, captured so asset enqueues can be scoped to
+	 * this page (see {@see SettingsPage::$hook_suffix} for the same pattern).
+	 *
+	 * @var string
+	 */
+	private $hook_suffix;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param OrphanScanner                    $scanner    Orphaned-record scanner.
@@ -198,6 +206,7 @@ class ToolsPage {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_init', array( $this, 'handle_actions' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 	}
 
 	/**
@@ -206,7 +215,7 @@ class ToolsPage {
 	 * @return void
 	 */
 	public function register_menu() {
-		$hook = add_submenu_page(
+		$this->hook_suffix = add_submenu_page(
 			LanguagesPage::MENU_SLUG,
 			__( 'WakaLang Tools', 'wakalang' ),
 			__( 'Tools', 'wakalang' ),
@@ -215,7 +224,28 @@ class ToolsPage {
 			array( $this, 'render' )
 		);
 
-		( new HelpTabs() )->register( $hook );
+		( new HelpTabs() )->register( $this->hook_suffix );
+	}
+
+	/**
+	 * Enqueue the "String translations" section's logo/site-icon media picker,
+	 * scoped to this page's own hook suffix and the "strings" tab (issue #709):
+	 * `wp_enqueue_media()` loads the sizable media-modal scripts, so the other
+	 * Tools tabs are not made to pay for it.
+	 *
+	 * @param string $hook_suffix Current admin page hook suffix.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook_suffix ) {
+		if ( empty( $this->hook_suffix ) || (string) $hook_suffix !== (string) $this->hook_suffix ) {
+			return;
+		}
+
+		if ( 'strings' !== $this->active_tab() ) {
+			return;
+		}
+
+		$this->string_translations_panel->enqueue_assets();
 	}
 
 	/**

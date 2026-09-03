@@ -257,7 +257,7 @@ class CoverageReport {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside needs_update_core(); maintenance-only report.
 		$rows = $this->wpdb->get_results( $sql, ARRAY_A );
 
-		return is_array( $rows ) ? $rows : array();
+		return $rows;
 	}
 
 	/**

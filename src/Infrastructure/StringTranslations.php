@@ -1,6 +1,6 @@
 <?php
 /**
- * Per-language translations for the core site "face" strings.
+ * Per-language overrides for the core site "face" fields.
  *
  * @package WakaLang
  */
@@ -10,16 +10,20 @@ namespace WakaLang\Infrastructure;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Stores language-specific overrides for the two core site strings — the site
- * title (`blogname`) and tagline (`blogdescription`) — in the autoloaded
- * `wakalang_string_translations` option (PRODUCT_SPEC §3.3).
+ * Stores language-specific overrides for the core site "face" fields — the
+ * site title (`blogname`), tagline (`blogdescription`), date/time display
+ * format, week start day, logo (`custom_logo` theme mod) and site icon
+ * (`site_icon` option) — in the autoloaded `wakalang_string_translations`
+ * option (PRODUCT_SPEC §3.3, §4.1 "サイト表層設定の言語別上書き", Issue #709).
  *
- * Deliberately scoped to these two fields only: arbitrary theme-string scanning
+ * Deliberately scoped to these fields only: arbitrary theme-string scanning
  * and full gettext translation are Pro concerns (§2.5 "all theme strings") and
  * live in a separate store, so this option never grows beyond the site's "face".
+ * Logo/site icon store an existing attachment id only — never a duplicate
+ * upload (§2.6 media non-goal).
  *
- * The shape is `['<lang>' => ['blogname' => ..., 'blogdescription' => ...]]`,
- * keyed by language code; the default language is never stored here (its strings
+ * The shape is `['<lang>' => ['blogname' => ..., 'custom_logo' => '42', ...]]`,
+ * keyed by language code; the default language is never stored here (its values
  * are the originals). {@see \WakaLang\Frontend\StringTranslationFilter} reads it.
  */
 class StringTranslations {
@@ -29,7 +33,12 @@ class StringTranslations {
 	/**
 	 * The core site fields this store may translate.
 	 */
-	const FIELDS = array( 'blogname', 'blogdescription' );
+	const FIELDS = array( 'blogname', 'blogdescription', 'date_format', 'time_format', 'start_of_week', 'custom_logo', 'site_icon' );
+
+	/**
+	 * Fields holding an attachment id (media reference, not free text).
+	 */
+	const MEDIA_FIELDS = array( 'custom_logo', 'site_icon' );
 
 	/**
 	 * Read the raw (already-sanitised on write) translation map.
@@ -78,8 +87,11 @@ class StringTranslations {
 	/**
 	 * Sanitise an untrusted translation map.
 	 *
-	 * Keeps only known fields for allowed languages, runs each value through
-	 * sanitize_text_field, and drops empty values (and any language left empty).
+	 * Keeps only known fields for allowed languages and drops empty/invalid
+	 * values (and any language left empty). Text fields go through
+	 * sanitize_text_field; {@see MEDIA_FIELDS} are validated as attachment ids;
+	 * `start_of_week` is validated as an integer 0-6 (Sunday-Saturday, matching
+	 * WordPress core's own convention).
 	 *
 	 * @param array<string,mixed> $raw           Untrusted translation map.
 	 * @param array<int,string>   $allowed_codes Language codes that may be stored.
@@ -107,9 +119,9 @@ class StringTranslations {
 					continue;
 				}
 
-				$value = sanitize_text_field( $fields[ $field ] );
+				$value = $this->sanitize_field( $field, $fields[ $field ] );
 
-				if ( '' !== $value ) {
+				if ( null !== $value ) {
 					$entry[ $field ] = $value;
 				}
 			}
@@ -120,5 +132,42 @@ class StringTranslations {
 		}
 
 		return $clean;
+	}
+
+	/**
+	 * Sanitise one field's raw value per its type, or null when empty/invalid.
+	 *
+	 * @param string $field One of self::FIELDS.
+	 * @param mixed  $value Untrusted raw value.
+	 * @return string|null
+	 */
+	private function sanitize_field( $field, $value ) {
+		// A well-formed POST never nests an array here; a hand-crafted one might
+		// (e.g. `custom_logo[]=x`), and absint()/sanitize_text_field() coerce a
+		// non-empty array into a plausible-looking scalar instead of rejecting it
+		// (absint( array( 'x' ) ) === 1). Reject outright rather than coerce.
+		if ( ! is_scalar( $value ) ) {
+			return null;
+		}
+
+		if ( in_array( $field, self::MEDIA_FIELDS, true ) ) {
+			$id = absint( $value );
+
+			return $id > 0 ? (string) $id : null;
+		}
+
+		if ( 'start_of_week' === $field ) {
+			if ( ! is_numeric( $value ) ) {
+				return null;
+			}
+
+			$day = (int) $value;
+
+			return ( $day >= 0 && $day <= 6 ) ? (string) $day : null;
+		}
+
+		$value = sanitize_text_field( $value );
+
+		return ( '' !== $value ) ? $value : null;
 	}
 }

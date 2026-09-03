@@ -295,6 +295,13 @@ class LanguagesPage {
 							<th scope="row"><label for="wakalang-edit-native"><?php esc_html_e( 'Native name', 'wakalang' ); ?></label></th>
 							<td><input name="native_name" id="wakalang-edit-native" type="text" class="regular-text" list="wakalang-native-presets" value="<?php echo esc_attr( $editing->native_name() ); ?>" /></td>
 						</tr>
+						<tr>
+							<th scope="row"><label for="wakalang-edit-direction"><?php esc_html_e( 'Text direction', 'wakalang' ); ?></label></th>
+							<td>
+								<?php $this->render_text_direction_select( 'wakalang-edit-direction', $editing->text_direction() ); ?>
+								<p class="description"><?php esc_html_e( '"Auto" derives the direction from the language code (e.g. Arabic and Hebrew resolve to RTL).', 'wakalang' ); ?></p>
+							</td>
+						</tr>
 					</table>
 					<?php submit_button( __( 'Save changes', 'wakalang' ) ); ?>
 					<a class="button" href="<?php echo esc_url( menu_page_url( self::MENU_SLUG, false ) ); ?>"><?php esc_html_e( 'Cancel', 'wakalang' ); ?></a>
@@ -325,6 +332,13 @@ class LanguagesPage {
 							<th scope="row"><label for="wakalang-prefix"><?php esc_html_e( 'URL prefix', 'wakalang' ); ?></label></th>
 							<td><input name="url_prefix" id="wakalang-prefix" type="text" class="regular-text" placeholder="fr" required /></td>
 						</tr>
+						<tr>
+							<th scope="row"><label for="wakalang-direction"><?php esc_html_e( 'Text direction', 'wakalang' ); ?></label></th>
+							<td>
+								<?php $this->render_text_direction_select( 'wakalang-direction', 'auto' ); ?>
+								<p class="description"><?php esc_html_e( '"Auto" derives the direction from the language code (e.g. Arabic and Hebrew resolve to RTL).', 'wakalang' ); ?></p>
+							</td>
+						</tr>
 					</table>
 					<?php submit_button( __( 'Add language', 'wakalang' ) ); ?>
 				</form>
@@ -333,6 +347,29 @@ class LanguagesPage {
 			<?php $this->render_preset_datalists(); ?>
 			</div>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Render the `text_direction` `<select>` shared by the Add and Edit forms
+	 * (Issue #707).
+	 *
+	 * @param string $id       Element id/name.
+	 * @param string $selected Currently selected value ('auto', 'ltr', or 'rtl').
+	 * @return void
+	 */
+	private function render_text_direction_select( $id, $selected ) {
+		$options = array(
+			'auto' => __( 'Auto', 'wakalang' ),
+			'ltr'  => __( 'Left to right (LTR)', 'wakalang' ),
+			'rtl'  => __( 'Right to left (RTL)', 'wakalang' ),
+		);
+		?>
+		<select name="text_direction" id="<?php echo esc_attr( $id ); ?>">
+			<?php foreach ( $options as $value => $label ) : ?>
+				<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $selected, $value ); ?>><?php echo esc_html( $label ); ?></option>
+			<?php endforeach; ?>
+		</select>
 		<?php
 	}
 
@@ -458,12 +495,13 @@ class LanguagesPage {
 
 		$result = $this->repository->create(
 			array(
-				'code'        => $code,
-				'locale'      => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
-				'name'        => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-				'native_name' => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
-				'url_prefix'  => '' !== $prefix ? $prefix : $code,
-				'enabled'     => true,
+				'code'           => $code,
+				'locale'         => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
+				'name'           => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'native_name'    => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
+				'url_prefix'     => '' !== $prefix ? $prefix : $code,
+				'enabled'        => true,
+				'text_direction' => isset( $_POST['text_direction'] ) ? LanguageValidator::sanitize_text_direction( wp_unslash( $_POST['text_direction'] ) ) : '',
 			)
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
@@ -489,12 +527,12 @@ class LanguagesPage {
 	}
 
 	/**
-	 * Update a language's editable fields (name / native name / locale) from
-	 * the submitted form via the shared update() path.
+	 * Update a language's editable fields (name / native name / locale / text
+	 * direction) from the submitted form via the shared update() path.
 	 *
 	 * The code and URL prefix are never read from this form — {@see update()}
-	 * only ever writes name/native_name/locale, so there is nothing to guard
-	 * here even if a tampered request included them.
+	 * only ever writes those four fields, so there is nothing to guard here
+	 * even if a tampered request included them.
 	 *
 	 * @return void
 	 */
@@ -509,9 +547,10 @@ class LanguagesPage {
 		$this->repository->update(
 			$code,
 			array(
-				'name'        => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-				'native_name' => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
-				'locale'      => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
+				'name'           => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
+				'native_name'    => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
+				'locale'         => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
+				'text_direction' => LanguageValidator::sanitize_text_direction( isset( $_POST['text_direction'] ) ? wp_unslash( $_POST['text_direction'] ) : '' ),
 			)
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Missing

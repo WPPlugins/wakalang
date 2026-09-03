@@ -9,6 +9,7 @@ namespace WakaLang\Frontend;
 
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageTag;
 use WakaLang\Routing\UrlResolver;
 
 defined( 'ABSPATH' ) || exit;
@@ -104,7 +105,7 @@ class HreflangRenderer {
 			}
 
 			$entries[] = array(
-				'hreflang' => $language->code(),
+				'hreflang' => LanguageTag::canonical( $language->code() ),
 				'href'     => $href,
 			);
 		}

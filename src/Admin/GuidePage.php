@@ -265,8 +265,9 @@ class GuidePage {
 	/**
 	 * Explain which strings WakaLang translates and where the rest come from.
 	 *
-	 * WakaLang handles content, URLs, and the two core site strings (title /
-	 * tagline). Interface text baked into themes and plugins (gettext strings)
+	 * WakaLang handles content, URLs, and the site's core "face" fields (title,
+	 * tagline, date/time display, logo, site icon; Issue #709). Interface text
+	 * baked into themes and plugins (gettext strings)
 	 * is supplied by each language's WordPress language pack, and hand-editing
 	 * belongs to a dedicated tool such as Loco Translate — a complementary
 	 * product, not a duplicate of WakaLang. External links are marked so the
@@ -280,7 +281,7 @@ class GuidePage {
 		?>
 		<h2><?php esc_html_e( 'Theme and plugin interface text', 'wakalang' ); ?></h2>
 		<p>
-			<?php esc_html_e( 'WakaLang translates your content, URLs, and the two core site strings: the site title and the tagline. It does not scan or translate the interface text that comes from your theme and plugins — button labels, widget titles, and form messages. Those are gettext strings, and each language shows them from its own WordPress language pack.', 'wakalang' ); ?>
+			<?php esc_html_e( 'WakaLang translates your content, URLs, and the site\'s core "face" fields — the site title, tagline, date/time display, logo, and site icon. It does not scan or translate the interface text that comes from your theme and plugins — button labels, widget titles, and form messages. Those are gettext strings, and each language shows them from its own WordPress language pack.', 'wakalang' ); ?>
 		</p>
 		<?php if ( $loco_active ) : ?>
 			<p>
@@ -339,7 +340,7 @@ class GuidePage {
 				),
 				array(
 					'question' => __( 'Why is my theme or plugin interface text still in English?', 'wakalang' ),
-					'answer'   => __( 'WakaLang translates your content, URLs, and the site title and tagline, but not the gettext strings built into themes and plugins. Install a WordPress language pack for each language to translate those automatically, and use a dedicated tool such as Loco Translate to hand-edit any that lack an official translation. See the Usage tab for the neutral, external links.', 'wakalang' ),
+					'answer'   => __( 'WakaLang translates your content, URLs, and the site\'s core "face" fields (title, tagline, date/time display, logo, site icon), but not the gettext strings built into themes and plugins. Install a WordPress language pack for each language to translate those automatically, and use a dedicated tool such as Loco Translate to hand-edit any that lack an official translation. See the Usage tab for the neutral, external links.', 'wakalang' ),
 				),
 				array(
 					'question' => __( 'Can WakaLang work with my theme or cache plugin?', 'wakalang' ),

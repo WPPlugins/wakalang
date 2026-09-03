@@ -292,12 +292,24 @@ class LanguageRepository {
 	 * Append a language row, enforcing registry invariants, and persist.
 	 *
 	 * Invariants: a site has exactly one default, the default is always enabled,
-	 * and the first language added becomes the default.
+	 * and the first language added becomes the default. A row with no explicit
+	 * `text_direction` (or an empty one) is stored with a default derived from
+	 * {@see TextDirection::default_for_code()} (Issue #707) — a REST/CLI/ability
+	 * caller that omits the field gets correct RTL behaviour for a known
+	 * language without passing it. The Admin "Add language" form always submits
+	 * an explicit value (its `<select>` defaults to, and always POSTs, 'auto'),
+	 * so this branch is never exercised through that path — but 'auto' resolves
+	 * identically at render time via {@see TextDirection::resolve()}'s own
+	 * heuristic fallback, so the stored outcome is the same either way.
 	 *
 	 * @param array<string,mixed> $row Raw language row.
 	 * @return array<string,mixed> The stored row (with invariants applied).
 	 */
 	public function add( array $row ) {
+		if ( empty( $row['text_direction'] ) ) {
+			$row['text_direction'] = TextDirection::default_for_code( isset( $row['code'] ) ? $row['code'] : '' );
+		}
+
 		$rows = $this->rows();
 
 		if ( ! empty( $row['is_default'] ) || empty( $rows ) ) {
@@ -394,16 +406,17 @@ class LanguageRepository {
 	/**
 	 * Update the editable fields of an existing language and persist.
 	 *
-	 * Only `name`, `native_name` and `locale` are writable through this path —
-	 * `code` and `url_prefix` are deliberately immutable here (PRODUCT_SPEC
-	 * §9.2: changing either has site-wide URL/link consequences the Languages
-	 * screen doesn't offer; remove-and-re-add remains the only way), and
-	 * `enabled`/`is_default` have their own dedicated write paths
-	 * ({@see set_enabled()}, {@see set_default()}) with their own invariants.
-	 * Any other key in `$fields` (including those four) is silently ignored.
+	 * Only `name`, `native_name`, `locale`, and `text_direction` are writable
+	 * through this path — `code` and `url_prefix` are deliberately immutable
+	 * here (PRODUCT_SPEC §9.2: changing either has site-wide URL/link
+	 * consequences the Languages screen doesn't offer; remove-and-re-add
+	 * remains the only way), and `enabled`/`is_default` have their own
+	 * dedicated write paths ({@see set_enabled()}, {@see set_default()}) with
+	 * their own invariants. Any other key in `$fields` (including those four)
+	 * is silently ignored.
 	 *
 	 * @param string               $code   Existing language code.
-	 * @param array<string,string> $fields Any of 'name', 'native_name', 'locale'.
+	 * @param array<string,string> $fields Any of 'name', 'native_name', 'locale', 'text_direction'.
 	 * @return bool Whether the language was found and updated.
 	 */
 	public function update( $code, array $fields ) {
@@ -414,7 +427,7 @@ class LanguageRepository {
 			return false;
 		}
 
-		foreach ( array( 'name', 'native_name', 'locale' ) as $key ) {
+		foreach ( array( 'name', 'native_name', 'locale', 'text_direction' ) as $key ) {
 			if ( array_key_exists( $key, $fields ) ) {
 				$rows[ $index ][ $key ] = $fields[ $key ];
 			}

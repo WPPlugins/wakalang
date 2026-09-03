@@ -11,6 +11,8 @@ use WakaLang\Infrastructure\Options;
 use WakaLang\Language\Flag;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Language\LanguageTag;
+use WakaLang\Language\TextDirection;
 use WakaLang\Routing\FallbackResolver;
 use WakaLang\Routing\UrlResolver;
 
@@ -122,6 +124,7 @@ class LanguageSwitcher {
 				'href'                   => true,
 				'hreflang'               => true,
 				'lang'                   => true,
+				'dir'                    => true,
 				'aria-current'           => true,
 				'aria-label'             => true,
 				'title'                  => true,
@@ -132,11 +135,13 @@ class LanguageSwitcher {
 				'class'      => true,
 				'aria-label' => true,
 				'lang'       => true,
+				'dir'        => true,
 			),
 			'span'    => array(
 				'aria-current' => true,
 				'aria-hidden'  => true,
 				'lang'         => true,
+				'dir'          => true,
 				'class'        => true,
 			),
 		);
@@ -345,6 +350,7 @@ class LanguageSwitcher {
 				'flag'       => $want_flag ? Flag::for_language( $language ) : '',
 				'url'        => $url,
 				'is_current' => $is_current,
+				'dir'        => TextDirection::resolve( $language ),
 			);
 		}
 
@@ -411,14 +417,17 @@ class LanguageSwitcher {
 			$html .= '<li class="' . esc_attr( $item_class ) . '">';
 
 			if ( $item['is_current'] ) {
-				$html .= '<span aria-current="true" lang="' . esc_attr( $item['code'] ) . '">' . $inner . '</span>';
+				$html .= '<span aria-current="true" lang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '"' . $this->dir_attr( $item ) . '>' . $inner . '</span>';
 			} else {
 				// Flag-only links carry the language name for assistive tech.
 				$label_attr = ( 'flag' === $flags && '' !== $item['flag'] )
 					? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 					: '';
 
-				$html .= '<a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '" data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $label_attr . '>' . $inner . '</a>';
+				// hreflang/lang are display-facing (BCP 47 casing via
+				// LanguageTag); data-wakalang-language stays the raw stored
+				// code, which the click-handler script matches verbatim.
+				$html .= '<a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '" lang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '"' . $this->dir_attr( $item ) . ' data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $label_attr . '>' . $inner . '</a>';
 			}
 
 			$html .= '</li>';
@@ -451,7 +460,7 @@ class LanguageSwitcher {
 		$html  = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '">';
 		$html .= '<details class="wakalang-switcher__dropdown">';
 		/* translators: %s: current language label. */
-		$html .= '<summary class="wakalang-switcher__summary" lang="' . esc_attr( $current['code'] ) . '" aria-label="' . esc_attr( sprintf( __( 'Current language: %s', 'wakalang' ), $current['label'] ) ) . '">' . $this->item_content( $current, $flags ) . '</summary><ul>';
+		$html .= '<summary class="wakalang-switcher__summary" lang="' . esc_attr( LanguageTag::canonical( $current['code'] ) ) . '"' . $this->dir_attr( $current ) . ' aria-label="' . esc_attr( sprintf( __( 'Current language: %s', 'wakalang' ), $current['label'] ) ) . '">' . $this->item_content( $current, $flags ) . '</summary><ul>';
 
 		foreach ( $items as $item ) {
 			$item_class = 'wakalang-switcher__item' . ( $item['is_current'] ? ' is-current' : '' );
@@ -461,7 +470,7 @@ class LanguageSwitcher {
 				? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 				: '';
 
-			$html .= '<li class="' . esc_attr( $item_class ) . '"><a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( $item['code'] ) . '" lang="' . esc_attr( $item['code'] ) . '" data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $aria . $label_attr . '>' . $inner . '</a></li>';
+			$html .= '<li class="' . esc_attr( $item_class ) . '"><a href="' . esc_url( $item['url'] ) . '" hreflang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '" lang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '"' . $this->dir_attr( $item ) . ' data-wakalang-language="' . esc_attr( $item['code'] ) . '"' . $aria . $label_attr . '>' . $inner . '</a></li>';
 		}
 
 		$html .= '</ul></details></nav>';
@@ -506,10 +515,23 @@ class LanguageSwitcher {
 				'flag'       => $flag,
 				'url'        => $this->resolver->current_url(),
 				'is_current' => true,
+				'dir'        => TextDirection::resolve( $language ),
 			);
 		}
 
 		return null;
+	}
+
+	/**
+	 * A leading-space `dir="rtl"` attribute for an RTL item, or '' otherwise
+	 * (Issue #707). Only RTL is ever rendered — an explicit `dir="ltr"` on
+	 * every item would be redundant noise given the page's own `<html dir>`.
+	 *
+	 * @param array<string,mixed> $item Resolved item (carries 'dir').
+	 * @return string
+	 */
+	private function dir_attr( array $item ) {
+		return 'rtl' === $item['dir'] ? ' dir="rtl"' : '';
 	}
 
 	/**

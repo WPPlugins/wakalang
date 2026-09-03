@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.19
+Stable tag: 0.6.20
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,7 +27,8 @@ The free plugin is complete for manual multilingual publishing and makes no exte
 * Archive, search, RSS/Atom feeds, and the core `wp-sitemap.xml` are scoped to the current language.
 * Translate taxonomy terms (category, tag, custom taxonomy) with per-language name and slug.
 * Manage a per-translation SEO title and meta description, handed to WordPress core and to Yoast / Rank Math (their own meta is never touched).
-* Translate the site title and tagline per language.
+* Translate the site title, tagline, date/time display format, week start day, logo, and site icon per language.
+* Every page's `<html lang>` and, for a right-to-left language, `dir="rtl"` are guaranteed directly from the language registry — independent of whether a language pack is installed.
 * Review translation coverage, maintenance checks, FAQ, troubleshooting, support routes, and system information inside wp-admin.
 
 **Privacy**
@@ -74,7 +75,7 @@ Language assignments and translation groups are stored in a WakaLang database ta
 
 = Why is my theme or plugin interface text still in English? =
 
-WakaLang translates your content, URLs, and the two core site strings (site title and tagline). It does not scan or translate the gettext strings built into themes and plugins (button labels, widget titles, form messages). Install a WordPress language pack for each language under **Settings → General** to translate those automatically. For strings without an official translation, hand-edit them with a dedicated string-translation plugin such as Loco Translate — a complementary tool that WakaLang never installs or changes for you. WakaLang and Loco Translate share the work rather than duplicating it.
+WakaLang translates your content, URLs, and the site's core "face" fields (site title, tagline, date/time display, logo, and site icon). It does not scan or translate the gettext strings built into themes and plugins (button labels, widget titles, form messages). Install a WordPress language pack for each language under **Settings → General** to translate those automatically. For strings without an official translation, hand-edit them with a dedicated string-translation plugin such as Loco Translate — a complementary tool that WakaLang never installs or changes for you. WakaLang and Loco Translate share the work rather than duplicating it.
 
 = Can I use WakaLang with my theme or cache plugin? =
 
@@ -91,6 +92,10 @@ Use the WordPress.org support forum for WakaLang Free. Do not post license keys,
 = Does WakaLang Free send my content anywhere? =
 
 No. WakaLang Free makes no external network calls, does not use a CDN, does not include telemetry, and does not perform license checks.
+
+= Does WakaLang support right-to-left (RTL) languages like Arabic and Hebrew? =
+
+Yes. Every page's `<html>` tag gets a `lang` attribute and, for a right-to-left language, `dir="rtl"`, guaranteed directly from your configured language registry rather than from WordPress's own installed language packs — so it is correct even before you install that language's translation files. This covers WCAG success criteria 3.1.1 (Language of Page) and 3.1.2 (Language of Parts) for the language-of-page/switcher parts of your site. The language switcher also marks each right-to-left language's link with `dir="rtl"`.
 
 = What does WakaLang intentionally not do? =
 
@@ -137,6 +142,9 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.6.20 =
+* Guarantee each language's `<html lang>`/`dir` directly from the language registry (not the installed language pack), add a `dir="rtl"` to right-to-left language switcher links, and add a Multilingual Doctor check for language attribute misconfiguration.
 
 = 0.6.19 =
 * Add per-language/provider AI usage breakdown with CSV export.
@@ -228,7 +236,4 @@ Maintenance update for the plugin details link.
 
 = 0.2.5 =
 * Avoid duplicating the plugin "View details" link.
-
-= 0.2.4 =
-* Assign a different navigation menu per language to each theme menu location: on a non-default-language page (e.g. /en/) the menu you assigned for that language is shown in place of the theme's default, so labels, items and order can differ per language. Configure it under WakaLang → Settings → Navigation menus; the default language keeps the theme's own assignment. Only menus shown through a theme menu location are affected, and the feature can be turned off.
 

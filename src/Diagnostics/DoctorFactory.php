@@ -9,6 +9,7 @@ namespace WakaLang\Diagnostics;
 
 use WakaLang\Diagnostics\Checks\CanonicalCheck;
 use WakaLang\Diagnostics\Checks\HreflangCheck;
+use WakaLang\Diagnostics\Checks\LanguageAttributesCheck;
 use WakaLang\Diagnostics\Checks\LocaleMismatchCheck;
 use WakaLang\Diagnostics\Checks\MenuLanguageCheck;
 use WakaLang\Diagnostics\Checks\RelationshipIntegrityCheck;
@@ -73,6 +74,7 @@ class DoctorFactory {
 				new RelationshipIntegrityCheck( $orphans ),
 				new RootRedirectCacheCheck( $options ),
 				new LocaleMismatchCheck( $languages ),
+				new LanguageAttributesCheck( $languages ),
 				new StringTranslationCheck( new StringTranslationEnvironment() ),
 				new SeoConsistencyCheck( $seo_store ),
 			)

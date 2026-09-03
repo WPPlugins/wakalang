@@ -173,7 +173,7 @@ class WpmlReader implements MigrationSource {
 		$columns = $this->wpdb->get_results( "DESCRIBE {$table}", ARRAY_A );
 		$this->wpdb->suppress_errors( false );
 
-		return is_array( $columns ) && ! empty( $columns );
+		return ! empty( $columns );
 	}
 
 	/**
@@ -196,7 +196,7 @@ class WpmlReader implements MigrationSource {
 			);
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-			return is_array( $rows ) ? $rows : array();
+			return $rows;
 		}
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- foreign WPML table; name is trusted, one-off migration read.
@@ -208,7 +208,7 @@ class WpmlReader implements MigrationSource {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		return is_array( $rows ) ? $rows : array();
+		return $rows;
 	}
 
 	/**
@@ -240,6 +240,6 @@ class WpmlReader implements MigrationSource {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		return is_array( $rows ) ? $rows : array();
+		return $rows;
 	}
 }

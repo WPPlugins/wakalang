@@ -64,24 +64,34 @@ class Language {
 	private $is_default;
 
 	/**
+	 * Configured text direction: 'ltr', 'rtl', or 'auto' (derive from the code/
+	 * locale via {@see TextDirection}). Issue #707.
+	 *
+	 * @var string
+	 */
+	private $text_direction;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param string $code        Language code.
-	 * @param string $locale      WordPress locale.
-	 * @param string $name        English display name.
-	 * @param string $native_name Native display name.
-	 * @param string $url_prefix  URL prefix segment.
-	 * @param bool   $enabled     Whether enabled.
-	 * @param bool   $is_default  Whether the site default.
+	 * @param string $code           Language code.
+	 * @param string $locale         WordPress locale.
+	 * @param string $name           English display name.
+	 * @param string $native_name    Native display name.
+	 * @param string $url_prefix     URL prefix segment.
+	 * @param bool   $enabled        Whether enabled.
+	 * @param bool   $is_default     Whether the site default.
+	 * @param string $text_direction 'ltr', 'rtl', or 'auto' (default).
 	 */
-	public function __construct( $code, $locale, $name, $native_name, $url_prefix, $enabled, $is_default ) {
-		$this->code        = (string) $code;
-		$this->locale      = (string) $locale;
-		$this->name        = (string) $name;
-		$this->native_name = (string) $native_name;
-		$this->url_prefix  = (string) $url_prefix;
-		$this->enabled     = (bool) $enabled;
-		$this->is_default  = (bool) $is_default;
+	public function __construct( $code, $locale, $name, $native_name, $url_prefix, $enabled, $is_default, $text_direction = 'auto' ) {
+		$this->code           = (string) $code;
+		$this->locale         = (string) $locale;
+		$this->name           = (string) $name;
+		$this->native_name    = (string) $native_name;
+		$this->url_prefix     = (string) $url_prefix;
+		$this->enabled        = (bool) $enabled;
+		$this->is_default     = (bool) $is_default;
+		$this->text_direction = in_array( (string) $text_direction, array( 'ltr', 'rtl', 'auto' ), true ) ? (string) $text_direction : 'auto';
 	}
 
 	/**
@@ -98,7 +108,8 @@ class Language {
 			isset( $data['native_name'] ) ? $data['native_name'] : '',
 			isset( $data['url_prefix'] ) ? $data['url_prefix'] : '',
 			! empty( $data['enabled'] ),
-			! empty( $data['is_default'] )
+			! empty( $data['is_default'] ),
+			isset( $data['text_direction'] ) ? $data['text_direction'] : 'auto'
 		);
 	}
 
@@ -109,13 +120,14 @@ class Language {
 	 */
 	public function to_array() {
 		return array(
-			'code'        => $this->code,
-			'locale'      => $this->locale,
-			'name'        => $this->name,
-			'native_name' => $this->native_name,
-			'url_prefix'  => $this->url_prefix,
-			'enabled'     => $this->enabled,
-			'is_default'  => $this->is_default,
+			'code'           => $this->code,
+			'locale'         => $this->locale,
+			'name'           => $this->name,
+			'native_name'    => $this->native_name,
+			'url_prefix'     => $this->url_prefix,
+			'enabled'        => $this->enabled,
+			'is_default'     => $this->is_default,
+			'text_direction' => $this->text_direction,
 		);
 	}
 
@@ -198,5 +210,18 @@ class Language {
 	 */
 	public function is_default() {
 		return $this->is_default;
+	}
+
+	/**
+	 * Configured text direction preference: 'ltr', 'rtl', or 'auto'.
+	 *
+	 * 'auto' means the effective direction is derived from the code/locale at
+	 * render time — see {@see TextDirection::resolve()}. This accessor returns
+	 * the raw stored preference, not the resolved 'ltr'/'rtl' value.
+	 *
+	 * @return string
+	 */
+	public function text_direction() {
+		return $this->text_direction;
 	}
 }

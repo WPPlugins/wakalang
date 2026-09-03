@@ -10,6 +10,7 @@ namespace WakaLang\Abilities;
 use WakaLang\Language\Language;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
+use WakaLang\Language\TextDirection;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -115,18 +116,23 @@ class LanguageAbilities {
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
-					'code'        => array(
+					'code'           => array(
 						'type'        => 'string',
-						'description' => __( 'Language code (e.g. "ja", "en", "pt-BR").', 'wakalang' ),
+						'description' => __( 'Language code (e.g. "ja", "en", "pt-br", "zh-hant-tw"). Always stored lowercase.', 'wakalang' ),
 					),
-					'url_prefix'  => array(
+					'url_prefix'     => array(
 						'type'        => 'string',
 						'description' => __( 'URL prefix segment (e.g. "ja", "en").', 'wakalang' ),
 					),
-					'locale'      => array( 'type' => 'string' ),
-					'name'        => array( 'type' => 'string' ),
-					'native_name' => array( 'type' => 'string' ),
-					'is_default'  => array( 'type' => 'boolean' ),
+					'locale'         => array( 'type' => 'string' ),
+					'name'           => array( 'type' => 'string' ),
+					'native_name'    => array( 'type' => 'string' ),
+					'is_default'     => array( 'type' => 'boolean' ),
+					'text_direction' => array(
+						'type'        => 'string',
+						'enum'        => array( 'ltr', 'rtl', 'auto' ),
+						'description' => __( 'Text direction: "ltr", "rtl", or "auto" (default; derived from the code).', 'wakalang' ),
+					),
 				),
 				'required'             => array( 'code', 'url_prefix' ),
 				'additionalProperties' => false,
@@ -155,13 +161,14 @@ class LanguageAbilities {
 
 				$stored = $languages->create(
 					array(
-						'code'        => $code,
-						'locale'      => isset( $input['locale'] ) ? sanitize_text_field( (string) $input['locale'] ) : '',
-						'name'        => isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '',
-						'native_name' => isset( $input['native_name'] ) ? sanitize_text_field( (string) $input['native_name'] ) : '',
-						'url_prefix'  => $prefix,
-						'enabled'     => true,
-						'is_default'  => ! empty( $input['is_default'] ),
+						'code'           => $code,
+						'locale'         => isset( $input['locale'] ) ? sanitize_text_field( (string) $input['locale'] ) : '',
+						'name'           => isset( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '',
+						'native_name'    => isset( $input['native_name'] ) ? sanitize_text_field( (string) $input['native_name'] ) : '',
+						'url_prefix'     => $prefix,
+						'enabled'        => true,
+						'is_default'     => ! empty( $input['is_default'] ),
+						'text_direction' => isset( $input['text_direction'] ) ? LanguageValidator::sanitize_text_direction( $input['text_direction'] ) : '',
 					)
 				);
 
@@ -185,12 +192,14 @@ class LanguageAbilities {
 	 */
 	private function language_schema_properties() {
 		return array(
-			'code'        => array( 'type' => 'string' ),
-			'locale'      => array( 'type' => 'string' ),
-			'name'        => array( 'type' => 'string' ),
-			'native_name' => array( 'type' => 'string' ),
-			'url_prefix'  => array( 'type' => 'string' ),
-			'is_default'  => array( 'type' => 'boolean' ),
+			'code'                    => array( 'type' => 'string' ),
+			'locale'                  => array( 'type' => 'string' ),
+			'name'                    => array( 'type' => 'string' ),
+			'native_name'             => array( 'type' => 'string' ),
+			'url_prefix'              => array( 'type' => 'string' ),
+			'is_default'              => array( 'type' => 'boolean' ),
+			'text_direction'          => array( 'type' => 'string' ),
+			'resolved_text_direction' => array( 'type' => 'string' ),
 		);
 	}
 
@@ -202,12 +211,14 @@ class LanguageAbilities {
 	 */
 	private static function public_fields( Language $language ) {
 		return array(
-			'code'        => $language->code(),
-			'locale'      => $language->locale(),
-			'name'        => $language->name(),
-			'native_name' => $language->native_name(),
-			'url_prefix'  => $language->url_prefix(),
-			'is_default'  => $language->is_default(),
+			'code'                    => $language->code(),
+			'locale'                  => $language->locale(),
+			'name'                    => $language->name(),
+			'native_name'             => $language->native_name(),
+			'url_prefix'              => $language->url_prefix(),
+			'is_default'              => $language->is_default(),
+			'text_direction'          => $language->text_direction(),
+			'resolved_text_direction' => TextDirection::resolve( $language ),
 		);
 	}
 }

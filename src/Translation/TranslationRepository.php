@@ -335,7 +335,7 @@ class TranslationRepository {
 		$rows = $this->wpdb->get_results( "SELECT * FROM {$this->table} ORDER BY id ASC", ARRAY_A );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		return $this->links_from_rows( is_array( $rows ) ? $rows : array() );
+		return $this->links_from_rows( $rows );
 	}
 
 	/**

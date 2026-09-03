@@ -9,6 +9,7 @@ namespace WakaLang\Cli;
 
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
+use WakaLang\Language\TextDirection;
 use WP_CLI;
 
 defined( 'ABSPATH' ) || exit;
@@ -56,12 +57,14 @@ class LanguageCommand {
 		$rows = array();
 		foreach ( $this->languages->all() as $language ) {
 			$rows[] = array(
-				'code'        => $language->code(),
-				'url_prefix'  => $language->url_prefix(),
-				'locale'      => $language->locale(),
-				'native_name' => $language->native_name(),
-				'enabled'     => $language->is_enabled() ? 'yes' : 'no',
-				'default'     => $language->is_default() ? 'yes' : 'no',
+				'code'                    => $language->code(),
+				'url_prefix'              => $language->url_prefix(),
+				'locale'                  => $language->locale(),
+				'native_name'             => $language->native_name(),
+				'enabled'                 => $language->is_enabled() ? 'yes' : 'no',
+				'default'                 => $language->is_default() ? 'yes' : 'no',
+				'text_direction'          => $language->text_direction(),
+				'resolved_text_direction' => TextDirection::resolve( $language ),
 			);
 		}
 
@@ -74,7 +77,7 @@ class LanguageCommand {
 	 * ## OPTIONS
 	 *
 	 * --code=<code>
-	 * : Language code (e.g. "ja", "en", "pt-BR").
+	 * : Language code (e.g. "ja", "en", "pt-br", "zh-hant-tw"). Always stored lowercase.
 	 *
 	 * --url_prefix=<prefix>
 	 * : URL prefix segment (e.g. "ja", "en").
@@ -87,6 +90,9 @@ class LanguageCommand {
 	 *
 	 * [--native_name=<native_name>]
 	 * : Native display name.
+	 *
+	 * [--text_direction=<direction>]
+	 * : Text direction: "ltr", "rtl", or "auto" (default; derived from the code).
 	 *
 	 * [--default]
 	 * : Make this the site default language.
@@ -113,13 +119,14 @@ class LanguageCommand {
 
 		$stored = $this->languages->create(
 			array(
-				'code'        => $code,
-				'locale'      => isset( $assoc_args['locale'] ) ? sanitize_text_field( (string) $assoc_args['locale'] ) : '',
-				'name'        => isset( $assoc_args['name'] ) ? sanitize_text_field( (string) $assoc_args['name'] ) : '',
-				'native_name' => isset( $assoc_args['native_name'] ) ? sanitize_text_field( (string) $assoc_args['native_name'] ) : '',
-				'url_prefix'  => $prefix,
-				'enabled'     => true,
-				'is_default'  => ! empty( $assoc_args['default'] ),
+				'code'           => $code,
+				'locale'         => isset( $assoc_args['locale'] ) ? sanitize_text_field( (string) $assoc_args['locale'] ) : '',
+				'name'           => isset( $assoc_args['name'] ) ? sanitize_text_field( (string) $assoc_args['name'] ) : '',
+				'native_name'    => isset( $assoc_args['native_name'] ) ? sanitize_text_field( (string) $assoc_args['native_name'] ) : '',
+				'url_prefix'     => $prefix,
+				'enabled'        => true,
+				'is_default'     => ! empty( $assoc_args['default'] ),
+				'text_direction' => isset( $assoc_args['text_direction'] ) ? LanguageValidator::sanitize_text_direction( $assoc_args['text_direction'] ) : '',
 			)
 		);
 
