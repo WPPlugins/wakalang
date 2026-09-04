@@ -6,6 +6,13 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.21] - 2026-09-04
+### Added
+- Backfill source_language_code and record AI-reviewed status.
+- Add Gutenberg translation sidebar.
+### Fixed
+- Address code review findings for flaky test tracking.
+
 ## [0.6.20] - 2026-09-03
 ### Added
 - Guarantee each language's `<html lang>`/`dir` directly from the language registry (not the installed language pack), add a `dir="rtl"` to right-to-left language switcher links, and add a Multilingual Doctor check for language attribute misconfiguration.

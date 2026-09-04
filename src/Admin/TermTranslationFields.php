@@ -565,7 +565,18 @@ class TermTranslationFields {
 
 		$group_id = $this->target_group_for( $raw_group, $link_term, (int) $term_id );
 
-		$this->translations->link( 'term', (int) $term_id, $language, $group_id, (string) $taxonomy );
+		// See PostTranslationMetaBox::save() for why this is recomputed on every
+		// save rather than only recorded once (issue #725).
+		$source_language = TranslationGroupResolver::resolve_source_language(
+			$this->translations,
+			'term',
+			$group_id,
+			$this->languages->default_code(),
+			$language,
+			(int) $term_id
+		);
+
+		$this->translations->link( 'term', (int) $term_id, $language, $group_id, (string) $taxonomy, $source_language );
 	}
 
 	/**

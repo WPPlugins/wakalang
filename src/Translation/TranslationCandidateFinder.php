@@ -134,6 +134,7 @@ class TranslationCandidateFinder {
 
 		return array(
 			'id'             => (int) $post->ID,
+			'group_id'       => $link->group_id(),
 			'title'          => (string) $post->post_title,
 			'status'         => (string) $post->post_status,
 			'post_type'      => (string) $post->post_type,

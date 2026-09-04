@@ -23,6 +23,7 @@ use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Api\ExtensionApi;
 use WakaLang\Blocks\LanguageSwitcherBlock;
 use WakaLang\Blocks\QueryLoopLanguageScopeEditorAssets;
+use WakaLang\Blocks\TranslationSidebarEditorAssets;
 use WakaLang\Frontend\AdminBarLanguageMenu;
 use WakaLang\Frontend\BlockLinkFilter;
 use WakaLang\Frontend\HomeUrlFilter;
@@ -390,6 +391,7 @@ class Plugin {
 		// only when a draft is first created — well after every add-on has loaded —
 		// never eagerly here at boot.
 		$draft_service     = new Application\TranslationDraftService( $this->translations, $this->repository, $post_term_sync, $this->content_schema() );
+		$candidate_finder  = new TranslationCandidateFinder( $this->translations, $this->repository, new TranslatablePostTypes( $options ) );
 		$settings_transfer = new SettingsTransfer( $options );
 		$assignment        = new DefaultLanguageAssignmentService( $this->translations, $this->repository );
 
@@ -434,7 +436,7 @@ class Plugin {
 				array( new Abilities\LanguageAbilities( $this->repository ), 'register' ),
 				array( new Abilities\SettingsAbilities( $options ), 'register' ),
 				array( new Abilities\DiagnosticsAbilities( $health, $doctor ), 'register' ),
-				array( new Abilities\TranslationAbilities( $this->translations, $translation_resolver, $draft_service, $this->repository ), 'register' ),
+				array( new Abilities\TranslationAbilities( $this->translations, $translation_resolver, $draft_service, $this->repository, $candidate_finder ), 'register' ),
 				array( new Abilities\SeoMetaAbilities( $seo_meta ), 'register' ),
 				array( new Abilities\ConfigTransferAbilities( $settings_transfer ), 'register' ),
 				array( new Abilities\DefaultLanguageAssignmentAbilities( $assignment ), 'register' ),
@@ -475,6 +477,7 @@ class Plugin {
 			// Shared by the Safe Start wizard's content-count scan below and the
 			// editor meta-box wiring further down.
 			$translatable_post_types = new TranslatablePostTypes( $options );
+			( new TranslationSidebarEditorAssets( $translatable_post_types, $this->repository ) )->register();
 
 			// Translation Hub (issue #284): a content x language operations matrix
 			// bundling Coverage-style status with the create-translation/edit
@@ -526,7 +529,7 @@ class Plugin {
 			add_action( 'save_post', array( $post_seo, 'save' ) );
 			add_action( 'admin_enqueue_scripts', array( $post_translations, 'enqueue_assets' ) );
 			( new TranslationCandidateSearchController(
-				new TranslationCandidateFinder( $this->translations, $this->repository, $translatable_post_types )
+				$candidate_finder
 			) )->register();
 			( new Admin\EditorMetaBox( $post_translations, $post_categories, $post_seo ) )->register();
 			( new TermTranslationFields( $this->translations, $this->repository, $query_clauses ) )->register();
@@ -541,7 +544,8 @@ class Plugin {
 				$cutover_guard,
 				$migration_sources,
 				$doctor,
-				$relationship_transfer
+				$relationship_transfer,
+				new Application\SourceLanguageBackfillService( $this->translations, $this->repository )
 			) )->init();
 
 			// Surface the Multilingual Doctor findings on WordPress Site Health

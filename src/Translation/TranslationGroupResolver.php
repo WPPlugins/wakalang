@@ -67,4 +67,39 @@ class TranslationGroupResolver {
 
 		return self::is_valid_group_id( $group_id ) ? $group_id : null;
 	}
+
+	/**
+	 * Resolve the source language to record for an object joining a group
+	 * (issue #725): the group's default-language member, when one already
+	 * exists there and is not the object being saved itself. Returns null
+	 * whenever no source can be determined — including when the object's own
+	 * language *is* the default language, since it is then the origin rather
+	 * than a translation of something else — so a manual link never records a
+	 * guessed value.
+	 *
+	 * @param TranslationRepository $translations      Translation links repository.
+	 * @param string                $object_type       Object type (`post` or `term`).
+	 * @param string|null           $group_id          Target group id, or null for a new group.
+	 * @param string                $default_language  Site default language code.
+	 * @param string                $language          Language code being assigned to the object.
+	 * @param int                   $current_object_id Object being saved.
+	 * @return string|null
+	 */
+	public static function resolve_source_language( TranslationRepository $translations, $object_type, $group_id, $default_language, $language, $current_object_id ) {
+		$group_id         = (string) $group_id;
+		$default_language = (string) $default_language;
+		$language         = (string) $language;
+
+		if ( '' === $group_id || $language === $default_language ) {
+			return null;
+		}
+
+		$default_member = $translations->find_in_group_by_language( $group_id, $object_type, $default_language );
+
+		if ( null === $default_member || $default_member->object_id() === (int) $current_object_id ) {
+			return null;
+		}
+
+		return $default_language;
+	}
 }

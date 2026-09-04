@@ -48,18 +48,31 @@ class EditorMetaBox {
 	private $translatable_post_types;
 
 	/**
+	 * Whether the Gutenberg translation sidebar is available in this core.
+	 *
+	 * @var bool
+	 */
+	private $translation_sidebar_available;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param PostTranslationMetaBox     $translations Translation meta box.
 	 * @param PostCategoryMetaBox        $categories   Category meta box.
 	 * @param SeoMetaBox                 $seo          SEO meta box.
 	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
+	 * @param bool|null                  $translation_sidebar_available Whether the
+	 *                                                                   Abilities-backed
+	 *                                                                   sidebar is available.
 	 */
-	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo, ?TranslatablePostTypes $translatable_post_types = null ) {
-		$this->translations            = $translations;
-		$this->categories              = $categories;
-		$this->seo                     = $seo;
-		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
+	public function __construct( PostTranslationMetaBox $translations, PostCategoryMetaBox $categories, SeoMetaBox $seo, ?TranslatablePostTypes $translatable_post_types = null, ?bool $translation_sidebar_available = null ) {
+		$this->translations                  = $translations;
+		$this->categories                    = $categories;
+		$this->seo                           = $seo;
+		$this->translatable_post_types       = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
+		$this->translation_sidebar_available = null !== $translation_sidebar_available
+			? $translation_sidebar_available
+			: function_exists( 'wp_get_ability' );
 	}
 
 	/**
@@ -96,12 +109,19 @@ class EditorMetaBox {
 	 * @return void
 	 */
 	public function render( $post ) {
-		$this->render_section(
-			'wakalang-translations',
-			__( 'Translations', 'wakalang' ),
-			array( $this->translations, 'render' ),
-			$post
-		);
+		// Gutenberg has a native translation panel (Issue #713). Keep the PHP
+		// section for the classic editor, where it remains the fallback UI, but do
+		// not render a second translation surface inside the block editor's legacy
+		// meta-box area. SEO and category sections remain available here because
+		// their native replacements are outside this issue's scope.
+		if ( ! $this->is_block_editor_post( $post ) ) {
+			$this->render_section(
+				'wakalang-translations',
+				__( 'Translations', 'wakalang' ),
+				array( $this->translations, 'render' ),
+				$post
+			);
+		}
 
 		$this->render_section(
 			'wakalang-seo-meta',
@@ -117,6 +137,10 @@ class EditorMetaBox {
 				array( $this->categories, 'render' ),
 				$post
 			);
+		}
+
+		if ( $this->is_block_editor_post( $post ) ) {
+			$this->translations->render_addon_extensions( $post );
 		}
 	}
 
@@ -154,5 +178,20 @@ class EditorMetaBox {
 		call_user_func( $callback, $post );
 
 		echo '</div></section>';
+	}
+
+	/**
+	 * Whether the current post is being rendered by the block editor.
+	 *
+	 * The core helper is feature-detected so the PHP 7.4 / WordPress 6.4 floor
+	 * and the DB-less unit stubs remain safe if the helper is unavailable.
+	 *
+	 * @param mixed $post Current post.
+	 * @return bool
+	 */
+	private function is_block_editor_post( $post ) {
+		return $this->translation_sidebar_available
+			&& function_exists( 'use_block_editor_for_post' )
+			&& use_block_editor_for_post( $post );
 	}
 }

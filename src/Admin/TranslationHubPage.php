@@ -535,10 +535,14 @@ class TranslationHubPage {
 		}
 
 		$status_class = 'wakalang-hub-status--' . sanitize_html_class( $cell['status'] );
+		$origin       = $this->origin_label( isset( $cell['translation_status'] ) ? $cell['translation_status'] : null );
 		?>
 		<span class="wakalang-hub-status <?php echo esc_attr( $status_class ); ?>"><?php echo esc_html( $this->status_label( $cell['status'] ) ); ?></span>
 		<?php if ( ! empty( $cell['needs_update'] ) ) : ?>
 			<span class="wakalang-hub-status wakalang-hub-status--needs-update"><?php esc_html_e( 'Needs update', 'wakalang' ); ?></span>
+		<?php endif; ?>
+		<?php if ( '' !== $origin ) : ?>
+			<span class="wakalang-hub-status wakalang-hub-status--origin-<?php echo esc_attr( sanitize_html_class( (string) $cell['translation_status'] ) ); ?>"><?php echo esc_html( $origin ); ?></span>
 		<?php endif; ?>
 		<div class="wakalang-hub-cell-actions">
 			<?php if ( ! empty( $cell['post_id'] ) ) : ?>
@@ -712,6 +716,13 @@ class TranslationHubPage {
 		foreach ( $languages as $language ) {
 			$header[] = $language->display_name();
 		}
+		// Origin columns (issue #725) are appended after every status column
+		// rather than interleaved, so the existing language-status columns keep
+		// their column position for anyone already reading this export by offset.
+		foreach ( $languages as $language ) {
+			/* translators: %s: language display name. */
+			$header[] = sprintf( __( '%s origin', 'wakalang' ), $language->display_name() );
+		}
 
 		$rows = array( $header );
 
@@ -722,9 +733,13 @@ class TranslationHubPage {
 				$this->format_updated( isset( $row['updated'] ) ? $row['updated'] : '' ),
 			);
 
+			$cells = array();
 			foreach ( $languages as $language ) {
-				$cell   = isset( $row['cells'][ $language->code() ] ) ? $row['cells'][ $language->code() ] : null;
-				$line[] = $this->csv_cell_label( $cell );
+				$cells[ $language->code() ] = isset( $row['cells'][ $language->code() ] ) ? $row['cells'][ $language->code() ] : null;
+				$line[]                     = $this->csv_cell_label( $cells[ $language->code() ] );
+			}
+			foreach ( $languages as $language ) {
+				$line[] = $this->csv_cell_origin( $cells[ $language->code() ] );
 			}
 
 			$rows[] = $line;
@@ -750,6 +765,22 @@ class TranslationHubPage {
 		}
 
 		return $label;
+	}
+
+	/**
+	 * The CSV label for one cell's translation-status origin (issue #725):
+	 * blank for an untranslated cell or a manual translation, a short label
+	 * otherwise (mirrors {@see origin_label()}, the on-screen badge equivalent).
+	 *
+	 * @param array<string,mixed>|null $cell Cell data, or null if the language is unknown.
+	 * @return string
+	 */
+	private function csv_cell_origin( $cell ) {
+		if ( null === $cell ) {
+			return '';
+		}
+
+		return $this->origin_label( isset( $cell['translation_status'] ) ? $cell['translation_status'] : null );
 	}
 
 	/**
@@ -974,6 +1005,25 @@ class TranslationHubPage {
 		$labels = $this->status_choices();
 
 		return isset( $labels[ $status ] ) ? $labels[ $status ] : ucwords( str_replace( '_', ' ', (string) $status ) );
+	}
+
+	/**
+	 * Human label for a cell's translation-status provenance (issue #725):
+	 * blank for 'manual' (the overwhelming default — a badge would just be
+	 * noise) and for an untranslated cell (`null`), a short badge for anything
+	 * else so an AI-generated or imported translation is visible at a glance.
+	 *
+	 * @param string|null $translation_status The cell's link's translation_status, or null when untranslated.
+	 * @return string
+	 */
+	private function origin_label( $translation_status ) {
+		$labels = array(
+			'ai'          => __( 'AI', 'wakalang' ),
+			'ai_reviewed' => __( 'AI (reviewed)', 'wakalang' ),
+			'imported'    => __( 'Imported', 'wakalang' ),
+		);
+
+		return isset( $labels[ $translation_status ] ) ? $labels[ $translation_status ] : '';
 	}
 
 	/**

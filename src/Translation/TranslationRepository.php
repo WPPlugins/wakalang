@@ -557,6 +557,88 @@ class TranslationRepository {
 	}
 
 	/**
+	 * Store a backfilled source-language value for an object whose link already
+	 * exists (issue #725's `wp wakalang translation backfill-source` and the
+	 * Tools "Translation records" consistency check).
+	 *
+	 * @param string $object_type          Object type.
+	 * @param int    $object_id            Object id.
+	 * @param string $source_language_code Source language to record.
+	 * @return bool
+	 */
+	public function update_source_language( $object_type, $object_id, $source_language_code ) {
+		$existing = $this->find_for_object( (string) $object_type, (int) $object_id );
+		if ( null === $existing ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$updated = $this->wpdb->update(
+			$this->table,
+			array(
+				'source_language_code' => (string) $source_language_code,
+				'updated_at'           => current_time( 'mysql', true ),
+			),
+			array(
+				'object_type' => (string) $object_type,
+				'object_id'   => (int) $object_id,
+			),
+			array( '%s', '%s' ),
+			array( '%s', '%d' )
+		);
+
+		if ( false === $updated ) {
+			return false;
+		}
+
+		$this->forget_object( (string) $object_type, (int) $object_id );
+		$this->forget_group( $existing->group_id() );
+
+		return true;
+	}
+
+	/**
+	 * Set the translation-status provenance field ('manual' | 'ai' |
+	 * 'ai_reviewed' | 'imported', PRODUCT_SPEC §5.3) on an existing link,
+	 * independent of the freshness fields above.
+	 *
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Object id.
+	 * @param string $status      New translation-status value.
+	 * @return bool
+	 */
+	public function set_status( $object_type, $object_id, $status ) {
+		$existing = $this->find_for_object( (string) $object_type, (int) $object_id );
+		if ( null === $existing ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom table.
+		$updated = $this->wpdb->update(
+			$this->table,
+			array(
+				'translation_status' => (string) $status,
+				'updated_at'         => current_time( 'mysql', true ),
+			),
+			array(
+				'object_type' => (string) $object_type,
+				'object_id'   => (int) $object_id,
+			),
+			array( '%s', '%s' ),
+			array( '%s', '%d' )
+		);
+
+		if ( false === $updated ) {
+			return false;
+		}
+
+		$this->forget_object( (string) $object_type, (int) $object_id );
+		$this->forget_group( $existing->group_id() );
+
+		return true;
+	}
+
+	/**
 	 * Mark same-group sibling objects as needing a translation update.
 	 *
 	 * @param string $group_id         Translation group id.

@@ -203,14 +203,16 @@ class TranslationHubMatrix {
 	 */
 	private function build_cell( $language_code, $anchor_id, $anchor_status, $link ) {
 		if ( null === $link ) {
-			$status       = self::STATUS_UNTRANSLATED;
-			$post_id      = null;
-			$needs_update = false;
+			$status             = self::STATUS_UNTRANSLATED;
+			$post_id            = null;
+			$needs_update       = false;
+			$translation_status = null;
 		} else {
-			$post_id      = $link->object_id();
-			$post_status  = ( $post_id === $anchor_id ) ? $anchor_status : $this->post_status_for( $post_id );
-			$status       = ( 'publish' === $post_status ) ? self::STATUS_PUBLISHED : self::STATUS_DRAFT;
-			$needs_update = $link->needs_update();
+			$post_id            = $link->object_id();
+			$post_status        = ( $post_id === $anchor_id ) ? $anchor_status : $this->post_status_for( $post_id );
+			$status             = ( 'publish' === $post_status ) ? self::STATUS_PUBLISHED : self::STATUS_DRAFT;
+			$needs_update       = $link->needs_update();
+			$translation_status = $link->translation_status();
 		}
 
 		/**
@@ -231,10 +233,11 @@ class TranslationHubMatrix {
 		$status = (string) apply_filters( 'wakalang_translation_hub_cell_status', $status, $anchor_id, $language_code, $link );
 
 		return array(
-			'language'     => $language_code,
-			'status'       => $status,
-			'needs_update' => $needs_update,
-			'post_id'      => $post_id,
+			'language'           => $language_code,
+			'status'             => $status,
+			'needs_update'       => $needs_update,
+			'post_id'            => $post_id,
+			'translation_status' => $translation_status,
 		);
 	}
 

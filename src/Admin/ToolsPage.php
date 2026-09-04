@@ -9,6 +9,7 @@ namespace WakaLang\Admin;
 
 use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Application\NeedsUpdateResolutionService;
+use WakaLang\Application\SourceLanguageBackfillService;
 use WakaLang\Admin\Tools\DefaultLanguageAssignmentPanel;
 use WakaLang\Admin\Tools\MigrationPanel;
 use WakaLang\Admin\Tools\RelationshipTransferPanel;
@@ -151,6 +152,14 @@ class ToolsPage {
 	private $relations_panel;
 
 	/**
+	 * Source-language backfill service (issue #725), or null to hide that
+	 * sub-section of "Translation records".
+	 *
+	 * @var SourceLanguageBackfillService|null
+	 */
+	private $source_backfill;
+
+	/**
 	 * Post-action status notice.
 	 *
 	 * @var ToolsNoticeRenderer
@@ -168,28 +177,30 @@ class ToolsPage {
 	/**
 	 * Constructor.
 	 *
-	 * @param OrphanScanner                    $scanner    Orphaned-record scanner.
-	 * @param SettingsTransfer                 $transfer   Settings export/import service.
-	 * @param LanguageRepository               $repository Language registry.
-	 * @param StringTranslations               $strings    Site title / tagline translation store.
-	 * @param CoverageReport                   $coverage   Untranslated-content coverage report.
-	 * @param DefaultLanguageAssignmentService $assignment    Existing-content default-language assignment service.
-	 * @param NeedsUpdateResolutionService     $needs_update_resolver Needs-update bulk resolution service.
-	 * @param CutoverGuard|null                $cutover_guard Migration cutover guard, or null to hide the section.
-	 * @param array<int,MigrationSource>       $sources       Candidate migration sources.
-	 * @param MultilingualDoctor|null          $doctor        Multilingual doctor, or null to hide the Doctor section.
-	 * @param RelationshipTransfer|null        $relations     Translation relationship transfer, or null to hide that section.
+	 * @param OrphanScanner                      $scanner    Orphaned-record scanner.
+	 * @param SettingsTransfer                   $transfer   Settings export/import service.
+	 * @param LanguageRepository                 $repository Language registry.
+	 * @param StringTranslations                 $strings    Site title / tagline translation store.
+	 * @param CoverageReport                     $coverage   Untranslated-content coverage report.
+	 * @param DefaultLanguageAssignmentService   $assignment    Existing-content default-language assignment service.
+	 * @param NeedsUpdateResolutionService       $needs_update_resolver Needs-update bulk resolution service.
+	 * @param CutoverGuard|null                  $cutover_guard Migration cutover guard, or null to hide the section.
+	 * @param array<int,MigrationSource>         $sources       Candidate migration sources.
+	 * @param MultilingualDoctor|null            $doctor        Multilingual doctor, or null to hide the Doctor section.
+	 * @param RelationshipTransfer|null          $relations     Translation relationship transfer, or null to hide that section.
+	 * @param SourceLanguageBackfillService|null $source_backfill Source-language backfill service, or null to hide that sub-section.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null ) {
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null, ?SourceLanguageBackfillService $source_backfill = null ) {
 		$this->scanner               = $scanner;
 		$this->coverage_panel        = new ToolsCoveragePanel( $coverage );
 		$this->doctor_panel          = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
 		$this->needs_update_resolver = $needs_update_resolver;
 		$this->cutover_guard         = $cutover_guard;
 		$this->relations             = $relations;
+		$this->source_backfill       = $source_backfill;
 
 		$this->rewrite_panel             = new RewriteRulesPanel();
-		$this->records_panel             = new TranslationRecordsPanel( $scanner );
+		$this->records_panel             = new TranslationRecordsPanel( $scanner, $source_backfill );
 		$this->transfer_panel            = new SettingsTransferPanel( $transfer );
 		$this->assignment_panel          = new DefaultLanguageAssignmentPanel( $assignment );
 		$this->string_translations_panel = new StringTranslationsPanel( $strings, $repository );
@@ -272,6 +283,8 @@ class ToolsPage {
 			$this->redirect( 'flushed' );
 		} elseif ( 'purge_orphans' === $action ) {
 			$this->redirect( 'purged', $this->scanner->purge_orphans() );
+		} elseif ( null !== $this->source_backfill && 'backfill_source_language' === $action ) {
+			$this->handle_backfill_source_language();
 		} elseif ( 'import_settings' === $action ) {
 			$this->transfer_panel->handle( $tab );
 		} elseif ( null !== $this->relations && 'export_relations' === $action ) {
@@ -327,6 +340,26 @@ class ToolsPage {
 		}
 
 		self::redirect_with_args( $args, $this->posted_tab() );
+	}
+
+	/**
+	 * Run the source-language backfill (issue #725) on a bulk selection-free,
+	 * whole-table pass, and redirect with the outcome.
+	 *
+	 * @return void
+	 */
+	private function handle_backfill_source_language() {
+		$result = $this->source_backfill->backfill();
+
+		self::redirect_with_args(
+			array(
+				'wakalang_tools' => 'source_language_backfilled',
+				'updated'        => (int) $result['updated'],
+				'undeterminable' => (int) $result['undeterminable'],
+				'remaining'      => (int) $result['remaining'],
+			),
+			$this->posted_tab()
+		);
 	}
 
 	/**

@@ -247,6 +247,27 @@ class PostTranslationMetaBox {
 	}
 
 	/**
+	 * Fire the legacy add-on extension action without rendering the PHP
+	 * translation UI.
+	 *
+	 * Gutenberg uses the native translation sidebar (Issue #713), but existing
+	 * add-ons may still be listening to the classic action. The unified editor
+	 * calls this compatibility bridge in its WakaLang meta-box shell so those
+	 * add-ons remain visible until they adopt the native SlotFill.
+	 *
+	 * @param \WP_Post $post Current post.
+	 * @return void
+	 */
+	public function render_addon_extensions( $post ) {
+		$post_id = (int) $post->ID;
+		$link    = $this->translations->find_for_object( 'post', $post_id );
+		$current = $link ? $link->language_code() : $this->languages->default_code();
+		$group   = $link ? $link->group_id() : '';
+
+		do_action( 'wakalang_post_translation_metabox_after_linking', $post, $current, $group );
+	}
+
+	/**
 	 * Render the other-language versions and "create translation" actions.
 	 *
 	 * @param string $group_id Group id.
@@ -633,7 +654,22 @@ class PostTranslationMetaBox {
 
 		$group_id = $this->target_group_for( $raw_group, $link_post, (int) $post_id );
 
-		$this->translations->link( 'post', (int) $post_id, $language, $group_id, get_post_type( (int) $post_id ) );
+		// The group's default-language member as the source (issue #725): a
+		// manual link never had a way to record where a translation came from,
+		// so every GUI-linked row's source_language_code stayed NULL forever
+		// (and was reset to NULL on every re-save, since save() runs on every
+		// save_post). Recomputed fresh from current group membership on every
+		// save rather than only once, so it self-heals as the group evolves.
+		$source_language = TranslationGroupResolver::resolve_source_language(
+			$this->translations,
+			'post',
+			$group_id,
+			$this->languages->default_code(),
+			$language,
+			(int) $post_id
+		);
+
+		$this->translations->link( 'post', (int) $post_id, $language, $group_id, get_post_type( (int) $post_id ), $source_language );
 	}
 
 	/**

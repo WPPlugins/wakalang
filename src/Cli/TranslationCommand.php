@@ -7,6 +7,7 @@
 
 namespace WakaLang\Cli;
 
+use WakaLang\Application\SourceLanguageBackfillService;
 use WakaLang\Application\TranslationDraftService;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\TranslationRepository;
@@ -53,23 +54,33 @@ class TranslationCommand {
 	private $languages;
 
 	/**
+	 * Source-language backfill service (issue #725).
+	 *
+	 * @var SourceLanguageBackfillService
+	 */
+	private $backfill;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationRepository   $translations Translation links repository.
-	 * @param TranslationResolver     $resolver     Translation target resolver.
-	 * @param TranslationDraftService $drafts       Shared draft-creation logic.
-	 * @param LanguageRepository      $languages    Language registry.
+	 * @param TranslationRepository              $translations Translation links repository.
+	 * @param TranslationResolver                $resolver     Translation target resolver.
+	 * @param TranslationDraftService            $drafts       Shared draft-creation logic.
+	 * @param LanguageRepository                 $languages    Language registry.
+	 * @param SourceLanguageBackfillService|null $backfill     Source-language backfill service (defaults to one built over $translations/$languages).
 	 */
 	public function __construct(
 		TranslationRepository $translations,
 		TranslationResolver $resolver,
 		TranslationDraftService $drafts,
-		LanguageRepository $languages
+		LanguageRepository $languages,
+		?SourceLanguageBackfillService $backfill = null
 	) {
 		$this->translations = $translations;
 		$this->resolver     = $resolver;
 		$this->drafts       = $drafts;
 		$this->languages    = $languages;
+		$this->backfill     = $backfill instanceof SourceLanguageBackfillService ? $backfill : new SourceLanguageBackfillService( $translations, $languages );
 	}
 
 	/**
@@ -273,6 +284,56 @@ class TranslationCommand {
 				'found'     => null !== $resolved_id,
 				'object_id' => null === $resolved_id ? 0 : (int) $resolved_id,
 				'url'       => (string) $this->resolver->resolve_permalink( $object_type, $object_id, $target ),
+			)
+		);
+	}
+
+	/**
+	 * Backfill `source_language_code` on existing links whose group has a
+	 * determinable default-language member (issue #725). See
+	 * {@see \WakaLang\Application\SourceLanguageBackfillService}.
+	 *
+	 * A whole-table maintenance operation like `wakalang content
+	 * assign-default-language`, not scoped to one object, so it carries no
+	 * `edit_post` gate of its own.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--limit=<n>]
+	 * : Maximum rows to update in this run. Re-run the command to continue a
+	 * backlog larger than the limit (already-determined rows are skipped
+	 * automatically). Default 1000.
+	 *
+	 * [--format=<format>]
+	 * : Output format. Accepts `table` (default) or `json`.
+	 *
+	 * @param array<int,string>    $args       Positional args (unused).
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	public function backfill_source( $args, $assoc_args ) {
+		unset( $args );
+
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		$limit  = isset( $assoc_args['limit'] ) ? (int) $assoc_args['limit'] : SourceLanguageBackfillService::DEFAULT_LIMIT;
+
+		$result = $this->backfill->backfill( $limit );
+
+		CliOutput::map( $format, $result );
+
+		WP_CLI::success(
+			sprintf(
+				/* translators: 1: rows updated, 2: rows that could not be determined, 3: rows left for a further run. */
+				__( 'Backfilled %1$d row(s); %2$d could not be determined automatically.%3$s', 'wakalang' ),
+				(int) $result['updated'],
+				(int) $result['undeterminable'],
+				(int) $result['remaining'] > 0
+					? ' ' . sprintf(
+						/* translators: %d: number of rows left for a further run. */
+						__( '%d row(s) remaining — re-run to continue.', 'wakalang' ),
+						(int) $result['remaining']
+					)
+					: ''
 			)
 		);
 	}

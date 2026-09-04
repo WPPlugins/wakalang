@@ -204,6 +204,7 @@ class CliBootstrap {
 		WP_CLI::add_command( 'wakalang translation list-group', array( $translation, 'list_group' ) );
 		WP_CLI::add_command( 'wakalang translation create-draft', array( $translation, 'create_draft' ) );
 		WP_CLI::add_command( 'wakalang translation resolve', array( $translation, 'resolve' ) );
+		WP_CLI::add_command( 'wakalang translation backfill-source', array( $translation, 'backfill_source' ) );
 
 		$seo = new SeoCommand( $this->seo );
 		WP_CLI::add_command( 'wakalang seo get', array( $seo, 'get' ) );

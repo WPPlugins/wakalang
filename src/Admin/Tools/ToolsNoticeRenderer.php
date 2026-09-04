@@ -39,29 +39,33 @@ class ToolsNoticeRenderer {
 		$remaining = isset( $_GET['remaining'] ) ? (int) $_GET['remaining'] : 0;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
 		$resolved = isset( $_GET['resolved'] ) ? (int) $_GET['resolved'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
+		$updated = isset( $_GET['updated'] ) ? (int) $_GET['updated'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only count for a notice.
+		$undeterminable = isset( $_GET['undeterminable'] ) ? (int) $_GET['undeterminable'] : 0;
 
 		$messages = array(
-			'flushed'                   => __( 'Rewrite rules flushed.', 'wakalang' ),
-			'purged'                    => sprintf(
+			'flushed'                    => __( 'Rewrite rules flushed.', 'wakalang' ),
+			'purged'                     => sprintf(
 				/* translators: %d: number of orphaned records removed. */
 				_n( '%d orphaned record removed.', '%d orphaned records removed.', $count, 'wakalang' ),
 				$count
 			),
-			'imported'                  => __( 'Settings imported.', 'wakalang' ),
-			'import_failed'             => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
-			'strings_saved'             => __( 'String translations saved.', 'wakalang' ),
-			'relations_previewed'       => __( 'Preview complete. Nothing was written.', 'wakalang' ),
-			'relations_imported'        => __( 'Translation relationships imported.', 'wakalang' ),
-			'relations_failed'          => __( 'Import failed: the pasted text is not a WakaLang translation relationship export.', 'wakalang' ),
-			'migrated'                  => sprintf(
+			'imported'                   => __( 'Settings imported.', 'wakalang' ),
+			'import_failed'              => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
+			'strings_saved'              => __( 'String translations saved.', 'wakalang' ),
+			'relations_previewed'        => __( 'Preview complete. Nothing was written.', 'wakalang' ),
+			'relations_imported'         => __( 'Translation relationships imported.', 'wakalang' ),
+			'relations_failed'           => __( 'Import failed: the pasted text is not a WakaLang translation relationship export.', 'wakalang' ),
+			'migrated'                   => sprintf(
 				/* translators: %d: number of translation links imported. */
 				_n( 'Imported %d translation link.', 'Imported %d translation links.', $count, 'wakalang' ),
 				$count
 			),
-			'migrate_failed'            => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
-			'migration_restored'        => __( 'Settings and the language registry were restored from the pre-cutover backup.', 'wakalang' ),
-			'migration_restore_failed'  => __( 'Restore failed: no pre-cutover backup was found.', 'wakalang' ),
-			'default_language_assigned' => $remaining > 0
+			'migrate_failed'             => __( 'Migration failed: the source plugin was not detected.', 'wakalang' ),
+			'migration_restored'         => __( 'Settings and the language registry were restored from the pre-cutover backup.', 'wakalang' ),
+			'migration_restore_failed'   => __( 'Restore failed: no pre-cutover backup was found.', 'wakalang' ),
+			'default_language_assigned'  => $remaining > 0
 				? sprintf(
 					/* translators: 1: assigned count, 2: skipped count, 3: failed count, 4: count left for a further run. */
 					__( 'Default-language assignment: assigned %1$d, skipped %2$d, failed %3$d. %4$d item(s) remain — run the assignment again to continue.', 'wakalang' ),
@@ -77,12 +81,26 @@ class ToolsNoticeRenderer {
 					$skipped,
 					$failed
 				),
-			'needs_update_resolved'     => sprintf(
+			'needs_update_resolved'      => sprintf(
 				/* translators: 1: resolved count, 2: skipped count. */
 				__( 'Marked %1$d translation(s) as current (%2$d skipped).', 'wakalang' ),
 				$resolved,
 				$skipped
 			),
+			'source_language_backfilled' => $remaining > 0
+				? sprintf(
+					/* translators: 1: updated count, 2: undeterminable count, 3: count left for a further run. */
+					__( 'Source language backfill: updated %1$d, %2$d could not be determined. %3$d item(s) remain — run it again to continue.', 'wakalang' ),
+					$updated,
+					$undeterminable,
+					$remaining
+				)
+				: sprintf(
+					/* translators: 1: updated count, 2: undeterminable count. */
+					__( 'Source language backfill complete: updated %1$d, %2$d could not be determined.', 'wakalang' ),
+					$updated,
+					$undeterminable
+				),
 		);
 
 		if ( ! isset( $messages[ $status ] ) ) {

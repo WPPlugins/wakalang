@@ -8,7 +8,10 @@
 namespace WakaLang\Abilities;
 
 use WakaLang\Application\TranslationDraftService;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Translation\TranslationCandidateFinder;
 use WakaLang\Translation\TranslationLink;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
@@ -56,23 +59,35 @@ class TranslationAbilities {
 	private $languages;
 
 	/**
+	 * Existing-post candidate finder.
+	 *
+	 * @var TranslationCandidateFinder
+	 */
+	private $candidates;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationRepository   $translations Translation links repository.
-	 * @param TranslationResolver     $resolver     Translation target resolver.
-	 * @param TranslationDraftService $drafts       Shared draft-creation logic.
-	 * @param LanguageRepository      $languages    Language registry.
+	 * @param TranslationRepository           $translations Translation links repository.
+	 * @param TranslationResolver             $resolver     Translation target resolver.
+	 * @param TranslationDraftService         $drafts       Shared draft-creation logic.
+	 * @param LanguageRepository              $languages    Language registry.
+	 * @param TranslationCandidateFinder|null $candidates Candidate search service.
 	 */
 	public function __construct(
 		TranslationRepository $translations,
 		TranslationResolver $resolver,
 		TranslationDraftService $drafts,
-		LanguageRepository $languages
+		LanguageRepository $languages,
+		?TranslationCandidateFinder $candidates = null
 	) {
 		$this->translations = $translations;
 		$this->resolver     = $resolver;
 		$this->drafts       = $drafts;
 		$this->languages    = $languages;
+		$this->candidates   = null !== $candidates
+			? $candidates
+			: new TranslationCandidateFinder( $translations, $languages, new TranslatablePostTypes( new Options() ) );
 	}
 
 	/**
@@ -87,6 +102,7 @@ class TranslationAbilities {
 		call_user_func( $register, 'wakalang/unlink-translation', $this->unlink_ability() );
 		call_user_func( $register, 'wakalang/create-translation-draft', $this->create_draft_ability() );
 		call_user_func( $register, 'wakalang/resolve-translation', $this->resolve_ability() );
+		call_user_func( $register, 'wakalang/search-translation-candidates', $this->search_candidates_ability() );
 	}
 
 	/**
@@ -96,6 +112,7 @@ class TranslationAbilities {
 	 */
 	private function list_group_ability() {
 		$translations = $this->translations;
+		$languages    = $this->languages;
 
 		return array(
 			'label'               => __( 'List a translation group', 'wakalang' ),
@@ -106,6 +123,7 @@ class TranslationAbilities {
 			'output_schema'       => array(
 				'type'       => 'object',
 				'properties' => array(
+					'language' => array( 'type' => 'string' ),
 					'group_id' => array( 'type' => 'string' ),
 					'links'    => array(
 						'type'  => 'array',
@@ -116,7 +134,7 @@ class TranslationAbilities {
 					),
 				),
 			),
-			'execute_callback'    => static function ( $input = null ) use ( $translations ) {
+			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages ) {
 				$input       = is_array( $input ) ? $input : array();
 				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
 				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
@@ -124,6 +142,7 @@ class TranslationAbilities {
 				$link = $translations->find_for_object( $object_type, $object_id );
 				if ( null === $link ) {
 					return array(
+						'language' => $languages->default_code(),
 						'group_id' => '',
 						'links'    => array(),
 					);
@@ -135,6 +154,7 @@ class TranslationAbilities {
 				}
 
 				return array(
+					'language' => $link->language_code(),
 					'group_id' => $link->group_id(),
 					'links'    => $links,
 				);
@@ -257,6 +277,90 @@ class TranslationAbilities {
 			'meta'                => array(
 				'show_in_rest' => true,
 				'annotations'  => array( 'readonly' => false ),
+			),
+		);
+	}
+
+	/**
+	 * Definition for `wakalang/search-translation-candidates` (admin-only,
+	 * read-only, not public).
+	 *
+	 * This is the Abilities REST counterpart of the classic editor's AJAX search.
+	 * Both surfaces delegate to the same finder so candidate filtering and the
+	 * group-conflict check cannot drift between editors.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function search_candidates_ability() {
+		$candidates = $this->candidates;
+
+		return array(
+			'label'               => __( 'Search translation candidates', 'wakalang' ),
+			'description'         => __( 'Find existing linked posts that can be added to a translation group.', 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => static function ( $input = null ) {
+				$input  = is_array( $input ) ? $input : array();
+				$exclude = isset( $input['exclude'] ) ? (int) $input['exclude'] : 0;
+
+				return $exclude > 0
+					? current_user_can( 'edit_post', $exclude )
+					: current_user_can( 'edit_posts' );
+			},
+			'input_schema'        => array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'search'           => array( 'type' => 'string' ),
+					'language'         => array( 'type' => 'string' ),
+					'post_type'        => array( 'type' => 'string' ),
+					'status'           => array( 'type' => 'string' ),
+					'exclude'          => array( 'type' => 'integer' ),
+					'current_language' => array( 'type' => 'string' ),
+					'limit'            => array( 'type' => 'integer' ),
+				),
+				'additionalProperties' => false,
+			),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'candidates' => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'id'             => array( 'type' => 'integer' ),
+								'title'          => array( 'type' => 'string' ),
+								'status'         => array( 'type' => 'string' ),
+								'post_type'      => array( 'type' => 'string' ),
+								'url'            => array( 'type' => 'string' ),
+								'language'       => array( 'type' => 'string' ),
+								'language_label' => array( 'type' => 'string' ),
+								'group_id'       => array( 'type' => 'string' ),
+								'conflict'       => array( 'type' => 'boolean' ),
+							),
+						),
+					),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $candidates ) {
+				$input = is_array( $input ) ? $input : array();
+
+				return array(
+					'candidates' => $candidates->search(
+						array(
+							'search'           => isset( $input['search'] ) ? sanitize_text_field( (string) $input['search'] ) : '',
+							'language'         => isset( $input['language'] ) ? sanitize_key( (string) $input['language'] ) : '',
+							'post_type'        => isset( $input['post_type'] ) ? sanitize_key( (string) $input['post_type'] ) : '',
+							'status'           => isset( $input['status'] ) ? sanitize_key( (string) $input['status'] ) : '',
+							'exclude'          => isset( $input['exclude'] ) ? (int) $input['exclude'] : 0,
+							'current_language' => isset( $input['current_language'] ) ? sanitize_key( (string) $input['current_language'] ) : '',
+							'limit'            => isset( $input['limit'] ) ? (int) $input['limit'] : 20,
+						)
+					),
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => true ),
 			),
 		);
 	}
@@ -393,7 +497,7 @@ class TranslationAbilities {
 	/**
 	 * JSON-schema property map for a translation link.
 	 *
-	 * @return array<string,array<string,string>>
+	 * @return array<string,array<string,mixed>>
 	 */
 	private static function link_schema_properties() {
 		return array(
@@ -403,6 +507,8 @@ class TranslationAbilities {
 			'language_code'        => array( 'type' => 'string' ),
 			'source_language_code' => array( 'type' => 'string' ),
 			'translation_status'   => array( 'type' => 'string' ),
+			'post_status'          => array( 'type' => 'string' ),
+			'needs_update'         => array( 'type' => 'boolean' ),
 		);
 	}
 
@@ -413,6 +519,8 @@ class TranslationAbilities {
 	 * @return array<string,mixed>
 	 */
 	private static function link_fields( TranslationLink $link ) {
+		$post = get_post( $link->object_id() );
+
 		return array(
 			'object_type'          => $link->object_type(),
 			'object_subtype'       => (string) $link->object_subtype(),
@@ -420,6 +528,8 @@ class TranslationAbilities {
 			'language_code'        => $link->language_code(),
 			'source_language_code' => (string) $link->source_language_code(),
 			'translation_status'   => $link->translation_status(),
+			'post_status'          => $post ? (string) $post->post_status : '',
+			'needs_update'         => $link->needs_update(),
 		);
 	}
 }

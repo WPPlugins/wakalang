@@ -3524,3 +3524,47 @@ msgstr "ページの head が大きすぎるため解析できませんでした
 #: src/Admin/SeoConsistencyScanController.php:177
 msgid "The page head was empty."
 msgstr "ページの head が空でした。"
+
+#: src/Abilities/TranslationAbilities.php:298
+msgid "Search translation candidates"
+msgstr "翻訳候補を検索"
+
+#: src/Abilities/TranslationAbilities.php:299
+msgid "Find existing linked posts that can be added to a translation group."
+msgstr "翻訳グループに追加できる、既存のリンク済み投稿を検索します。"
+
+#: assets/editor/translation-sidebar/src/index.js:23
+msgid "Not translated"
+msgstr "未翻訳"
+
+#: assets/editor/translation-sidebar/src/index.js:371
+msgid "Apply language"
+msgstr "言語を適用"
+
+#: assets/editor/translation-sidebar/src/index.js:377
+msgid "Translation group"
+msgstr "翻訳グループ"
+
+#: assets/editor/translation-sidebar/src/index.js:380
+msgid "Not linked"
+msgstr "未リンク"
+
+#: assets/editor/translation-sidebar/src/index.js:428
+msgid "Create draft"
+msgstr "下書きを作成"
+
+#: assets/editor/translation-sidebar/src/index.js:412
+msgid "Open"
+msgstr "開く"
+
+#: assets/editor/translation-sidebar/src/index.js:535
+msgid "Selected:"
+msgstr "選択中:"
+
+#: assets/editor/translation-sidebar/src/index.js:544
+msgid "The selected language already has a different post in that group."
+msgstr "選択した言語のスロットは同じグループ内の別の投稿が既に使用しています。"
+
+#: assets/editor/translation-sidebar/src/index.js:558
+msgid "Link translation"
+msgstr "翻訳をリンク"

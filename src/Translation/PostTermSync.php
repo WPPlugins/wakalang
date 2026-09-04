@@ -351,7 +351,12 @@ class PostTermSync {
 			(int) $post_id,
 			(string) $taxonomy,
 			array(
-				'fields' => 'ids',
+				'fields'          => 'ids',
+				// This is an internal assignment read, not a picker query. The
+				// CategoryPickerFilter hides non-main terms from REST/editor
+				// selectors; applying that filter here would make an Ability-created
+				// draft lose the source term before it can be mapped.
+				'suppress_filter' => true,
 			)
 		);
 
