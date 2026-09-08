@@ -109,7 +109,7 @@ class TranslationUrlFilter {
 		add_filter( 'wakalang_translate_post_url', array( $this, 'filter_translate_post_url' ), 10, 3 );
 		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 4 );
 		add_filter( 'wakalang_localized_term_url', array( $this, 'filter_localized_term_url' ), 10, 4 );
-		add_filter( 'the_posts', array( $this, 'prime_main_loop_posts' ), 10, 2 );
+		add_filter( 'the_posts', array( $this, 'prime_query_posts' ), 10, 2 );
 		add_filter( 'the_posts', array( $this, 'prime_nav_menu_item_links' ), 10, 2 );
 	}
 
@@ -178,14 +178,14 @@ class TranslationUrlFilter {
 	}
 
 	/**
-	 * Batch-prime translation links for the front-end main loop.
+	 * Batch-prime translation links for a front-end post query.
 	 *
 	 * @param mixed $posts Query result posts.
 	 * @param mixed $query Query that produced the posts.
 	 * @return mixed
 	 */
-	public function prime_main_loop_posts( $posts, $query ) {
-		if ( ! is_array( $posts ) || empty( $posts ) || ( function_exists( 'is_admin' ) && is_admin() ) || ! $this->is_main_query( $query ) || ! $this->resolver_has_translations() ) {
+	public function prime_query_posts( $posts, $query ) {
+		if ( ! is_array( $posts ) || empty( $posts ) || ( function_exists( 'is_admin' ) && is_admin() ) || $this->is_nav_menu_item_query( $query ) || ! $this->resolver_has_translations() ) {
 			return $posts;
 		}
 
@@ -351,17 +351,6 @@ class TranslationUrlFilter {
 	 */
 	private function resolver_has_translations() {
 		return $this->resolver->has_translations();
-	}
-
-	/**
-	 * Whether this is the main query. A missing method is treated as false so a
-	 * non-WP query double cannot accidentally prime a secondary query.
-	 *
-	 * @param mixed $query Query object.
-	 * @return bool
-	 */
-	private function is_main_query( $query ) {
-		return is_object( $query ) && method_exists( $query, 'is_main_query' ) && $query->is_main_query();
 	}
 
 	/**

@@ -1,4 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
+import { cloneBlock, parse } from '@wordpress/blocks';
 import { PluginDocumentSettingPanel } from '@wordpress/edit-post';
 import {
 	Button,
@@ -6,12 +7,19 @@ import {
 	Notice,
 	SelectControl,
 	Spinner,
+	TabPanel,
 	TextControl,
 } from '@wordpress/components';
-import { useSelect } from '@wordpress/data';
-import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
+import { useDispatch, useSelect } from '@wordpress/data';
+import {
+	RawHTML,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from '@wordpress/element';
 import { registerPlugin } from '@wordpress/plugins';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
 const config = window.wakalangTranslationSidebarSettings || {};
@@ -95,6 +103,224 @@ function linkStatus( link ) {
 }
 
 /**
+ * Find the default-language member that is the source for the current post.
+ *
+ * @param {Object} group           Translation group response.
+ * @param {number} postId          Current editor post id.
+ * @param {string} defaultLanguage Site default language.
+ * @return {Object|null} Source link, or null when this is not a translation.
+ */
+function sourceMember( group, postId, defaultLanguage ) {
+	const links = Array.isArray( group.links ) ? group.links : [];
+	return (
+		links.find(
+			( link ) =>
+				link.language_code === defaultLanguage &&
+				Number( link.object_id ) !== Number( postId )
+		) || null
+	);
+}
+
+/**
+ * Collect heading blocks from a parsed block tree in document order.
+ *
+ * @param {Array<Object>} blocks   Parsed blocks.
+ * @param {Array<Object>} headings Heading accumulator.
+ * @return {Array<Object>} Heading blocks.
+ */
+function collectHeadings( blocks, headings = [] ) {
+	( Array.isArray( blocks ) ? blocks : [] ).forEach( ( block ) => {
+		if ( block && 'core/heading' === block.name ) {
+			headings.push( block );
+		}
+		if ( block && Array.isArray( block.innerBlocks ) ) {
+			collectHeadings( block.innerBlocks, headings );
+		}
+	} );
+
+	return headings;
+}
+
+/**
+ * Parse one serialized source block and clone it for insertion into the editor.
+ *
+ * @param {string} serialized Serialized block markup.
+ * @return {Array<Object>} Fresh blocks with new client ids.
+ */
+function cloneSerializedBlocks( serialized ) {
+	return parse( serialized ).map( ( block ) => cloneBlock( block ) );
+}
+
+/**
+ * Whether a diff contains a segment that should be shown to the translator.
+ *
+ * @param {Array<Object>} segments Diff segments.
+ * @return {boolean} True when at least one segment changed.
+ */
+function hasChangedSegments( segments ) {
+	return (
+		Array.isArray( segments ) &&
+		segments.some(
+			( segment ) => segment && 'unchanged' !== segment.status
+		)
+	);
+}
+
+/**
+ * Read-only source block panel.
+ *
+ * @param {Object}   props            Panel props.
+ * @param {Object}   props.source     Source ability response.
+ * @param {Function} props.onCopy     Copy callback.
+ * @param {Function} props.onHeadings Heading-structure callback.
+ * @param {boolean}  props.busy       Whether an insertion is in progress.
+ * @return {JSX.Element} Source panel.
+ */
+function SourcePanel( { source, onCopy, onHeadings, busy } ) {
+	const blocks = Array.isArray( source.blocks ) ? source.blocks : [];
+	const diff =
+		source.diff && 'object' === typeof source.diff ? source.diff : null;
+	const changedContent =
+		diff && hasChangedSegments( diff.content )
+			? diff.content.filter(
+					( segment ) => segment && 'unchanged' !== segment.status
+			  )
+			: [];
+	const changedTitle =
+		diff && hasChangedSegments( diff.title )
+			? diff.title.filter(
+					( segment ) => segment && 'unchanged' !== segment.status
+			  )
+			: [];
+	const headings = blocks.reduce( ( result, block ) => {
+		if ( ! block || ! block.serialized ) {
+			return result;
+		}
+		return collectHeadings( parse( block.serialized ), result );
+	}, [] );
+
+	return (
+		<div
+			className="wakalang-translation-sidebar__source"
+			data-wakalang-source-panel
+		>
+			<p className="description">
+				{ __(
+					'Read-only source content. Copy only the blocks you need into the translation.',
+					'wakalang'
+				) }
+			</p>
+			{ source.title && (
+				<div className="wakalang-translation-sidebar__source-title">
+					<strong>{ __( 'Source title', 'wakalang' ) }</strong>
+					<p>{ source.title }</p>
+				</div>
+			) }
+
+			{ ( changedTitle.length > 0 || changedContent.length > 0 ) && (
+				<div
+					className="wakalang-translation-sidebar__source-diff"
+					data-wakalang-source-diff
+				>
+					<strong>
+						{ __( 'Changed source blocks', 'wakalang' ) }
+					</strong>
+					{ changedTitle.length > 0 && (
+						<div className="wakalang-translation-sidebar__source-diff-title">
+							<strong>
+								{ __( 'Title changed.', 'wakalang' ) }
+							</strong>
+							{ changedTitle.map( ( segment, index ) => (
+								<div
+									className="wakalang-translation-sidebar__source-diff-item"
+									key={ `title-${ segment.status }-${ index }` }
+								>
+									{ segment.before && (
+										<del>{ segment.before }</del>
+									) }
+									{ segment.before && segment.after && (
+										<br />
+									) }
+									{ segment.after && (
+										<ins>{ segment.after }</ins>
+									) }
+								</div>
+							) ) }
+						</div>
+					) }
+					{ changedContent.map( ( segment, index ) => (
+						<div
+							className={ `wakalang-translation-sidebar__source-diff-item wakalang-translation-sidebar__source-diff-item--${ segment.status }` }
+							key={ `${ segment.status }-${ index }` }
+						>
+							{ segment.before && <del>{ segment.before }</del> }
+							{ segment.before && segment.after && <br /> }
+							{ segment.after && <ins>{ segment.after }</ins> }
+						</div>
+					) ) }
+				</div>
+			) }
+
+			{ headings.length > 0 && (
+				<Button
+					variant="secondary"
+					onClick={ onHeadings }
+					disabled={ busy }
+				>
+					{ __( 'Insert heading structure', 'wakalang' ) }
+				</Button>
+			) }
+
+			{ blocks.length > 0 ? (
+				<ul className="wakalang-translation-sidebar__source-blocks">
+					{ blocks.map( ( block, index ) => (
+						<li
+							key={ `${ block.name || 'freeform' }-${ index }` }
+							data-wakalang-source-block={ index }
+						>
+							<div className="wakalang-translation-sidebar__source-block-header">
+								<strong>
+									{ block.name ||
+										__( 'Freeform content', 'wakalang' ) }
+								</strong>
+								<Button
+									variant="link"
+									onClick={ () => onCopy( block.serialized ) }
+									disabled={ busy || ! block.serialized }
+									aria-label={ sprintf(
+										/* translators: %d: One-based source block position. */
+										__( 'Copy block %d', 'wakalang' ),
+										index + 1
+									) }
+								>
+									{ __( 'Copy block', 'wakalang' ) }
+								</Button>
+							</div>
+							<div className="wakalang-translation-sidebar__source-block-content">
+								{ block.html ? (
+									<RawHTML>{ block.html }</RawHTML>
+								) : (
+									<p className="description">
+										{ __(
+											'This block has no previewable HTML.',
+											'wakalang'
+										) }
+									</p>
+								) }
+							</div>
+						</li>
+					) ) }
+				</ul>
+			) : (
+				<p className="description">
+					{ __( 'The source has no readable blocks.', 'wakalang' ) }
+				</p>
+			) }
+		</div>
+	);
+}
+
+/**
  * The Gutenberg translation panel.
  *
  * @param {{postId:number}} props Panel props.
@@ -121,6 +347,8 @@ function TranslationSidebar( { postId } ) {
 	const [ candidates, setCandidates ] = useState( [] );
 	const [ selectedCandidate, setSelectedCandidate ] = useState( null );
 	const [ searching, setSearching ] = useState( false );
+	const [ source, setSource ] = useState( null );
+	const { insertBlocks } = useDispatch( 'core/block-editor' );
 
 	const refresh = useCallback( async () => {
 		setLoading( true );
@@ -171,6 +399,51 @@ function TranslationSidebar( { postId } ) {
 		);
 		return links;
 	}, [ group.links ] );
+
+	const sourceLink = useMemo(
+		() => sourceMember( group, postId, defaultLanguage ),
+		[ defaultLanguage, group, postId ]
+	);
+	const sourcePostId = sourceLink ? Number( sourceLink.object_id ) : 0;
+	const sourceKey = sourceLink
+		? `${ sourcePostId }-${ sourceLink.needs_update ? 'stale' : 'current' }`
+		: '';
+
+	useEffect( () => {
+		let cancelled = false;
+		setSource( null );
+
+		if ( ! sourceKey ) {
+			return undefined;
+		}
+
+		runAbility( 'wakalang/get-source-post', {
+			object_type: 'post',
+			object_id: postId,
+		} )
+			.then( ( result ) => {
+				if (
+					! cancelled &&
+					result &&
+					result.found &&
+					Number( result.source_id ) === sourcePostId
+				) {
+					setSource( result );
+				}
+			} )
+			.catch( () => {
+				// A 403 is expected when the translator cannot edit the source. Hide
+				// the tab instead of revealing either the source or the reason it is
+				// unavailable; the server remains the authorization boundary.
+				if ( ! cancelled ) {
+					setSource( null );
+				}
+			} );
+
+		return () => {
+			cancelled = true;
+		};
+	}, [ postId, sourceKey, sourcePostId ] );
 
 	const languageOptions = languages.map( ( language ) => ( {
 		label: language.label,
@@ -332,6 +605,258 @@ function TranslationSidebar( { postId } ) {
 		} );
 	};
 
+	const copySourceBlock = useCallback(
+		( serialized ) => {
+			if ( ! serialized ) {
+				return;
+			}
+
+			const blocks = cloneSerializedBlocks( serialized );
+			if ( blocks.length > 0 ) {
+				insertBlocks( blocks );
+			}
+		},
+		[ insertBlocks ]
+	);
+
+	const insertHeadingStructure = useCallback( () => {
+		if ( ! source || ! Array.isArray( source.blocks ) ) {
+			return;
+		}
+
+		const headings = [];
+		source.blocks.forEach( ( block ) => {
+			if ( block && block.serialized ) {
+				collectHeadings( parse( block.serialized ), headings );
+			}
+		} );
+
+		if ( headings.length > 0 ) {
+			insertBlocks( headings.map( ( block ) => cloneBlock( block ) ) );
+		}
+	}, [ insertBlocks, source ] );
+
+	const translationPanel = loading ? (
+		<Spinner />
+	) : (
+		<>
+			<SelectControl
+				id="wakalang-language"
+				label={ __( 'Language', 'wakalang' ) }
+				value={ currentLanguage }
+				options={ languageOptions }
+				onChange={ changeLanguage }
+				disabled={ !! busy }
+			/>
+			{ currentLanguage &&
+				( ! group.group_id || currentLanguage !== group.language ) && (
+					<Button
+						variant="secondary"
+						onClick={ applyLanguage }
+						disabled={ !! busy }
+					>
+						{ __( 'Apply language', 'wakalang' ) }
+					</Button>
+				) }
+
+			<p className="description">
+				<strong>{ __( 'Translation group', 'wakalang' ) }</strong>
+				{ ': ' }
+				{ group.group_id || __( 'Not linked', 'wakalang' ) }
+			</p>
+
+			<ul className="wakalang-translation-sidebar__languages">
+				{ languages.map( ( language ) => {
+					const link = linksByLanguage[ language.code ];
+					const status = linkStatus( link );
+
+					return (
+						<li
+							key={ language.code }
+							data-wakalang-translation-language={ language.code }
+						>
+							<strong>{ language.label }</strong>
+							{ ': ' }
+							<span
+								className={ `wakalang-translation-sidebar__status wakalang-translation-sidebar__status--${ status }` }
+							>
+								{ STATUS_LABELS[ status ] }
+							</span>
+							{ link && link.object_id !== postId && (
+								<Button
+									variant="link"
+									onClick={ () =>
+										openTranslation( language.code )
+									}
+									disabled={ !! busy }
+								>
+									{ __( 'Open', 'wakalang' ) }
+								</Button>
+							) }
+							{ ! link && language.code !== group.language && (
+								<Button
+									variant="secondary"
+									onClick={ () =>
+										createDraft( language.code )
+									}
+									disabled={ !! busy }
+								>
+									{ __( 'Create draft', 'wakalang' ) }
+								</Button>
+							) }
+						</li>
+					);
+				} ) }
+			</ul>
+
+			{ group.group_id && (
+				<Button
+					variant="link"
+					isDestructive
+					onClick={ unlink }
+					disabled={ !! busy }
+				>
+					{ __( 'Unlink from translation group', 'wakalang' ) }
+				</Button>
+			) }
+
+			<div className="wakalang-translation-sidebar__search">
+				<TextControl
+					id="wakalang-translation-search-input"
+					label={ __( 'Link an existing translation', 'wakalang' ) }
+					value={ search }
+					onChange={ setSearch }
+					placeholder={ __(
+						'Search by title or post ID…',
+						'wakalang'
+					) }
+					autocomplete="off"
+				/>
+				<div className="wakalang-translation-sidebar__filters">
+					<SelectControl
+						id="wakalang-translation-search-language"
+						label={ __( 'Filter by language', 'wakalang' ) }
+						value={ searchLanguage }
+						options={ searchLanguageOptions }
+						onChange={ setSearchLanguage }
+					/>
+					<SelectControl
+						id="wakalang-translation-search-status-filter"
+						label={ __( 'Filter by status', 'wakalang' ) }
+						value={ searchStatus }
+						options={ SEARCH_STATUSES }
+						onChange={ setSearchStatus }
+					/>
+				</div>
+
+				{ searching && <Spinner /> }
+				{ ! searching && search.trim() && ! candidates.length && (
+					<p className="description">
+						{ __( 'No matching posts found.', 'wakalang' ) }
+					</p>
+				) }
+				<ul className="wakalang-translation-search__results">
+					{ candidates.map( ( candidate ) => (
+						<li key={ candidate.id }>
+							<Button
+								className="wakalang-translation-search__result"
+								variant="link"
+								onClick={ () =>
+									setSelectedCandidate( candidate )
+								}
+							>
+								{ candidate.title || `#${ candidate.id }` }
+								{ ' · ' }
+								{ candidate.language_label }
+								{ ' · ' }
+								{ candidate.status }
+							</Button>
+						</li>
+					) ) }
+				</ul>
+
+				{ selectedCandidate && (
+					<div className="wakalang-translation-search__selected">
+						<Notice
+							status={
+								selectedCandidate.conflict ? 'warning' : 'info'
+							}
+							isDismissible={ false }
+						>
+							<p>
+								{ __( 'Selected:', 'wakalang' ) }{ ' ' }
+								<strong>
+									{ selectedCandidate.title ||
+										`#${ selectedCandidate.id }` }
+								</strong>
+							</p>
+							{ selectedCandidate.conflict && (
+								<p>
+									{ __(
+										'The selected language already has a different post in that group.',
+										'wakalang'
+									) }
+								</p>
+							) }
+							<Button
+								variant="secondary"
+								onClick={ linkCandidate }
+								disabled={
+									!! busy || !! selectedCandidate.conflict
+								}
+							>
+								{ __( 'Link translation', 'wakalang' ) }
+							</Button>{ ' ' }
+							<Button
+								variant="link"
+								onClick={ () => setSelectedCandidate( null ) }
+								disabled={ !! busy }
+							>
+								{ __( 'Clear selection', 'wakalang' ) }
+							</Button>
+						</Notice>
+					</div>
+				) }
+			</div>
+
+			<Slot
+				postId={ postId }
+				groupId={ group.group_id }
+				currentLanguage={ currentLanguage }
+			/>
+		</>
+	);
+
+	const panel = source ? (
+		<TabPanel
+			className="wakalang-translation-sidebar__tabs"
+			activeClass="is-active"
+			initialTabName="translations"
+			tabs={ [
+				{
+					name: 'translations',
+					title: __( 'Translations', 'wakalang' ),
+				},
+				{ name: 'source', title: __( 'Source', 'wakalang' ) },
+			] }
+		>
+			{ ( tab ) =>
+				'source' === tab.name ? (
+					<SourcePanel
+						source={ source }
+						onCopy={ copySourceBlock }
+						onHeadings={ insertHeadingStructure }
+						busy={ !! busy }
+					/>
+				) : (
+					translationPanel
+				)
+			}
+		</TabPanel>
+	) : (
+		translationPanel
+	);
+
 	return (
 		<PluginDocumentSettingPanel
 			name="wakalang-translation-sidebar"
@@ -347,242 +872,7 @@ function TranslationSidebar( { postId } ) {
 						{ error }
 					</Notice>
 				) }
-
-				{ loading ? (
-					<Spinner />
-				) : (
-					<>
-						<SelectControl
-							id="wakalang-language"
-							label={ __( 'Language', 'wakalang' ) }
-							value={ currentLanguage }
-							options={ languageOptions }
-							onChange={ changeLanguage }
-							disabled={ !! busy }
-						/>
-						{ currentLanguage &&
-							( ! group.group_id ||
-								currentLanguage !== group.language ) && (
-								<Button
-									variant="secondary"
-									onClick={ applyLanguage }
-									disabled={ !! busy }
-								>
-									{ __( 'Apply language', 'wakalang' ) }
-								</Button>
-							) }
-
-						<p className="description">
-							<strong>
-								{ __( 'Translation group', 'wakalang' ) }
-							</strong>
-							{ ': ' }
-							{ group.group_id || __( 'Not linked', 'wakalang' ) }
-						</p>
-
-						<ul className="wakalang-translation-sidebar__languages">
-							{ languages.map( ( language ) => {
-								const link = linksByLanguage[ language.code ];
-								const status = linkStatus( link );
-
-								return (
-									<li
-										key={ language.code }
-										data-wakalang-translation-language={
-											language.code
-										}
-									>
-										<strong>{ language.label }</strong>
-										{ ': ' }
-										<span
-											className={ `wakalang-translation-sidebar__status wakalang-translation-sidebar__status--${ status }` }
-										>
-											{ STATUS_LABELS[ status ] }
-										</span>
-										{ link && link.object_id !== postId && (
-											<Button
-												variant="link"
-												onClick={ () =>
-													openTranslation(
-														language.code
-													)
-												}
-												disabled={ !! busy }
-											>
-												{ __( 'Open', 'wakalang' ) }
-											</Button>
-										) }
-										{ ! link &&
-											language.code !==
-												group.language && (
-												<Button
-													variant="secondary"
-													onClick={ () =>
-														createDraft(
-															language.code
-														)
-													}
-													disabled={ !! busy }
-												>
-													{ __(
-														'Create draft',
-														'wakalang'
-													) }
-												</Button>
-											) }
-									</li>
-								);
-							} ) }
-						</ul>
-
-						{ group.group_id && (
-							<Button
-								variant="link"
-								isDestructive
-								onClick={ unlink }
-								disabled={ !! busy }
-							>
-								{ __(
-									'Unlink from translation group',
-									'wakalang'
-								) }
-							</Button>
-						) }
-
-						<div className="wakalang-translation-sidebar__search">
-							<TextControl
-								id="wakalang-translation-search-input"
-								label={ __(
-									'Link an existing translation',
-									'wakalang'
-								) }
-								value={ search }
-								onChange={ setSearch }
-								placeholder={ __(
-									'Search by title or post ID…',
-									'wakalang'
-								) }
-								autocomplete="off"
-							/>
-							<div className="wakalang-translation-sidebar__filters">
-								<SelectControl
-									id="wakalang-translation-search-language"
-									label={ __(
-										'Filter by language',
-										'wakalang'
-									) }
-									value={ searchLanguage }
-									options={ searchLanguageOptions }
-									onChange={ setSearchLanguage }
-								/>
-								<SelectControl
-									id="wakalang-translation-search-status-filter"
-									label={ __(
-										'Filter by status',
-										'wakalang'
-									) }
-									value={ searchStatus }
-									options={ SEARCH_STATUSES }
-									onChange={ setSearchStatus }
-								/>
-							</div>
-
-							{ searching && <Spinner /> }
-							{ ! searching &&
-								search.trim() &&
-								! candidates.length && (
-									<p className="description">
-										{ __(
-											'No matching posts found.',
-											'wakalang'
-										) }
-									</p>
-								) }
-							<ul className="wakalang-translation-search__results">
-								{ candidates.map( ( candidate ) => (
-									<li key={ candidate.id }>
-										<Button
-											className="wakalang-translation-search__result"
-											variant="link"
-											onClick={ () =>
-												setSelectedCandidate(
-													candidate
-												)
-											}
-										>
-											{ candidate.title ||
-												`#${ candidate.id }` }
-											{ ' · ' }
-											{ candidate.language_label }
-											{ ' · ' }
-											{ candidate.status }
-										</Button>
-									</li>
-								) ) }
-							</ul>
-
-							{ selectedCandidate && (
-								<div className="wakalang-translation-search__selected">
-									<Notice
-										status={
-											selectedCandidate.conflict
-												? 'warning'
-												: 'info'
-										}
-										isDismissible={ false }
-									>
-										<p>
-											{ __( 'Selected:', 'wakalang' ) }{ ' ' }
-											<strong>
-												{ selectedCandidate.title ||
-													`#${ selectedCandidate.id }` }
-											</strong>
-										</p>
-										{ selectedCandidate.conflict && (
-											<p>
-												{ __(
-													'The selected language already has a different post in that group.',
-													'wakalang'
-												) }
-											</p>
-										) }
-										<Button
-											variant="secondary"
-											onClick={ linkCandidate }
-											disabled={
-												!! busy ||
-												!! selectedCandidate.conflict
-											}
-										>
-											{ __(
-												'Link translation',
-												'wakalang'
-											) }
-										</Button>{ ' ' }
-										<Button
-											variant="link"
-											onClick={ () =>
-												setSelectedCandidate( null )
-											}
-											disabled={ !! busy }
-										>
-											{ __(
-												'Clear selection',
-												'wakalang'
-											) }
-										</Button>
-									</Notice>
-								</div>
-							) }
-						</div>
-
-						<Slot
-							postId={ postId }
-							groupId={ group.group_id }
-							currentLanguage={ currentLanguage }
-						/>
-					</>
-				) }
+				{ panel }
 			</div>
 		</PluginDocumentSettingPanel>
 	);

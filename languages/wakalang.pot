@@ -227,6 +227,14 @@ msgstr ""
 msgid "Resolve an object's translation in a target language to its post id and URL."
 msgstr ""
 
+#: src/Abilities/TranslationAbilities.php:536
+msgid "Get the editable source post"
+msgstr ""
+
+#: src/Abilities/TranslationAbilities.php:537
+msgid "Read the default-language source post and its available change diff for an editable translation."
+msgstr ""
+
 #: src/Admin/AdminHeader.php:43
 #: src/Admin/LanguagesPage.php:72
 #: src/Admin/LanguagesPage.php:73
@@ -3071,4 +3079,49 @@ msgstr ""
 
 #: assets/editor/translation-sidebar/src/index.js:558
 msgid "Link translation"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:209
+msgid "Read-only source content. Copy only the blocks you need into the translation."
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:215
+msgid "Source title"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:226
+msgid "Changed source blocks"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:231
+msgid "Title changed."
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:292
+#, php-format
+msgid "Copy block %d"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:296
+msgid "Copy block"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:305
+msgid "This block has no previewable HTML."
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:284
+msgid "Freeform content"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:316
+msgid "The source has no readable blocks."
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:270
+msgid "Insert heading structure"
+msgstr ""
+
+#: assets/editor/translation-sidebar/src/index.js:840
+msgid "Source"
 msgstr ""

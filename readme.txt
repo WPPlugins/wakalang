@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.21
+Stable tag: 0.6.22
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -143,6 +143,12 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.6.22 =
+* Add Pro translation QA rules for HTML balance, link targets, cross-chunk terminology, Japanese register, and repeated sentences, plus a filterable site QA report, CSV export, and Site Health metrics.
+* Add Translation Hub AI selection, estimate, and explicit enqueue actions, including review-only bulk SEO and slug candidates across the Hub, WP-CLI, and Abilities API.
+* Add a bilingual, saved-response Pro sales demo for structure protection, glossary correction, human review, and incremental translation (Issue #766).
+* Reduce front-end query overhead without a persistent object cache by priming a generation-guarded translation target map and avoiding duplicate URL reverse lookups.
+
 = 0.6.21 =
 * Backfill source_language_code and record AI-reviewed status.
 * Add Gutenberg translation sidebar.
@@ -234,8 +240,4 @@ Maintenance update for the plugin details link.
 = 0.3.0 =
 * Declarative content schema: extensions can now declare, per post meta key and block attribute, whether a value should be copied, translated manually, or ignored when a translation draft is created — through the `wakalang_content_schema` filter or a theme's `wpml-config.xml`. Unknown or unsafe declarations are ignored and reported, secret/authentication meta is never copied, and with nothing declared the existing draft behavior is unchanged. See docs/HOOKS.md.
 * hreflang `x-default` now auto-derives from the current page's default-language URL when `x_default_url` is left empty and `enable_x_default` is on. Sites that explicitly set `x_default_url` keep the previous fixed-URL behavior.
-
-= 0.2.6 =
-* Block themes: assign a different navigation per language for each navigation your site uses. Header and footer (or any separate Navigation blocks) can now each be mapped independently — on a non-default-language page the navigation you chose for that language is shown in its place. Configure it under WakaLang → Settings → Navigation menus, where each navigation your site references appears as its own row; the default language keeps the original.
-* Optionally scope secondary post listings to the current language. When enabled under WakaLang → Settings, Recent Posts widgets, Latest Posts blocks and other secondary queries on a language page (e.g. /en/) show only that language's posts, matching the main archive. Off by default; a theme can keep a specific query showing every language with the `wakalang_filter_secondary_queries` filter.
 

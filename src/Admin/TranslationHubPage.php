@@ -317,7 +317,7 @@ class TranslationHubPage {
 				<?php $this->render_filter_state_fields( $filters ); ?>
 				<?php $this->render_table( $result, $filters ); ?>
 				<?php if ( ! empty( $result['rows'] ) ) : ?>
-					<?php submit_button( __( 'Create translations for selected', 'wakalang' ), 'primary', self::BULK_CREATE_FIELD, false ); ?>
+					<?php $this->render_bulk_actions(); ?>
 				<?php endif; ?>
 			</form>
 			<?php $this->render_pagination( $result, $filters ); ?>
@@ -545,23 +545,155 @@ class TranslationHubPage {
 			<span class="wakalang-hub-status wakalang-hub-status--origin-<?php echo esc_attr( sanitize_html_class( (string) $cell['translation_status'] ) ); ?>"><?php echo esc_html( $origin ); ?></span>
 		<?php endif; ?>
 		<div class="wakalang-hub-cell-actions">
-			<?php if ( ! empty( $cell['post_id'] ) ) : ?>
-				<a href="<?php echo esc_url( get_edit_post_link( (int) $cell['post_id'], 'url' ) ); ?>"><?php esc_html_e( 'Edit', 'wakalang' ); ?></a>
-				<?php $permalink = 'published' === $cell['status'] ? get_permalink( (int) $cell['post_id'] ) : false; ?>
-				<?php if ( $permalink ) : ?>
-					| <a href="<?php echo esc_url( $permalink ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View', 'wakalang' ); ?></a>
-				<?php endif; ?>
-			<?php elseif ( 'untranslated' === $cell['status'] ) : ?>
-				<?php if ( $can_edit_anchor ) : ?>
-					<label class="wakalang-hub-select">
-						<input type="checkbox" name="<?php echo esc_attr( self::SELECTION_FIELD ); ?>[]" value="<?php echo esc_attr( $anchor_id . ':' . $cell['language'] ); ?>" />
-						<?php esc_html_e( 'Select', 'wakalang' ); ?>
-					</label>
-				<?php endif; ?>
-				<a href="<?php echo esc_url( PostTranslationMetaBox::create_translation_url( $anchor_id, (string) $cell['language'] ) ); ?>" class="button button-small"><?php esc_html_e( 'Create translation', 'wakalang' ); ?></a>
-			<?php endif; ?>
+			<?php $this->render_action_descriptors( $this->cell_actions( $cell, $anchor_id, $can_edit_anchor ) ); ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Build the Free action descriptors for one cell and let add-ons append
+	 * their own controls without echoing raw markup (Issue #730).
+	 *
+	 * @param array<string,mixed> $cell            Cell data.
+	 * @param int                 $anchor_id       Default-language anchor id.
+	 * @param bool                $can_edit_anchor Whether the current user may edit the anchor.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function cell_actions( array $cell, $anchor_id, $can_edit_anchor ) {
+		$actions = array();
+
+		if ( ! empty( $cell['post_id'] ) ) {
+			$actions[] = array(
+				'type'  => 'link',
+				'label' => __( 'Edit', 'wakalang' ),
+				'url'   => (string) get_edit_post_link( (int) $cell['post_id'], 'url' ),
+			);
+
+			$permalink = 'published' === $cell['status'] ? get_permalink( (int) $cell['post_id'] ) : false;
+			if ( $permalink ) {
+				$actions[] = array(
+					'type'   => 'link',
+					'label'  => __( 'View', 'wakalang' ),
+					'url'    => (string) $permalink,
+					'target' => '_blank',
+				);
+			}
+		} elseif ( 'untranslated' === $cell['status'] ) {
+			if ( $can_edit_anchor ) {
+				$actions[] = array(
+					'type'  => 'checkbox',
+					'label' => __( 'Select', 'wakalang' ),
+					'name'  => self::SELECTION_FIELD . '[]',
+					'value' => $anchor_id . ':' . $cell['language'],
+					'class' => 'wakalang-hub-select',
+				);
+			}
+
+			$actions[] = array(
+				'type'  => 'link',
+				'label' => __( 'Create translation', 'wakalang' ),
+				'url'   => PostTranslationMetaBox::create_translation_url( $anchor_id, (string) $cell['language'] ),
+				'class' => 'button button-small',
+			);
+		}
+
+		/**
+		 * Filters the safely rendered action descriptors for one Translation Hub cell.
+		 *
+		 * @since 0.6.22
+		 *
+		 * @param array<int,array<string,mixed>> $actions   Free action descriptors.
+		 * @param array<string,mixed>            $cell      Cell data.
+		 * @param int                            $anchor_id Default-language anchor post id.
+		 */
+		return (array) apply_filters( 'wakalang_translation_hub_cell_actions', $actions, $cell, (int) $anchor_id );
+	}
+
+	/**
+	 * Render the Translation Hub bulk toolbar through the public descriptor
+	 * filter. With no add-on this is exactly the historical Free submit button.
+	 *
+	 * @return void
+	 */
+	private function render_bulk_actions() {
+		$actions = array(
+			array(
+				'type'  => 'button',
+				'label' => __( 'Create translations for selected', 'wakalang' ),
+				'name'  => self::BULK_CREATE_FIELD,
+				'value' => '1',
+				'class' => 'button button-primary',
+			),
+		);
+
+		/**
+		 * Filters the safely rendered controls below the Translation Hub matrix.
+		 *
+		 * @since 0.6.22
+		 *
+		 * @param array<int,array<string,mixed>> $actions Free bulk controls.
+		 */
+		$actions = (array) apply_filters( 'wakalang_translation_hub_bulk_actions', $actions );
+
+		// Keep this wrapper margin-neutral. The original Free control used
+		// submit_button( ..., false ), so introducing a core-styled <p> here would
+		// move the button down by the default wp-admin submit margin.
+		echo '<div class="wakalang-hub-bulk-actions">';
+		$this->render_action_descriptors( $actions );
+		echo '</div>';
+	}
+
+	/**
+	 * Render allow-listed link/button/checkbox descriptors. Add-ons supply data,
+	 * while Free owns escaping and markup so this public seam cannot inject raw HTML.
+	 *
+	 * @param array<int,mixed> $actions Action descriptors (validated per element).
+	 * @return void
+	 */
+	private function render_action_descriptors( array $actions ) {
+		$previous_type = '';
+
+		foreach ( $actions as $action ) {
+			if ( ! is_array( $action ) || empty( $action['type'] ) || empty( $action['label'] ) ) {
+				continue;
+			}
+
+			$type  = sanitize_key( (string) $action['type'] );
+			$label = (string) $action['label'];
+			$class = isset( $action['class'] ) ? (string) $action['class'] : '';
+
+			if ( 'link' === $type && ! empty( $action['url'] ) ) {
+				if ( 'link' === $previous_type ) {
+					echo ' | ';
+				} elseif ( '' !== $previous_type ) {
+					echo ' ';
+				}
+
+				$target = isset( $action['target'] ) && '_blank' === $action['target'] ? ' target="_blank" rel="noopener noreferrer"' : '';
+				printf( '<a href="%1$s" class="%2$s"%3$s>%4$s</a>', esc_url( (string) $action['url'] ), esc_attr( $class ), $target, esc_html( $label ) );
+				$previous_type = $type;
+				continue;
+			}
+
+			if ( 'button' === $type && ! empty( $action['name'] ) ) {
+				if ( '' !== $previous_type ) {
+					echo ' ';
+				}
+
+				printf( '<button type="submit" name="%1$s" value="%2$s" class="%3$s">%4$s</button>', esc_attr( (string) $action['name'] ), esc_attr( isset( $action['value'] ) ? (string) $action['value'] : '1' ), esc_attr( $class ), esc_html( $label ) );
+				$previous_type = $type;
+				continue;
+			}
+
+			if ( 'checkbox' === $type && ! empty( $action['name'] ) ) {
+				if ( '' !== $previous_type ) {
+					echo ' ';
+				}
+
+				printf( '<label class="%1$s"><input type="checkbox" name="%2$s" value="%3$s"%4$s /> %5$s</label>', esc_attr( $class ), esc_attr( (string) $action['name'] ), esc_attr( isset( $action['value'] ) ? (string) $action['value'] : '1' ), ! empty( $action['checked'] ) ? ' checked="checked"' : '', esc_html( $label ) );
+				$previous_type = $type;
+			}
+		}
 	}
 
 	/**

@@ -35,6 +35,7 @@ if ( $wakalang_should_delete ) {
 	// Dashboard widget summary cache (Issue #636) — a single site-wide key, so
 	// delete_transient() (not the per-user LIKE query above) is enough.
 	delete_transient( 'wakalang_dashboard_coverage_summary' );
+	delete_transient( 'wakalang_translation_target_map' );
 
 	delete_option( 'wakalang_languages' );
 	delete_option( 'wakalang_string_translations' );
@@ -44,6 +45,7 @@ if ( $wakalang_should_delete ) {
 	delete_option( 'wakalang_wizard_state' );
 	delete_option( 'wakalang_migration_backup' );
 	delete_option( 'wakalang_db_version' );
+	delete_option( 'wakalang_translation_map_last_changed' );
 	delete_post_meta_by_key( '_wakalang_seo_title' );
 	delete_post_meta_by_key( '_wakalang_meta_description' );
 

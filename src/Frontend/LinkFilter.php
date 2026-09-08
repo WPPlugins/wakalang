@@ -134,8 +134,11 @@ class LinkFilter {
 			return (string) $url;
 		}
 
-		$language  = $this->context->get_current_language();
-		$localized = $this->localizer->localize( (string) $url, $language );
+		$language = $this->context->get_current_language();
+		// The typed term filter below owns translation resolution. Running the
+		// generic localized-url filter first would try url_to_postid() against a
+		// taxonomy URL and then repeat the work with the known term (Issue #719).
+		$localized = $this->localizer->localize_prefix( (string) $url, $language );
 
 		/**
 		 * Filter a localized term URL with term context. (Provisional — the

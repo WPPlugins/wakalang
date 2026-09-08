@@ -12,6 +12,7 @@ use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\TranslationCandidateFinder;
+use WakaLang\Translation\SourceChangeDiffLocator;
 use WakaLang\Translation\TranslationLink;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
@@ -66,20 +67,29 @@ class TranslationAbilities {
 	private $candidates;
 
 	/**
+	 * Source-content change diff locator shared with the classic editor.
+	 *
+	 * @var SourceChangeDiffLocator|null
+	 */
+	private $source_diff;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository           $translations Translation links repository.
 	 * @param TranslationResolver             $resolver     Translation target resolver.
 	 * @param TranslationDraftService         $drafts       Shared draft-creation logic.
 	 * @param LanguageRepository              $languages    Language registry.
-	 * @param TranslationCandidateFinder|null $candidates Candidate search service.
+	 * @param TranslationCandidateFinder|null $candidates   Candidate search service.
+	 * @param SourceChangeDiffLocator|null    $source_diff  Source-change diff locator.
 	 */
 	public function __construct(
 		TranslationRepository $translations,
 		TranslationResolver $resolver,
 		TranslationDraftService $drafts,
 		LanguageRepository $languages,
-		?TranslationCandidateFinder $candidates = null
+		?TranslationCandidateFinder $candidates = null,
+		?SourceChangeDiffLocator $source_diff = null
 	) {
 		$this->translations = $translations;
 		$this->resolver     = $resolver;
@@ -88,6 +98,10 @@ class TranslationAbilities {
 		$this->candidates   = null !== $candidates
 			? $candidates
 			: new TranslationCandidateFinder( $translations, $languages, new TranslatablePostTypes( new Options() ) );
+		// Do not resolve the default language here. Plugin bootstrap can construct
+		// the ability provider before an integration test or an importer writes the
+		// language option; LanguageRepository intentionally caches per request.
+		$this->source_diff = $source_diff;
 	}
 
 	/**
@@ -103,6 +117,7 @@ class TranslationAbilities {
 		call_user_func( $register, 'wakalang/create-translation-draft', $this->create_draft_ability() );
 		call_user_func( $register, 'wakalang/resolve-translation', $this->resolve_ability() );
 		call_user_func( $register, 'wakalang/search-translation-candidates', $this->search_candidates_ability() );
+		call_user_func( $register, 'wakalang/get-source-post', $this->source_post_ability() );
 	}
 
 	/**
@@ -475,6 +490,142 @@ class TranslationAbilities {
 	}
 
 	/**
+	 * Definition for `wakalang/get-source-post` (both posts must be editable).
+	 *
+	 * This ability is intentionally not public: its response contains the source
+	 * post's title and block content. The editor uses it for the permission-gated
+	 * Source tab, while the classic editor continues to use the same diff locator
+	 * directly for its stale-translation notice.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function source_post_ability() {
+		$translations          = $this->translations;
+		$languages             = $this->languages;
+		$source_diff           = $this->source_diff;
+		$empty_source_response = static function () {
+			return array(
+				'found'           => false,
+				'source_id'       => 0,
+				'source_language' => '',
+				'title'           => '',
+				'blocks'          => array(),
+				'diff'            => null,
+			);
+		};
+
+		$find_source_link = static function ( $object_id ) use ( $translations, $languages ) {
+			$current = $translations->find_for_object( 'post', (int) $object_id );
+			if ( null === $current ) {
+				return array( null, null );
+			}
+
+			$source = $translations->find_in_group_by_language(
+				$current->group_id(),
+				$current->object_type(),
+				$languages->default_code()
+			);
+
+			if ( null === $source || $source->object_id() === $current->object_id() ) {
+				return array( $current, null );
+			}
+
+			return array( $current, $source );
+		};
+
+		return array(
+			'label'               => __( 'Get the editable source post', 'wakalang' ),
+			'description'         => __( 'Read the default-language source post and its available change diff for an editable translation.', 'wakalang' ),
+			'category'            => AbilityRegistrar::CATEGORY,
+			'permission_callback' => static function ( $input = null ) use ( $find_source_link ) {
+				$input       = is_array( $input ) ? $input : array();
+				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+
+				// Keep the order explicit: the current editor post is checked before
+				// resolving or checking the source, matching #439's fail-closed rule.
+				if ( 'post' !== $object_type || $object_id <= 0 || ! current_user_can( 'edit_post', $object_id ) ) {
+					return false;
+				}
+
+				list( $current, $source ) = call_user_func( $find_source_link, $object_id );
+				if ( null === $current || null === $source ) {
+					return false;
+				}
+
+				return current_user_can( 'edit_post', $source->object_id() );
+			},
+			'input_schema'        => $this->object_ref_schema(),
+			'output_schema'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'found'           => array( 'type' => 'boolean' ),
+					'source_id'       => array( 'type' => 'integer' ),
+					'source_language' => array( 'type' => 'string' ),
+					'title'           => array( 'type' => 'string' ),
+					'blocks'          => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'name'       => array( 'type' => 'string' ),
+								'html'       => array( 'type' => 'string' ),
+								'serialized' => array( 'type' => 'string' ),
+							),
+						),
+					),
+					'diff'            => array(
+						'type'       => array( 'object', 'null' ),
+						'properties' => array(
+							'title'   => array( 'type' => 'array' ),
+							'content' => array( 'type' => 'array' ),
+						),
+					),
+				),
+			),
+			'execute_callback'    => static function ( $input = null ) use ( $find_source_link, $source_diff, $empty_source_response, $translations, $languages ) {
+				$input       = is_array( $input ) ? $input : array();
+				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
+				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
+				list( $current, $source ) = call_user_func( $find_source_link, $object_id );
+
+				if ( 'post' !== $object_type || null === $current || null === $source ) {
+					return call_user_func( $empty_source_response );
+				}
+
+				$source_post = get_post( $source->object_id() );
+				if ( ! is_object( $source_post ) ) {
+					return call_user_func( $empty_source_response );
+				}
+
+				$content = (string) $source_post->post_content;
+				$blocks  = function_exists( 'parse_blocks' ) ? parse_blocks( $content ) : array();
+
+				$diff = null;
+				if ( $current->needs_update() ) {
+					$diff_locator = null !== $source_diff
+						? $source_diff
+						: new SourceChangeDiffLocator( $translations, $languages->default_code() );
+					$diff = $diff_locator->for_link( $current );
+				}
+
+				return array(
+					'found'           => true,
+					'source_id'       => $source->object_id(),
+					'source_language' => $source->language_code(),
+					'title'           => (string) $source_post->post_title,
+					'blocks'          => self::source_block_fields( $blocks ),
+					'diff'            => $diff,
+				);
+			},
+			'meta'                => array(
+				'show_in_rest' => true,
+				'annotations'  => array( 'readonly' => true ),
+			),
+		);
+	}
+
+	/**
 	 * The shared `{object_type, object_id}` input schema.
 	 *
 	 * @return array<string,mixed>
@@ -531,5 +682,75 @@ class TranslationAbilities {
 			'post_status'          => $post ? (string) $post->post_status : '',
 			'needs_update'         => $link->needs_update(),
 		);
+	}
+
+	/**
+	 * Reduce parsed blocks to the fields the editor needs for preview and copy.
+	 *
+	 * The serialized value is kept separate from the sanitized preview HTML: the
+	 * former must round-trip exactly through `wp.blocks.parse()` for copying, while
+	 * the latter is only for read-only display in the authenticated editor panel.
+	 *
+	 * @param array<int,mixed> $blocks Parsed top-level blocks.
+	 * @return array<int,array{name:string,html:string,serialized:string}>
+	 */
+	private static function source_block_fields( array $blocks ) {
+		$fields = array();
+
+		foreach ( $blocks as $block ) {
+			if ( ! is_array( $block ) ) {
+				continue;
+			}
+
+			$html     = self::source_block_preview( $block );
+			$fields[] = array(
+				'name'       => isset( $block['blockName'] ) && is_string( $block['blockName'] ) ? $block['blockName'] : '',
+				'html'       => wp_kses_post( $html ),
+				'serialized' => function_exists( 'serialize_block' ) ? (string) serialize_block( $block ) : '',
+			);
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Reconstruct a parsed block's read-only preview, including nested blocks.
+	 *
+	 * `innerHTML` contains the parent markup with null child placeholders for a
+	 * container such as Group or Columns. Replaying `innerContent` keeps the
+	 * source order visible without executing dynamic blocks in an admin read view.
+	 *
+	 * @param array<string,mixed> $block Parsed block.
+	 * @return string Sanitized preview HTML.
+	 */
+	private static function source_block_preview( array $block ) {
+		$inner_content = isset( $block['innerContent'] ) && is_array( $block['innerContent'] )
+			? $block['innerContent']
+			: array();
+		$inner_blocks  = isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] )
+			? $block['innerBlocks']
+			: array();
+
+		if ( ! empty( $inner_content ) ) {
+			$preview     = '';
+			$child_index = 0;
+
+			foreach ( $inner_content as $chunk ) {
+				if ( null === $chunk ) {
+					if ( isset( $inner_blocks[ $child_index ] ) && is_array( $inner_blocks[ $child_index ] ) ) {
+						$preview .= self::source_block_preview( $inner_blocks[ $child_index ] );
+					}
+					++$child_index;
+				} elseif ( is_string( $chunk ) ) {
+					$preview .= $chunk;
+				}
+			}
+
+			return wp_kses_post( $preview );
+		}
+
+		$html = isset( $block['innerHTML'] ) ? (string) $block['innerHTML'] : '';
+
+		return wp_kses_post( $html );
 	}
 }

@@ -38,6 +38,15 @@ class TranslationRepository {
 	 */
 	const CACHE_ANY = 'any';
 
+	/** Cross-request map cache used only without a persistent object cache. */
+	const MAP_TRANSIENT = 'wakalang_translation_target_map';
+
+	/** Autoloaded generation marker for the transient map. */
+	const MAP_GENERATION_OPTION = 'wakalang_translation_map_last_changed';
+
+	/** Maximum decoded JSON payload accepted from the transient (16 MiB). */
+	private const MAP_MAX_JSON_BYTES = 16777216;
+
 	/**
 	 * Sentinel cached for an object that has no link (distinguishes a known
 	 * absence from a cache miss, so negative lookups are not re-queried).
@@ -57,6 +66,20 @@ class TranslationRepository {
 	 * @var string
 	 */
 	private $table;
+
+	/**
+	 * Whether every table row has been loaded into the request object cache.
+	 *
+	 * @var bool
+	 */
+	private $full_map_primed = false;
+
+	/**
+	 * Generation represented by the hydrated request map.
+	 *
+	 * @var string
+	 */
+	private $full_map_generation = '';
 
 	/**
 	 * Constructor.
@@ -120,6 +143,120 @@ class TranslationRepository {
 	}
 
 	/**
+	 * Hydrate the request cache from a generation-guarded transient map.
+	 *
+	 * Persistent object-cache installations keep the granular cache. On core's
+	 * request-local cache, one transient read replaces repeated indexed object and
+	 * group reads during rendering (Issue #719).
+	 *
+	 * @return void
+	 */
+	public function prime_request_cache() {
+		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) {
+			return;
+		}
+
+		$generation = $this->map_generation();
+		if ( $this->full_map_primed && $generation === $this->full_map_generation ) {
+			$sentinel = wp_cache_get( self::CACHE_ANY, self::CACHE_GROUP );
+			if ( 'yes' === $sentinel || 'no' === $sentinel ) {
+				return;
+			}
+		}
+
+		$payload = get_transient( self::MAP_TRANSIENT );
+		$rows    = $this->decode_map( $payload, $generation );
+		if ( null === $rows ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- custom table; trusted name; request-map warm-up.
+			$rows = $this->select( "SELECT * FROM {$this->table} ORDER BY group_id ASC, language_code ASC" );
+			if ( ! $this->last_query_ok() ) {
+				return;
+			}
+			set_transient( self::MAP_TRANSIENT, $this->encode_map( $rows, $generation ), DAY_IN_SECONDS );
+		}
+
+		$groups = array();
+		foreach ( $rows as $row ) {
+			if ( ! isset( $row['object_type'], $row['object_id'], $row['group_id'] ) ) {
+				continue;
+			}
+			wp_cache_set( $this->object_cache_key( (string) $row['object_type'], (int) $row['object_id'] ), $row, self::CACHE_GROUP );
+			$groups[ (string) $row['group_id'] ][] = $row;
+		}
+		foreach ( $groups as $group_id => $group_rows ) {
+			wp_cache_set( $this->group_cache_key( $group_id ), $group_rows, self::CACHE_GROUP );
+		}
+
+		wp_cache_set( self::CACHE_ANY, empty( $rows ) ? 'no' : 'yes', self::CACHE_GROUP );
+		$this->full_map_primed     = true;
+		$this->full_map_generation = $generation;
+	}
+
+	/**
+	 * Encode a transient map compactly enough for large translated catalogs.
+	 *
+	 * @param array<int,array<string,mixed>> $rows       Raw table rows.
+	 * @param string                         $generation Current generation.
+	 * @return array<string,string>
+	 */
+	private function encode_map( array $rows, $generation ) {
+		$json     = (string) wp_json_encode( $rows );
+		$encoding = 'json';
+		$data     = $json;
+
+		if ( function_exists( 'gzcompress' ) ) {
+			$compressed = gzcompress( $json, 1 );
+			if ( false !== $compressed ) {
+				$encoding = 'deflate-json';
+				$data     = base64_encode( $compressed );
+			}
+		}
+
+		return array(
+			'generation' => (string) $generation,
+			'encoding'   => $encoding,
+			'data'       => $data,
+		);
+	}
+
+	/**
+	 * Decode a current-generation transient payload.
+	 *
+	 * @param mixed  $payload    Stored transient value.
+	 * @param string $generation Current generation.
+	 * @return array<int,array<string,mixed>>|null
+	 */
+	private function decode_map( $payload, $generation ) {
+		if ( ! is_array( $payload ) || ! isset( $payload['generation'], $payload['encoding'], $payload['data'] ) || $generation !== $payload['generation'] ) {
+			return null;
+		}
+
+		$data = (string) $payload['data'];
+		if ( 'deflate-json' === $payload['encoding'] ) {
+			$binary = base64_decode( $data, true );
+			$data   = false !== $binary && function_exists( 'gzuncompress' ) ? gzuncompress( $binary, self::MAP_MAX_JSON_BYTES ) : false;
+		} elseif ( 'json' !== $payload['encoding'] ) {
+			return null;
+		}
+
+		if ( ! is_string( $data ) || strlen( $data ) > self::MAP_MAX_JSON_BYTES ) {
+			return null;
+		}
+
+		$rows = json_decode( $data, true );
+		if ( ! is_array( $rows ) ) {
+			return null;
+		}
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				return null;
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
 	 * The links for several objects of the same type, keyed by object id.
 	 *
 	 * Cache hits are returned directly; cache misses are fetched in one query and
@@ -146,8 +283,9 @@ class TranslationRepository {
 			return array();
 		}
 
-		$links   = array();
-		$missing = array();
+		$links            = array();
+		$missing          = array();
+		$full_map_current = $this->full_map_primed && $this->full_map_generation === $this->map_generation();
 
 		foreach ( $ids as $object_id ) {
 			$key    = $this->object_cache_key( $object_type, $object_id );
@@ -158,6 +296,11 @@ class TranslationRepository {
 					$links[ $object_id ] = TranslationLink::from_row( (array) $cached );
 				}
 
+				continue;
+			}
+
+			if ( $full_map_current ) {
+				wp_cache_set( $key, self::CACHE_NONE, self::CACHE_GROUP );
 				continue;
 			}
 
@@ -467,6 +610,7 @@ class TranslationRepository {
 		}
 
 		$this->announce_group( $group );
+		$this->invalidate_map_cache();
 
 		return $group;
 	}
@@ -513,6 +657,7 @@ class TranslationRepository {
 			$this->forget_group( $existing->group_id() );
 			$this->announce_group( $existing->group_id() );
 		}
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -552,6 +697,7 @@ class TranslationRepository {
 
 		$this->forget_object( (string) $object_type, (int) $object_id );
 		$this->forget_group( $existing->group_id() );
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -593,6 +739,7 @@ class TranslationRepository {
 
 		$this->forget_object( (string) $object_type, (int) $object_id );
 		$this->forget_group( $existing->group_id() );
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -634,6 +781,7 @@ class TranslationRepository {
 
 		$this->forget_object( (string) $object_type, (int) $object_id );
 		$this->forget_group( $existing->group_id() );
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -681,6 +829,7 @@ class TranslationRepository {
 
 		if ( $count > 0 ) {
 			$this->forget_group( (string) $group_id );
+			$this->invalidate_map_cache();
 		}
 
 		return $count;
@@ -721,6 +870,7 @@ class TranslationRepository {
 
 		$this->forget_object( (string) $object_type, (int) $object_id );
 		$this->forget_group( $existing->group_id() );
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -789,6 +939,7 @@ class TranslationRepository {
 		}
 
 		$this->announce_group( $target );
+		$this->invalidate_map_cache();
 
 		return true;
 	}
@@ -872,6 +1023,38 @@ class TranslationRepository {
 	 */
 	private function forget_any() {
 		wp_cache_delete( self::CACHE_ANY, self::CACHE_GROUP );
+	}
+
+	/**
+	 * Invalidate the non-persistent-cache fallback map after a successful write.
+	 *
+	 * @return void
+	 */
+	private function invalidate_map_cache() {
+		update_option( self::MAP_GENERATION_OPTION, $this->new_generation(), true );
+		delete_transient( self::MAP_TRANSIENT );
+		$this->full_map_primed     = false;
+		$this->full_map_generation = '';
+	}
+
+	/**
+	 * Current persistent generation, with zero as the read-only empty-site seed.
+	 *
+	 * @return string
+	 */
+	private function map_generation() {
+		$generation = (string) get_option( self::MAP_GENERATION_OPTION, '0' );
+
+		return '' !== $generation ? $generation : '0';
+	}
+
+	/**
+	 * A generation that remains unique for writes in the same microsecond.
+	 *
+	 * @return string
+	 */
+	private function new_generation() {
+		return sprintf( '%.6F-%s', microtime( true ), wp_generate_uuid4() );
 	}
 
 	/**

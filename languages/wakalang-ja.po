@@ -262,6 +262,16 @@ msgid ""
 "Resolve an object's translation in a target language to its post id and URL."
 msgstr "オブジェクトの対象言語での翻訳を、その投稿 ID と URL に解決します。"
 
+#: src/Abilities/TranslationAbilities.php:536
+msgid "Get the editable source post"
+msgstr "編集可能な原文投稿を取得"
+
+#: src/Abilities/TranslationAbilities.php:537
+msgid ""
+"Read the default-language source post and its available change diff for an "
+"editable translation."
+msgstr "編集可能な翻訳のデフォルト言語の原文投稿と、利用可能な変更差分を読み取ります。"
+
 #: src/Admin/AdminHeader.php:43 src/Admin/LanguagesPage.php:72
 #: src/Admin/LanguagesPage.php:73 src/Admin/LanguagesPage.php:153
 msgid "Languages"
@@ -3568,3 +3578,48 @@ msgstr "選択した言語のスロットは同じグループ内の別の投稿
 #: assets/editor/translation-sidebar/src/index.js:558
 msgid "Link translation"
 msgstr "翻訳をリンク"
+
+#: assets/editor/translation-sidebar/src/index.js:209
+msgid "Read-only source content. Copy only the blocks you need into the translation."
+msgstr "読み取り専用の原文です。翻訳に必要なブロックだけをコピーしてください。"
+
+#: assets/editor/translation-sidebar/src/index.js:215
+msgid "Source title"
+msgstr "原文タイトル"
+
+#: assets/editor/translation-sidebar/src/index.js:226
+msgid "Changed source blocks"
+msgstr "変更された原文ブロック"
+
+#: assets/editor/translation-sidebar/src/index.js:231
+msgid "Title changed."
+msgstr "タイトルが変更されました。"
+
+#: assets/editor/translation-sidebar/src/index.js:292
+#, php-format
+msgid "Copy block %d"
+msgstr "ブロック %d をコピー"
+
+#: assets/editor/translation-sidebar/src/index.js:296
+msgid "Copy block"
+msgstr "ブロックをコピー"
+
+#: assets/editor/translation-sidebar/src/index.js:305
+msgid "This block has no previewable HTML."
+msgstr "このブロックにはプレビュー可能な HTML がありません。"
+
+#: assets/editor/translation-sidebar/src/index.js:284
+msgid "Freeform content"
+msgstr "自由形式のコンテンツ"
+
+#: assets/editor/translation-sidebar/src/index.js:316
+msgid "The source has no readable blocks."
+msgstr "原文に読み取り可能なブロックがありません。"
+
+#: assets/editor/translation-sidebar/src/index.js:270
+msgid "Insert heading structure"
+msgstr "見出し構造を挿入"
+
+#: assets/editor/translation-sidebar/src/index.js:840
+msgid "Source"
+msgstr "原文"

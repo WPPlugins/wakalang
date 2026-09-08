@@ -157,10 +157,11 @@ class HomeUrlFilter {
 		$this->localizing = true;
 
 		try {
-			$localized = $this->localizer->localize(
-				$this->with_home_path( $url ),
-				$this->context->get_current_language()
-			);
+			$source    = $this->with_home_path( $url );
+			$language  = $this->context->get_current_language();
+			$localized = $this->is_front_page_permalink( $source )
+				? $this->localizer->localize( $source, $language )
+				: $this->localizer->localize_prefix( $source, $language );
 
 			// home_url() underpins most of WordPress; never hand back an empty value
 			// if a third-party `wakalang_localized_url` filter blanks it — fall back
@@ -188,5 +189,29 @@ class HomeUrlFilter {
 		}
 
 		return $url;
+	}
+
+	/**
+	 * Whether a URL is the queried static front page's own slug permalink.
+	 *
+	 * This narrow compatibility path keeps WordPress canonical handling stable
+	 * without reverse-resolving every home_url() call on the page (Issue #719).
+	 *
+	 * @param string $url Candidate home URL.
+	 * @return bool
+	 */
+	private function is_front_page_permalink( $url ) {
+		if ( ! function_exists( 'is_front_page' ) || ! is_front_page() || ! function_exists( 'get_queried_object' ) ) {
+			return false;
+		}
+
+		$object = get_queried_object();
+		if ( ! is_object( $object ) || empty( $object->post_name ) ) {
+			return false;
+		}
+
+		$path = wp_parse_url( (string) $url, PHP_URL_PATH );
+
+		return is_string( $path ) && 0 === strcmp( (string) $object->post_name, basename( rtrim( $path, '/' ) ) );
 	}
 }

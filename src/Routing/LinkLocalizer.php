@@ -79,7 +79,7 @@ class LinkLocalizer {
 	 */
 	public function localize( $url, $code ) {
 		$original  = (string) $url;
-		$localized = $this->apply_prefix( $original, (string) $code );
+		$localized = $this->localize_prefix( $original, (string) $code );
 
 		/**
 		 * Filter the language-localized URL. (Provisional — the signature may
@@ -94,6 +94,22 @@ class LinkLocalizer {
 		 * @param string $code          Target language code.
 		 */
 		return (string) apply_filters( 'wakalang_localized_url', $localized, $original, $code );
+	}
+
+	/**
+	 * Apply only the language-prefix policy, without object translation filters.
+	 *
+	 * WordPress builds post permalinks from home_url() before its typed permalink
+	 * filters receive the source post. HomeUrlFilter uses this method so that
+	 * inner home_url() call does not reverse-resolve the URL and duplicate the
+	 * post-aware translation lookup that follows (Issue #719).
+	 *
+	 * @param string $url  Source URL.
+	 * @param string $code Target language code.
+	 * @return string
+	 */
+	public function localize_prefix( $url, $code ) {
+		return $this->apply_prefix( (string) $url, (string) $code );
 	}
 
 	/**

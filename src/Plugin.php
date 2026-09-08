@@ -74,6 +74,7 @@ use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\PostDeletionHandler;
 use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\PostTermSync;
+use WakaLang\Translation\RequestGraphPrimer;
 use WakaLang\Translation\RestCategorySync;
 use WakaLang\Translation\StaticFrontPageCoverage;
 use WakaLang\Translation\TermDeletionHandler;
@@ -233,6 +234,7 @@ class Plugin {
 		// target (object-id based) rather than a naive prefix swap. Internal links
 		// with no translation defer to the configured fallback policy.
 		$translation_resolver = new TranslationResolver( $this->translations, $builder );
+		( new RequestGraphPrimer( $translation_resolver ) )->register();
 		( new TranslationUrlFilter( $translation_resolver, $options, $this->repository, $builder ) )->register();
 
 		// Missing-translation fallback policy for the switcher (hide / language

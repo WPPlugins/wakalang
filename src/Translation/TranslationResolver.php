@@ -189,13 +189,32 @@ class TranslationResolver {
 	}
 
 	/**
+	 * Warm the repository's cross-request fallback map when applicable.
+	 *
+	 * @return void
+	 */
+	public function prime_request_cache() {
+		$this->repository->prime_request_cache();
+	}
+
+	/**
 	 * Prime several source post links in one repository query.
 	 *
 	 * @param int[] $post_ids Post ids from the main loop.
 	 * @return void
 	 */
 	public function prime_post_links( array $post_ids ) {
-		$this->repository->find_for_objects( 'post', $post_ids );
+		$links = $this->repository->find_for_objects( 'post', $post_ids );
+		if ( empty( $links ) ) {
+			return;
+		}
+
+		$group_ids = array();
+		foreach ( $links as $link ) {
+			$group_ids[ $link->group_id() ] = true;
+		}
+
+		$this->prime_post_groups( array_keys( $group_ids ) );
 	}
 
 	/**
@@ -214,26 +233,42 @@ class TranslationResolver {
 			return;
 		}
 
-		$group_id = (string) $group_id;
-		if ( isset( $this->primed_groups[ $group_id ] ) ) {
-			return;
-		}
-		$this->primed_groups[ $group_id ] = true;
+		$this->prime_post_groups( array( (string) $group_id ) );
+	}
 
-		if ( ! function_exists( '_prime_post_caches' ) ) {
+	/**
+	 * Warm every post member across several translation groups in one batch.
+	 *
+	 * @param string[] $group_ids Translation group ids.
+	 * @return void
+	 */
+	private function prime_post_groups( array $group_ids ) {
+		$to_prime = array();
+		foreach ( $group_ids as $group_id ) {
+			$group_id = (string) $group_id;
+			if ( '' === $group_id || isset( $this->primed_groups[ $group_id ] ) ) {
+				continue;
+			}
+			$this->primed_groups[ $group_id ] = true;
+			$to_prime[]                       = $group_id;
+		}
+
+		if ( empty( $to_prime ) || ! function_exists( '_prime_post_caches' ) ) {
 			return;
 		}
 
 		$ids = array();
-		foreach ( $this->repository->translations_in_group( $group_id ) as $member ) {
-			if ( 'post' === $member->object_type() ) {
-				$ids[] = $member->object_id();
+		foreach ( $this->repository->find_for_groups( $to_prime ) as $members ) {
+			foreach ( $members as $member ) {
+				if ( 'post' === $member->object_type() ) {
+					$ids[] = $member->object_id();
+				}
 			}
 		}
 
 		if ( ! empty( $ids ) ) {
 			// Post objects only — get_permalink() needs the WP_Post, not its meta.
-			_prime_post_caches( $ids, false, false );
+			_prime_post_caches( array_values( array_unique( $ids ) ), false, false );
 		}
 	}
 

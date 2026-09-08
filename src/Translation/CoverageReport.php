@@ -237,6 +237,35 @@ class CoverageReport {
 	}
 
 	/**
+	 * Count published default-language source posts, regardless of whether a
+	 * target-language sibling already exists. Pro candidate generation uses this
+	 * because SEO/slug candidates also apply to existing translations.
+	 *
+	 * @return int
+	 */
+	public function count_sources() {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside source_core().
+		return (int) $this->wpdb->get_var( 'SELECT COUNT(*) ' . $this->source_core() );
+	}
+
+	/**
+	 * List published default-language source posts in a bounded page.
+	 *
+	 * @param int $limit  Page size.
+	 * @param int $offset Row offset.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function list_sources( $limit, $offset ) {
+		$window = $this->wpdb->prepare( ' LIMIT %d OFFSET %d', max( 0, (int) $limit ), max( 0, (int) $offset ) );
+		$sql    = 'SELECT p.ID, p.post_title ' . $this->source_core() . ' ORDER BY p.post_date DESC, p.ID DESC' . $window;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- custom table; query prepared inside source_core().
+		$rows = $this->wpdb->get_results( $sql, ARRAY_A );
+
+		return $rows;
+	}
+
+	/**
 	 * A page of translated posts marked as needing an update.
 	 *
 	 * @param string $target_language Target language code.
@@ -351,6 +380,28 @@ class CoverageReport {
 		// Placeholders in source order: target sibling language, then source language.
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared here; only identifiers were interpolated above.
 		return $this->wpdb->prepare( $sql, $target, $default );
+	}
+
+	/**
+	 * Shared source-only query core for candidate generation.
+	 *
+	 * @return string Prepared SQL beginning with FROM.
+	 */
+	private function source_core() {
+		$posts   = (string) $this->wpdb->posts;
+		$src     = self::ALIAS_SOURCE;
+		$type    = self::OBJECT_TYPE;
+		$type_in = $this->public_post_types_in();
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- identifiers are trusted; default language is prepared below.
+		$sql = "FROM {$posts} p"
+			. " INNER JOIN {$this->table} {$src} ON ( {$src}.object_id = p.ID AND {$src}.object_type = '{$type}' )"
+			. " WHERE p.post_status = 'publish' AND p.post_type IN ( {$type_in} )"
+			. " AND {$src}.language_code = %s";
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared here; only identifiers were interpolated above.
+		return $this->wpdb->prepare( $sql, $this->languages->default_code() );
 	}
 
 	/**
