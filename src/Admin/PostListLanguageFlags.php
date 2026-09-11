@@ -8,6 +8,7 @@
 namespace WakaLang\Admin;
 
 use WakaLang\Application\DefaultLanguageAssignmentService;
+use WakaLang\Application\PostListBulkLanguageAssignmentService;
 use WakaLang\Language\Flag;
 use WakaLang\Language\Language;
 use WakaLang\Language\LanguageContext;
@@ -55,8 +56,10 @@ class PostListLanguageFlags {
 
 	/**
 	 * Bulk-action slug prefix; the language code is appended (#438).
+	 *
+	 * @deprecated Use {@see PostListBulkLanguageAssignmentService::BULK_ACTION_PREFIX}.
 	 */
-	const BULK_ACTION_PREFIX = 'wakalang_assign_language_';
+	const BULK_ACTION_PREFIX = PostListBulkLanguageAssignmentService::BULK_ACTION_PREFIX;
 
 	/**
 	 * Redirect query vars carrying the bulk-assignment result to the notice.
@@ -142,6 +145,13 @@ class PostListLanguageFlags {
 	private $assignment;
 
 	/**
+	 * List-table bulk assign application service (#722).
+	 *
+	 * @var PostListBulkLanguageAssignmentService
+	 */
+	private $bulk_assignment;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LanguageRepository                    $languages    Language registry.
@@ -159,6 +169,7 @@ class PostListLanguageFlags {
 		$this->clauses                 = $clauses;
 		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new \WakaLang\Infrastructure\Options() );
 		$this->assignment              = $assignment ? $assignment : new DefaultLanguageAssignmentService( $translations, $languages );
+		$this->bulk_assignment         = new PostListBulkLanguageAssignmentService( $this->assignment, $languages );
 	}
 
 	/**
@@ -425,21 +436,6 @@ class PostListLanguageFlags {
 	 * @return string
 	 */
 	public function handle_bulk_actions( $redirect_to, $doaction, $post_ids ) {
-		$code = self::language_code_from_bulk_action( (string) $doaction );
-		if ( '' === $code ) {
-			return $redirect_to;
-		}
-
-		$language = $this->languages->get( $code );
-		if ( ! $language || ! $language->is_enabled() ) {
-			return $redirect_to;
-		}
-
-		// This class's own admin boundary: only ids the current user may edit and
-		// whose post type is in scope for this list table go on to the shared
-		// assignment logic. The actual assign/skip/count loop is not
-		// reimplemented here — {@see DefaultLanguageAssignmentService::assign_ids()}
-		// is the same logic the Tools screen's single-language sweep uses.
 		$eligible_ids = array();
 		foreach ( (array) $post_ids as $post_id ) {
 			$post_id   = (int) $post_id;
@@ -450,13 +446,16 @@ class PostListLanguageFlags {
 			}
 		}
 
-		$result = $this->assignment->assign_ids( $eligible_ids, $code );
+		$result = $this->bulk_assignment->assign( (string) $doaction, (array) $post_ids, $eligible_ids );
+		if ( null === $result ) {
+			return $redirect_to;
+		}
 
 		return add_query_arg(
 			array(
 				self::BULK_ASSIGNED_VAR => $result['assigned'],
 				self::BULK_SKIPPED_VAR  => $result['skipped'],
-				self::BULK_LANGUAGE_VAR => $code,
+				self::BULK_LANGUAGE_VAR => $result['language'],
 			),
 			$redirect_to
 		);
@@ -824,20 +823,5 @@ class PostListLanguageFlags {
 	 */
 	private function is_supported_post_type( $post_type ) {
 		return $this->translatable_post_types->supports( $post_type );
-	}
-
-	/**
-	 * Recover the language code from a bulk-action slug, or '' if the slug
-	 * belongs to a different (e.g. core) bulk action.
-	 *
-	 * @param string $doaction Bulk-action slug.
-	 * @return string
-	 */
-	private static function language_code_from_bulk_action( $doaction ) {
-		if ( 0 !== strpos( $doaction, self::BULK_ACTION_PREFIX ) ) {
-			return '';
-		}
-
-		return substr( $doaction, strlen( self::BULK_ACTION_PREFIX ) );
 	}
 }

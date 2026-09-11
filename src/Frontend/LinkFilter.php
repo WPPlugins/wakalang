@@ -62,6 +62,19 @@ class LinkFilter {
 	}
 
 	/**
+	 * Reset the class's static state (test seam, Issue #721).
+	 *
+	 * `without()` restores its own flag in a `finally`, but a fatal/failed test
+	 * could still leave it stuck; `WakaLang\Testing\StateReset` clears it in
+	 * every test's `set_up()` regardless.
+	 *
+	 * @return void
+	 */
+	public static function reset_for_tests() {
+		self::$suppressed = false;
+	}
+
+	/**
 	 * URL localizer (prefix + exclusion policy).
 	 *
 	 * @var LinkLocalizer

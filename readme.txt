@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.22
+Stable tag: 0.6.23
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,7 @@ The free plugin is complete for manual multilingual publishing and makes no exte
 * Translate taxonomy terms (category, tag, custom taxonomy) with per-language name and slug.
 * Manage a per-translation SEO title and meta description, handed to WordPress core and to Yoast / Rank Math (their own meta is never touched).
 * Translate the site title, tagline, date/time display format, week start day, logo, and site icon per language.
+* Optionally show a small "this page is also available in English" bar to visitors whose browser language differs from the page — the visitor's own browser decides (JavaScript), so automatic redirects are never used and page caching keeps working. Off by default.
 * Every page's `<html lang>` and, for a right-to-left language, `dir="rtl"` are guaranteed directly from the language registry — independent of whether a language pack is installed.
 * Review translation coverage, maintenance checks, FAQ, troubleshooting, support routes, and system information inside wp-admin.
 
@@ -143,6 +144,15 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.6.23 =
+* Add a Settings "Content schema" tab (Issue #717): for every translatable post type the detected post meta keys and the registered block types' string attributes are listed with copy / translate-manually / ignore policy selects, stored in the non-autoload `wakalang_content_schema` option and resolved by `ContentSchemaRegistry` as a fourth sibling source — code declarations (the `wakalang_content_schema` filter and `wpml-config.xml`) still win any conflict by the most-restrictive rule, and secret/auth keys stay locked to ignore in the UI. The same declarations are exposed as the `content_schema` key on `wakalang/get-settings` / `wakalang/update-settings` and as `wp wakalang settings get --field=content_schema` / `--content_schema=<json>`.
+* Add a Tools "Menu sync" panel (Issue #716): generate a same-hierarchy nav menu per target language from a default-language menu, with each item re-pointed at its translation-group member (the front-end fallback policy governs links with no translation), custom links prefix-swapped under the localizer's exclusion policy, labels copied through the new `wakalang_menu_sync_label` filter (the Pro AI hook-in), and hand-edited labels preserved on re-runs (the sync only relabels items whose label still matches what it last wrote). Re-runs apply a diff (add / delete / re-parent / reorder, keyed by a source-item marker meta) without touching items the user created inside a generated menu; a dry-run preview reports the changes before anything is written (PRG, per-user report), generated menus are proposed for the source menu's theme locations via the per-language MenuLocations store, and block themes get the same operation over `wp_navigation` posts with results registered for the front-end `NavigationRefs` language swap.
+* Add an opt-in, non-forced language suggestion banner (Issue #710): a cache-safe front-end script offers a link to another language's published translation of the current page when the visitor's browser language differs, with per-language message overrides in the Tools string-translations store and a session-cookie dismissal. Off by default; the server makes no visitor-dependent decisions, so prefixed URLs stay fully page-cacheable.
+* Add a per-language `banner_message` override to the Tools String translations panel.
+* Add a Free, AI-free translation structure check (Issue #715): heading outline, link count/href set, image count, Gutenberg block-type sequence, and code-block count are compared on save and stored as `_wakalang_structure_check` post meta. The Translation Hub, Gutenberg sidebar, and classic meta box show a warning (never a publish block) such as "1 missing link"; Hub CSV adds a Structure column per language. WakaLang Pro's QA Engine is not used.
+* Split `Plugin::boot()` into per-request-type `Bootstrap\{Core,Frontend,Admin,Cli,Abilities}Registrar` classes (Issue #721): admin/CLI/abilities-only services are no longer generated on a plain front-end render (a front boot drops from 110 to 63 loaded `WakaLang\` classes), and the shared services admin, CLI and the abilities surfaces consume are built once through a memoised `Bootstrap\Container` exposed by `Plugin::container()`. The boot sequence is behaviour-preserving; every hook still registers exactly as before.
+* Add a static-state reset seam (Issue #721): classes holding request-scoped statics (`HomeUrlFilter`, `LinkFilter`, `PostsCacheInvalidator`, `Options`, `SettingsSchema`, and Pro's `ChunkResumeStore`) expose `reset_for_tests()`, and `WakaLang\Testing\StateReset` clears them in every test's `set_up()` so Track B results can no longer depend on class statics leaking across tests.
+
 = 0.6.22 =
 * Add Pro translation QA rules for HTML balance, link targets, cross-chunk terminology, Japanese register, and repeated sentences, plus a filterable site QA report, CSV export, and Site Health metrics.
 * Add Translation Hub AI selection, estimate, and explicit enqueue actions, including review-only bulk SEO and slug candidates across the Hub, WP-CLI, and Abilities API.
@@ -236,8 +246,4 @@ Maintenance update for the plugin details link.
 * Add WordPress Playground Live Preview blueprint.
 * Add frontend performance benchmark harness.
 * Pin Free AI translation spike findings for Cloudflare Workers AI.
-
-= 0.3.0 =
-* Declarative content schema: extensions can now declare, per post meta key and block attribute, whether a value should be copied, translated manually, or ignored when a translation draft is created — through the `wakalang_content_schema` filter or a theme's `wpml-config.xml`. Unknown or unsafe declarations are ignored and reported, secret/authentication meta is never copied, and with nothing declared the existing draft behavior is unchanged. See docs/HOOKS.md.
-* hreflang `x-default` now auto-derives from the current page's default-language URL when `x_default_url` is left empty and `enable_x_default` is on. Sites that explicitly set `x_default_url` keep the previous fixed-URL behavior.
 

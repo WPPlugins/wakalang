@@ -8,6 +8,7 @@
 namespace WakaLang\Cli;
 
 use WakaLang\Infrastructure\Options;
+use WakaLang\Schema\UiSchemaOption;
 use WP_CLI;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,7 +55,7 @@ class SettingsCommand {
 	public function get( $args, $assoc_args ) {
 		unset( $args );
 
-		$settings = $this->options->get_settings();
+		$settings = $this->settings_for_read();
 
 		if ( isset( $assoc_args['field'] ) ) {
 			$field = (string) $assoc_args['field'];
@@ -65,12 +66,25 @@ class SettingsCommand {
 			}
 
 			$value = $settings[ $field ];
-			WP_CLI::line( is_bool( $value ) ? ( $value ? 'true' : 'false' ) : (string) $value );
+			WP_CLI::line( is_bool( $value ) ? ( $value ? 'true' : 'false' ) : ( is_array( $value ) ? (string) wp_json_encode( $value ) : (string) $value ) );
 
 			return;
 		}
 
 		CliOutput::map( isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table', $settings );
+	}
+
+	/**
+	 * The settings map a `get` call reports: the scalar settings plus the
+	 * Content schema declarations (`content_schema`, issue #717).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function settings_for_read() {
+		$settings                   = $this->options->get_settings();
+		$settings['content_schema'] = UiSchemaOption::read();
+
+		return $settings;
 	}
 
 	/**
@@ -82,12 +96,35 @@ class SettingsCommand {
 	 * : Any WakaLang setting key (see "wp wakalang settings get"). Booleans accept
 	 * true/false/1/0/yes/no/on/off.
 	 *
+	 * [--content_schema=<json>]
+	 * : The Content schema field policies as a JSON object of the same shape the
+	 * `content_schema` key of "wp wakalang settings get --format=json" reports:
+	 * `{"post_meta":{"key":"copy"},"block_attribute":{"block::attr":"translate-manually"}}`.
+	 * Secret/authorisation keys are always forced to ignore.
+	 *
 	 * @param array<int,string>    $args       Positional args (unused).
 	 * @param array<string,string> $assoc_args Associative args.
 	 * @return void
 	 */
 	public function update( $args, $assoc_args ) {
 		unset( $args );
+
+		$updated = 0;
+
+		if ( array_key_exists( 'content_schema', $assoc_args ) ) {
+			$declaration = json_decode( (string) $assoc_args['content_schema'], true );
+
+			if ( null === $declaration && 'null' !== strtolower( trim( (string) $assoc_args['content_schema'] ) ) ) {
+				WP_CLI::error( __( 'The --content_schema value is not valid JSON.', 'wakalang' ) );
+			}
+
+			if ( ! is_array( $declaration ) ) {
+				WP_CLI::error( __( 'The --content_schema value must be a JSON object.', 'wakalang' ) );
+			}
+
+			UiSchemaOption::update( $declaration );
+			++$updated;
+		}
 
 		$patch = array();
 		foreach ( array_keys( Options::default_settings() ) as $key ) {
@@ -96,13 +133,15 @@ class SettingsCommand {
 			}
 		}
 
-		if ( empty( $patch ) ) {
+		$updated += count( $patch );
+
+		if ( 0 === $updated ) {
 			WP_CLI::error( __( 'No known settings provided. Use --<key>=<value> (see "wp wakalang settings get").', 'wakalang' ) );
 		}
 
 		$this->options->patch_settings( $patch );
 		/* translators: %d: number of updated settings. */
-		WP_CLI::success( sprintf( _n( 'Updated %d setting.', 'Updated %d settings.', count( $patch ), 'wakalang' ), count( $patch ) ) );
+		WP_CLI::success( sprintf( _n( 'Updated %d setting.', 'Updated %d settings.', $updated, 'wakalang' ), $updated ) );
 	}
 
 	/**

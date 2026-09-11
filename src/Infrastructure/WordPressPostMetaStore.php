@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * {@see PostMetaStore} backed by WordPress core post-meta functions. The single
  * place in WakaLang that calls get_post_meta() / update_post_meta() /
- * delete_post_meta() for the SEO-meta repository.
+ * delete_post_meta() for the SEO-meta repository and the structure-check store.
  */
 class WordPressPostMetaStore implements PostMetaStore {
 

@@ -97,6 +97,18 @@ class SimpleSectionsRegistrar {
 		);
 
 		add_settings_field(
+			'language_suggestion_banner_enabled',
+			__( 'Suggest another language at the top of the page', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'language_suggestion_banner_enabled',
+				'description' => __( 'When the visitor\'s browser language differs from the page and a translation exists, show a small bar offering that translation. The visitor\'s browser (JavaScript) decides whether to show it — no automatic redirect, and page caching keeps working. The message text can be translated per language on the Tools → String translations screen.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
 			'delete_data_on_uninstall',
 			__( 'Delete all WakaLang data on uninstall', 'wakalang' ),
 			array( $this->fields, 'render_checkbox_field' ),
@@ -201,6 +213,18 @@ class SimpleSectionsRegistrar {
 			array(
 				'key'         => 'sitemap_force_core_with_seo_plugin',
 				'description' => __( 'An SEO plugin (Yoast, Rank Math) usually disables the WordPress core sitemap in favor of its own combined one, which has no notion of WakaLang languages. Enable this to keep the core per-language sitemap (/en/wp-sitemap.xml, etc.) running alongside it. After enabling, flush rewrite rules from the Tools page if the core sitemap URLs 404.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
+			'emit_og_locale',
+			__( 'Emit og:locale', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'emit_og_locale',
+				'description' => __( 'Output og:locale and og:locale:alternate meta tags for the current page\'s languages. Only applies when no SEO plugin (Yoast, Rank Math) is active — a detected SEO plugin already owns this output.', 'wakalang' ),
 			)
 		);
 	}

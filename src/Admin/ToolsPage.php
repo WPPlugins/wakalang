@@ -11,6 +11,7 @@ use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Application\NeedsUpdateResolutionService;
 use WakaLang\Application\SourceLanguageBackfillService;
 use WakaLang\Admin\Tools\DefaultLanguageAssignmentPanel;
+use WakaLang\Admin\Tools\MenuSyncPanel;
 use WakaLang\Admin\Tools\MigrationPanel;
 use WakaLang\Admin\Tools\RelationshipTransferPanel;
 use WakaLang\Admin\Tools\RewriteRulesPanel;
@@ -160,6 +161,13 @@ class ToolsPage {
 	private $source_backfill;
 
 	/**
+	 * "Menu sync" section (issue #716), or null to hide it.
+	 *
+	 * @var MenuSyncPanel|null
+	 */
+	private $menu_sync_panel;
+
+	/**
 	 * Post-action status notice.
 	 *
 	 * @var ToolsNoticeRenderer
@@ -189,8 +197,9 @@ class ToolsPage {
 	 * @param MultilingualDoctor|null            $doctor        Multilingual doctor, or null to hide the Doctor section.
 	 * @param RelationshipTransfer|null          $relations     Translation relationship transfer, or null to hide that section.
 	 * @param SourceLanguageBackfillService|null $source_backfill Source-language backfill service, or null to hide that sub-section.
+	 * @param MenuSyncPanel|null                 $menu_sync_panel "Menu sync" section panel, or null to hide it.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null, ?SourceLanguageBackfillService $source_backfill = null ) {
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null, ?SourceLanguageBackfillService $source_backfill = null, ?MenuSyncPanel $menu_sync_panel = null ) {
 		$this->scanner               = $scanner;
 		$this->coverage_panel        = new ToolsCoveragePanel( $coverage );
 		$this->doctor_panel          = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
@@ -198,6 +207,7 @@ class ToolsPage {
 		$this->cutover_guard         = $cutover_guard;
 		$this->relations             = $relations;
 		$this->source_backfill       = $source_backfill;
+		$this->menu_sync_panel       = $menu_sync_panel;
 
 		$this->rewrite_panel             = new RewriteRulesPanel();
 		$this->records_panel             = new TranslationRecordsPanel( $scanner, $source_backfill );
@@ -303,6 +313,14 @@ class ToolsPage {
 			$this->migration_panel->handle_restore_backup( $tab );
 		} elseif ( 0 === strpos( $action, 'migrate_' ) ) {
 			$this->migration_panel->handle_migrate( substr( $action, strlen( 'migrate_' ) ), $tab );
+		} elseif ( null !== $this->menu_sync_panel && 'menu_sync_preview' === $action ) {
+			$this->menu_sync_panel->handle_menu( $tab, false );
+		} elseif ( null !== $this->menu_sync_panel && 'menu_sync_apply' === $action ) {
+			$this->menu_sync_panel->handle_menu( $tab, true );
+		} elseif ( null !== $this->menu_sync_panel && 'nav_sync_preview' === $action ) {
+			$this->menu_sync_panel->handle_navigation( $tab, false );
+		} elseif ( null !== $this->menu_sync_panel && 'nav_sync_apply' === $action ) {
+			$this->menu_sync_panel->handle_navigation( $tab, true );
 		}
 	}
 
@@ -586,6 +604,14 @@ class ToolsPage {
 				'callback' => array( $this->string_translations_panel, 'render' ),
 			),
 		);
+
+		if ( null !== $this->menu_sync_panel ) {
+			$sections['menus'] = array(
+				'label'    => __( 'Menu sync', 'wakalang' ),
+				'icon'     => 'menu-alt',
+				'callback' => array( $this->menu_sync_panel, 'render' ),
+			);
+		}
 
 		if ( null !== $this->doctor_panel ) {
 			$sections['doctor'] = array(

@@ -19,8 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * A page load issues exactly three queries regardless of row count: the anchor
  * row COUNT, the anchor row LIST, and one batched {@see TranslationRepository::find_for_groups()}
  * covering every row's group. Every post referenced by the page — anchors and
- * siblings alike — is primed into WordPress's post object cache in that same
- * batch, so cell resolution here *and* the admin page's per-cell action links
+ * siblings alike — is primed into WordPress's post object cache (and post meta,
+ * so Issue #715's `_wakalang_structure_check` reads stay in that same batch) so
+ * cell resolution here *and* the admin page's per-cell action links
  * (`get_edit_post_link()` / `get_permalink()`) resolve with no per-row query.
  */
 class TranslationHubMatrix {
@@ -62,16 +63,25 @@ class TranslationHubMatrix {
 	private $languages;
 
 	/**
+	 * Stored structure-check results (Issue #715).
+	 *
+	 * @var StructureCheckStore
+	 */
+	private $structure;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationHubQuery   $query        Row query.
-	 * @param TranslationRepository $translations Translation links repository.
-	 * @param LanguageRepository    $languages    Language registry.
+	 * @param TranslationHubQuery      $query        Row query.
+	 * @param TranslationRepository    $translations Translation links repository.
+	 * @param LanguageRepository       $languages    Language registry.
+	 * @param StructureCheckStore|null $structure    Stored structure-check results.
 	 */
-	public function __construct( TranslationHubQuery $query, TranslationRepository $translations, LanguageRepository $languages ) {
+	public function __construct( TranslationHubQuery $query, TranslationRepository $translations, LanguageRepository $languages, ?StructureCheckStore $structure = null ) {
 		$this->query        = $query;
 		$this->translations = $translations;
 		$this->languages    = $languages;
+		$this->structure    = null !== $structure ? $structure : new StructureCheckStore();
 	}
 
 	/**
@@ -151,7 +161,7 @@ class TranslationHubMatrix {
 		$post_ids = array_values( array_unique( $post_ids ) );
 
 		if ( ! empty( $post_ids ) && function_exists( '_prime_post_caches' ) ) {
-			_prime_post_caches( $post_ids, false, false );
+			_prime_post_caches( $post_ids, false, true );
 		}
 	}
 
@@ -202,6 +212,9 @@ class TranslationHubMatrix {
 	 * @return array<string,mixed>
 	 */
 	private function build_cell( $language_code, $anchor_id, $anchor_status, $link ) {
+		$structure_mismatch = false;
+		$structure_findings = array();
+
 		if ( null === $link ) {
 			$status             = self::STATUS_UNTRANSLATED;
 			$post_id            = null;
@@ -213,6 +226,9 @@ class TranslationHubMatrix {
 			$status             = ( 'publish' === $post_status ) ? self::STATUS_PUBLISHED : self::STATUS_DRAFT;
 			$needs_update       = $link->needs_update();
 			$translation_status = $link->translation_status();
+			$structure          = $this->structure_for( $post_id, $anchor_id );
+			$structure_mismatch = $structure['mismatch'];
+			$structure_findings = $structure['findings'];
 		}
 
 		/**
@@ -238,6 +254,39 @@ class TranslationHubMatrix {
 			'needs_update'       => $needs_update,
 			'post_id'            => $post_id,
 			'translation_status' => $translation_status,
+			'structure_mismatch' => $structure_mismatch,
+			'structure_findings' => $structure_findings,
+		);
+	}
+
+	/**
+	 * Stored structure-check labels for a translation cell.
+	 *
+	 * The default-language anchor is never compared to itself. Missing meta
+	 * means "not yet computed", not a mismatch — this method never recalculates.
+	 *
+	 * @param int $post_id   Linked post id.
+	 * @param int $anchor_id Default-language anchor id.
+	 * @return array{mismatch:bool,findings:array<int,string>}
+	 */
+	private function structure_for( $post_id, $anchor_id ) {
+		$empty = array(
+			'mismatch' => false,
+			'findings' => array(),
+		);
+
+		if ( (int) $post_id === (int) $anchor_id ) {
+			return $empty;
+		}
+
+		$stored = $this->structure->get( (int) $post_id );
+		if ( null === $stored || empty( $stored['mismatch'] ) ) {
+			return $empty;
+		}
+
+		return array(
+			'mismatch' => true,
+			'findings' => StructureCheckStore::labels( $stored['findings'] ),
 		);
 	}
 

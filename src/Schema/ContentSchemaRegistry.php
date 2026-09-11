@@ -11,9 +11,10 @@ namespace WakaLang\Schema;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Assembles the live content schema from three sources — the built-in scaffold
+ * Assembles the live content schema from four sources — the built-in scaffold
  * defaults, the `wakalang_content_schema` filter (first-party extension contract),
- * and any discovered `wpml-config.xml` — then validates every declaration against
+ * any discovered `wpml-config.xml`, and the Settings UI's `wakalang_content_schema`
+ * option (issue #717) — then validates every declaration against
  * {@see SchemaValidator}, resolves cross-source conflicts deterministically to the
  * most restrictive action, and forces secret/auth meta to `ignore`. Building is
  * lazy and memoized so the filter is read only when the schema is first needed.
@@ -65,11 +66,34 @@ class ContentSchemaRegistry implements ContentSchemaProvider {
 		$rules = ContentSchema::built_in_rules();
 		$rules = array_merge( $rules, $this->normalize( $this->filter_raw(), 'filter', $warnings ) );
 		$rules = array_merge( $rules, $this->wpml_rules( $warnings ) );
+		// The Settings UI source (issue #717) is deliberately merged last: it sits
+		// below the filter and wpml-config.xml in priority, and conflicts still
+		// resolve to the most restrictive action regardless of source order.
+		$rules = array_merge( $rules, $this->normalize( $this->stored_schema_raw(), 'ui', $warnings ) );
 
 		$resolved = $this->resolve( $rules, $warnings );
 		$resolved = $this->guard_sensitive( $resolved, $warnings );
 
 		return new ContentSchema( array_values( $resolved ), $warnings );
+	}
+
+	/**
+	 * The raw schema the Content Schema management UI stored.
+	 *
+	 * Same raw shape as {@see filter_raw()} so {@see normalize()} treats both
+	 * sources identically. Overridable seam so the option read can be inlined
+	 * under a test runner.
+	 *
+	 * @return array<string,mixed>
+	 */
+	protected function stored_schema_raw() {
+		if ( ! function_exists( 'get_option' ) ) {
+			return array();
+		}
+
+		$stored = get_option( UiSchemaOption::OPTION, array() );
+
+		return is_array( $stored ) ? $stored : array();
 	}
 
 	/**

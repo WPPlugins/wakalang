@@ -1,0 +1,77 @@
+/**
+ * WakaLang language suggestion banner (Issue #710).
+ *
+ * A single, modest bar pinned to the top of the viewport. Built by the
+ * companion JS, so the markup here is authoritative even though it is created
+ * client-side. CSS logical properties keep it usable in RTL layouts.
+ */
+
+.wakalang-suggestion-banner {
+	position: fixed;
+	z-index: 9998;
+	inset-block-start: 0;
+	inset-inline-start: 0;
+	inset-inline-end: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 16px;
+	background: #f0f6fc;
+	border-block-end: 1px solid #dcdcde;
+	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.08 );
+	font-size: 14px;
+	line-height: 1.4;
+	color: #1d2327;
+}
+
+/* The admin bar is fixed to the same edge and sits above the banner
+   (core z-index 99999); clear it instead of hiding under it. */
+body.admin-bar .wakalang-suggestion-banner {
+	inset-block-start: 32px;
+}
+
+@media screen and ( max-width: 782px ) {
+
+	body.admin-bar .wakalang-suggestion-banner {
+		inset-block-start: 46px;
+	}
+}
+
+.wakalang-suggestion-banner__message {
+	margin: 0;
+	padding: 0;
+}
+
+.wakalang-suggestion-banner__link {
+	color: #0a4b78;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
+.wakalang-suggestion-banner__close {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	min-height: 32px;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 4px;
+	background: transparent;
+	color: #50575e;
+	font-size: 20px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.wakalang-suggestion-banner__close::before {
+	content: "\00d7";
+}
+
+.wakalang-suggestion-banner__close:hover,
+.wakalang-suggestion-banner__close:focus-visible {
+	border-color: #2271b1;
+	color: #0a4b78;
+}

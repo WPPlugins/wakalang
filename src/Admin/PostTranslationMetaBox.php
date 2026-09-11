@@ -14,6 +14,7 @@ use WakaLang\Language\Flag;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
 use WakaLang\Translation\SourceChangeDiffLocator;
+use WakaLang\Translation\StructureCheckStore;
 use WakaLang\Translation\TranslationCandidateFinder;
 use WakaLang\Translation\TranslationFreshnessTracker;
 use WakaLang\Translation\TranslationGroupResolver;
@@ -84,6 +85,13 @@ class PostTranslationMetaBox {
 	private $diff_locator;
 
 	/**
+	 * Stored structure-check results (Issue #715).
+	 *
+	 * @var StructureCheckStore
+	 */
+	private $structure;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository        $translations  Translation links repository.
@@ -100,19 +108,24 @@ class PostTranslationMetaBox {
 	 *                                                   defaults to a new instance over the
 	 *                                                   same repository and the default
 	 *                                                   language (injectable for testing).
+	 * @param StructureCheckStore|null     $structure     Stored structure-check results;
+	 *                                                   defaults to a new store (injectable
+	 *                                                   for testing / shared wiring).
 	 */
 	public function __construct(
 		TranslationRepository $translations,
 		LanguageRepository $languages,
 		?TranslationDraftService $draft_service = null,
 		?TranslatablePostTypes $post_types = null,
-		?SourceChangeDiffLocator $diff_locator = null
+		?SourceChangeDiffLocator $diff_locator = null,
+		?StructureCheckStore $structure = null
 	) {
 		$this->translations  = $translations;
 		$this->languages     = $languages;
 		$this->draft_service = null !== $draft_service ? $draft_service : new TranslationDraftService( $translations, $languages );
 		$this->post_types    = null !== $post_types ? $post_types : new TranslatablePostTypes( new Options() );
 		$this->diff_locator  = null !== $diff_locator ? $diff_locator : new SourceChangeDiffLocator( $translations, $languages->default_code() );
+		$this->structure     = null !== $structure ? $structure : new StructureCheckStore();
 	}
 
 	/**
@@ -223,6 +236,7 @@ class PostTranslationMetaBox {
 			if ( $link && $link->needs_update() ) {
 				$this->render_needs_update_notice( $post_id, $link );
 			}
+			$this->render_structure_mismatch_notice( $post_id );
 			$this->render_group( $group_id, $post_id );
 			$this->render_unlink( $post_id );
 		} else {
@@ -319,7 +333,7 @@ class PostTranslationMetaBox {
 			esc_url( $edit ),
 			esc_attr( $label ),
 			$this->language_flag_text( $language )
-		) . $this->needs_update_badge( (int) $post_id );
+		) . $this->needs_update_badge( (int) $post_id ) . $this->structure_mismatch_badge( (int) $post_id );
 	}
 
 	/**
@@ -338,6 +352,25 @@ class PostTranslationMetaBox {
 		echo '</p>';
 
 		$this->render_source_change_diff( (int) $post_id, $link );
+	}
+
+	/**
+	 * Render a warning when this translation's stored structure check disagrees
+	 * with the source (Issue #715). This never blocks publish.
+	 *
+	 * @param int $post_id Current post id.
+	 * @return void
+	 */
+	private function render_structure_mismatch_notice( $post_id ) {
+		$labels = $this->structure_labels( (int) $post_id );
+		if ( empty( $labels ) ) {
+			return;
+		}
+
+		echo '<p class="notice notice-warning inline wakalang-translation-structure-mismatch">';
+		echo '<span class="wakalang-translation-structure-mismatch__badge">' . esc_html__( 'Structure mismatch', 'wakalang' ) . '</span> ';
+		echo esc_html( implode( ' ', $labels ) );
+		echo '</p>';
 	}
 
 	/**
@@ -431,6 +464,44 @@ class PostTranslationMetaBox {
 			. '">'
 			. esc_html__( 'Needs update', 'wakalang' )
 			. '</span>';
+	}
+
+	/**
+	 * Small status badge for a sibling whose structure disagrees with the source.
+	 *
+	 * @param int $post_id Post id.
+	 * @return string
+	 */
+	private function structure_mismatch_badge( $post_id ) {
+		$labels = $this->structure_labels( (int) $post_id );
+		if ( empty( $labels ) ) {
+			return '';
+		}
+
+		$summary = implode( ' ', $labels );
+
+		return ' <span class="wakalang-translation-structure-mismatch__badge" aria-label="'
+			. esc_attr( $summary )
+			. '" title="'
+			. esc_attr( $summary )
+			. '">'
+			. esc_html__( 'Structure mismatch', 'wakalang' )
+			. '</span>';
+	}
+
+	/**
+	 * Translated structure-finding labels for a post, or empty when none stored.
+	 *
+	 * @param int $post_id Post id.
+	 * @return array<int,string>
+	 */
+	private function structure_labels( $post_id ) {
+		$stored = $this->structure->get( (int) $post_id );
+		if ( null === $stored || empty( $stored['mismatch'] ) ) {
+			return array();
+		}
+
+		return StructureCheckStore::labels( $stored['findings'] );
 	}
 
 	/**

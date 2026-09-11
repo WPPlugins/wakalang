@@ -669,6 +669,11 @@ function TranslationSidebar( { postId } ) {
 				{ languages.map( ( language ) => {
 					const link = linksByLanguage[ language.code ];
 					const status = linkStatus( link );
+					const findings = Array.isArray(
+						link && link.structure_findings
+					)
+						? link.structure_findings
+						: [];
 
 					return (
 						<li
@@ -682,6 +687,29 @@ function TranslationSidebar( { postId } ) {
 							>
 								{ STATUS_LABELS[ status ] }
 							</span>
+							{ link && link.structure_mismatch && (
+								<Notice
+									status="warning"
+									isDismissible={ false }
+									className="wakalang-translation-sidebar__structure"
+								>
+									<strong>
+										{ __(
+											'Structure mismatch',
+											'wakalang'
+										) }
+									</strong>
+									{ findings.length > 0 && (
+										<ul>
+											{ findings.map( ( finding ) => (
+												<li key={ finding }>
+													{ finding }
+												</li>
+											) ) }
+										</ul>
+									) }
+								</Notice>
+							) }
 							{ link && link.object_id !== postId && (
 								<Button
 									variant="link"

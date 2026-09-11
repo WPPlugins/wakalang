@@ -80,20 +80,11 @@ class TermTranslationFields {
 	private $taxonomy_registry;
 
 	/**
-	 * Shared language-scoping SQL builder (issue #637, same builder
-	 * {@see \WakaLang\Admin\PostListLanguageFlags} uses for posts).
+	 * Request handling (save, filters, create-translation redirect).
 	 *
-	 * @var LanguageQueryClauses
+	 * @var TermTranslationController
 	 */
-	private $clauses;
-
-	/**
-	 * Language code carried from {@see filter_get_terms_args()} to the one-shot
-	 * {@see filter_clauses()} injector for the active list-table filter.
-	 *
-	 * @var string
-	 */
-	private $filter_language = '';
+	private $controller;
 
 	/**
 	 * Constructor.
@@ -116,6 +107,8 @@ class TermTranslationFields {
 	 *                                                                         defaults to a new instance
 	 *                                                                         (injectable for testing / shared
 	 *                                                                         wiring).
+	 * @param TermTranslationController|null                $controller      Request handler; defaults to a new
+	 *                                                                         instance over the same repositories.
 	 */
 	public function __construct(
 		TranslationRepository $translations,
@@ -124,15 +117,16 @@ class TermTranslationFields {
 		?TermTranslationFieldsRenderer $renderer = null,
 		?TermTranslationDraftService $draft_service = null,
 		?TermTranslationCandidateSearchController $search_controller = null,
-		?TranslatableTaxonomies $taxonomies = null
+		?TranslatableTaxonomies $taxonomies = null,
+		?TermTranslationController $controller = null
 	) {
 		$this->translations      = $translations;
 		$this->languages         = $languages;
-		$this->clauses           = $clauses;
 		$this->renderer          = null !== $renderer ? $renderer : new TermTranslationFieldsRenderer( $translations, $languages );
 		$this->draft_service     = null !== $draft_service ? $draft_service : new TermTranslationDraftService( $translations, $languages );
 		$this->taxonomy_registry = null !== $taxonomies ? $taxonomies : new TranslatableTaxonomies();
 		$this->search_controller = null !== $search_controller ? $search_controller : new TermTranslationCandidateSearchController( new TermCandidateFinder( $translations, $languages, $this->taxonomy_registry ) );
+		$this->controller        = null !== $controller ? $controller : new TermTranslationController( $translations, $languages, $clauses, $this->draft_service, $this->taxonomy_registry );
 	}
 
 	/**
@@ -141,12 +135,12 @@ class TermTranslationFields {
 	 * @return void
 	 */
 	public function register() {
-		add_action( 'created_term', array( $this, 'save' ), 10, 3 );
-		add_action( 'edited_term', array( $this, 'save' ), 10, 3 );
+		add_action( 'created_term', array( $this->controller, 'save' ), 10, 3 );
+		add_action( 'edited_term', array( $this->controller, 'save' ), 10, 3 );
 		add_filter( 'term_name', array( $this, 'filter_term_name' ), 10, 2 );
-		add_filter( 'get_terms_args', array( $this, 'filter_get_terms_args' ), 10, 2 );
+		add_filter( 'get_terms_args', array( $this->controller, 'filter_get_terms_args' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
-		add_action( 'admin_post_' . self::CREATE_ACTION, array( $this, 'handle_create_translation' ) );
+		add_action( 'admin_post_' . self::CREATE_ACTION, array( $this->controller, 'handle_create_translation' ) );
 
 		foreach ( $this->taxonomies() as $taxonomy ) {
 			add_action( $taxonomy . '_add_form_fields', array( $this, 'render_add_fields' ) );
@@ -217,33 +211,46 @@ class TermTranslationFields {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Create a term translation (delegates to {@see TermTranslationController}).
+	 *
+	 * @return void
+	 */
 	public function handle_create_translation() {
-		check_admin_referer( self::CREATE_NONCE );
+		$this->controller->handle_create_translation();
+	}
 
-		$source_id = isset( $_GET['source_term'] ) ? (int) $_GET['source_term'] : 0;
-		$target    = isset( $_GET['target_language'] ) ? sanitize_key( wp_unslash( $_GET['target_language'] ) ) : '';
+	/**
+	 * Persist term language/group metadata (delegates to the controller).
+	 *
+	 * @param int    $term_id  Term id.
+	 * @param int    $tt_id    Term-taxonomy id.
+	 * @param string $taxonomy Taxonomy name.
+	 * @return void
+	 */
+	public function save( $term_id, $tt_id, $taxonomy ) {
+		$this->controller->save( $term_id, $tt_id, $taxonomy );
+	}
 
-		if ( ! current_user_can( 'edit_term', $source_id ) ) {
-			wp_die( esc_html__( 'You are not allowed to do that.', 'wakalang' ) );
-		}
+	/**
+	 * Scope taxonomy list-table queries (delegates to the controller).
+	 *
+	 * @param array<string,mixed> $args       Terms query args.
+	 * @param string|string[]     $taxonomies Taxonomy names.
+	 * @return array<string,mixed>
+	 */
+	public function filter_get_terms_args( array $args, $taxonomies ) {
+		return $this->controller->filter_get_terms_args( $args, $taxonomies );
+	}
 
-		$source_term = get_term( $source_id );
-		$taxonomy    = ( ! is_wp_error( $source_term ) && $source_term ) ? (string) $source_term->taxonomy : '';
-
-		$result = $this->draft_service->create_draft( $source_id, $target );
-
-		// A term.php edit link is meaningless without a taxonomy (unlike posts,
-		// which resolve purely by id); fall back to the admin root when the
-		// source term itself could not be resolved.
-		$redirect = admin_url();
-		if ( '' !== $taxonomy ) {
-			$edit_link_id = is_wp_error( $result ) ? $source_id : (int) $result;
-			$edit_link    = get_edit_term_link( $edit_link_id, $taxonomy );
-			$redirect     = $edit_link ? $edit_link : admin_url();
-		}
-
-		wp_safe_redirect( $redirect );
-		exit;
+	/**
+	 * Inject language SQL into a terms query (delegates to the controller).
+	 *
+	 * @param array<string,string> $clauses SQL clause fragments.
+	 * @return array<string,string>
+	 */
+	public function filter_clauses( $clauses ) {
+		return $this->controller->filter_clauses( $clauses );
 	}
 
 	/**
@@ -340,11 +347,11 @@ class TermTranslationFields {
 		// The list-table language filter (issue #637) can surface a non-main
 		// row on its own terms — relabeling it to the main-language sibling's
 		// name here would defeat the point of picking that language.
-		if ( $this->should_filter_term_list() && $this->selected_language() === $link->language_code() ) {
+		if ( $this->controller->should_filter_term_list() && $this->controller->selected_language() === $link->language_code() ) {
 			return $name;
 		}
 
-		$main_code = $this->main_language_code();
+		$main_code = $this->controller->main_language_code();
 		if ( $link->language_code() === $main_code ) {
 			return $name;
 		}
@@ -374,73 +381,6 @@ class TermTranslationFields {
 	 * @param string|string[]     $taxonomies Taxonomy names.
 	 * @return array<string,mixed>
 	 */
-	public function filter_get_terms_args( array $args, $taxonomies ) {
-		if ( ! $this->should_filter_term_list() ) {
-			return $args;
-		}
-
-		// `get_terms_args`/`terms_clauses` fire for every get_terms() call that
-		// happens during an edit-tags.php request, not just the list table's own
-		// row/count query — e.g. `_get_term_hierarchy()` rebuilds and persists
-		// `{$taxonomy}_children` via `get_terms( array( 'get' => 'all', ... ) )`
-		// whenever a term is saved/deleted on this screen (wp-includes/taxonomy.php).
-		// Scoping such a call to one language would bake an incomplete hierarchy
-		// into that site-wide option, so `get => 'all'` — a request only an
-		// internal "give me literally everything" caller makes — is left alone.
-		if ( isset( $args['get'] ) && 'all' === $args['get'] ) {
-			return $args;
-		}
-
-		$taxonomies = array_values(
-			array_filter(
-				array_map( 'strval', (array) $taxonomies )
-			)
-		);
-
-		$supported = array_values( array_intersect( $taxonomies, $this->taxonomies() ) );
-		if ( empty( $supported ) || empty( $this->languages->enabled() ) ) {
-			return $args;
-		}
-
-		$selected = $this->selected_language();
-		if ( '' !== $selected ) {
-			$this->filter_language = $selected;
-			add_filter( 'terms_clauses', array( $this, 'filter_clauses' ) );
-			return $args;
-		}
-
-		$exclude = isset( $args['exclude'] ) ? array_map( 'intval', (array) $args['exclude'] ) : array();
-		$exclude = array_merge( $exclude, $this->exclude_non_main_language_terms( $supported ) );
-		$exclude = array_values( array_unique( array_filter( $exclude ) ) );
-
-		if ( empty( $exclude ) ) {
-			return $args;
-		}
-
-		$args['exclude'] = $exclude;
-
-		return $args;
-	}
-
-	/**
-	 * Inject the language JOIN/WHERE into the taxonomy list-table's SQL clauses
-	 * for a picked language (issue #637). Removes itself immediately (like
-	 * {@see \WakaLang\Admin\PostListLanguageFlags::filter_clauses()}) so it never
-	 * leaks into a later terms query reusing the same request.
-	 *
-	 * Uses POLICY_SHOW_EVERYWHERE (not the POLICY_HIDE the default exclusion
-	 * above effectively produces) so an as-yet-unassigned term is never hidden
-	 * by picking a language — the acceptance criterion for issue #637.
-	 *
-	 * @param array<string,string> $clauses The terms SQL clause fragments.
-	 * @return array<string,string>
-	 */
-	public function filter_clauses( $clauses ) {
-		remove_filter( 'terms_clauses', array( $this, 'filter_clauses' ), 10 );
-
-		return $this->clauses->apply_to_term_clauses( $clauses, $this->filter_language, LanguageQueryClauses::POLICY_SHOW_EVERYWHERE );
-	}
-
 	/**
 	 * Add the language filter drop-down to the taxonomy list-table's views row.
 	 *
@@ -467,7 +407,7 @@ class TermTranslationFields {
 		$screen    = get_current_screen();
 		$taxonomy  = $screen ? (string) $screen->taxonomy : '';
 		$post_type = $screen ? (string) $screen->post_type : '';
-		$selected  = $this->selected_language();
+		$selected  = $this->controller->selected_language();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, carried into a GET form field below so an active search survives picking a language; no state change.
 		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 
@@ -513,86 +453,8 @@ class TermTranslationFields {
 	 *
 	 * @return string
 	 */
-	private function selected_language() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list-table filter; value validated against the registry below, no state change.
-		if ( ! isset( $_GET[ self::FILTER_VAR ] ) ) {
-			return '';
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see note above.
-		$code     = sanitize_text_field( wp_unslash( $_GET[ self::FILTER_VAR ] ) );
-		$language = $this->languages->get( $code );
-
-		if ( ! $language || ! $language->is_enabled() ) {
-			return '';
-		}
-
-		return $language->code();
-	}
-
 	/**
-	 * Persist term language/group metadata.
-	 *
-	 * @param int    $term_id  Term id.
-	 * @param int    $tt_id    Term-taxonomy id.
-	 * @param string $taxonomy Taxonomy name.
-	 * @return void
-	 */
-	public function save( $term_id, $tt_id, $taxonomy ) {
-		unset( $tt_id );
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		if ( ! $this->should_save( (int) $term_id, (string) $taxonomy, wp_unslash( $_POST ) ) ) {
-			return;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		if ( ! empty( $_POST['wakalang_unlink_term'] ) ) {
-			$this->translations->unlink( 'term', (int) $term_id );
-			return;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$language = isset( $_POST['wakalang_term_language'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['wakalang_term_language'] ) ) : '';
-		if ( ! $this->languages->is_valid_code( $language ) ) {
-			return;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$raw_group = isset( $_POST['wakalang_term_group_id'] ) ? TranslationGroupResolver::sanitize_group_id( wp_unslash( $_POST['wakalang_term_group_id'] ) ) : '';
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
-		$link_term = isset( $_POST['wakalang_link_term'] ) ? (int) $_POST['wakalang_link_term'] : 0;
-
-		$group_id = $this->target_group_for( $raw_group, $link_term, (int) $term_id );
-
-		// See PostTranslationMetaBox::save() for why this is recomputed on every
-		// save rather than only recorded once (issue #725).
-		$source_language = TranslationGroupResolver::resolve_source_language(
-			$this->translations,
-			'term',
-			$group_id,
-			$this->languages->default_code(),
-			$language,
-			(int) $term_id
-		);
-
-		$this->translations->link( 'term', (int) $term_id, $language, $group_id, (string) $taxonomy, $source_language );
-	}
-
-	/**
-	 * Resolve the group a term should join.
-	 *
-	 * @param string $raw_group       Hidden group-id field value.
-	 * @param int    $link_term       "Link existing term" field value.
-	 * @param int    $current_term_id Term being saved.
-	 * @return string|null
-	 */
-	public function target_group_for( $raw_group, $link_term, $current_term_id ) {
-		return TranslationGroupResolver::resolve_target_group( $this->translations, 'term', $raw_group, $link_term, $current_term_id );
-	}
-
-	/**
-	 * Whether save() should persist.
+	 * Whether save() should persist (delegates to the controller).
 	 *
 	 * @param int                 $term_id   Term id.
 	 * @param string              $taxonomy  Taxonomy name.
@@ -600,89 +462,28 @@ class TermTranslationFields {
 	 * @return bool
 	 */
 	public function should_save( $term_id, $taxonomy, array $post_data ) {
-		if ( ! in_array( (string) $taxonomy, $this->taxonomies(), true ) ) {
-			return false;
-		}
-
-		if ( empty( $post_data[ self::NONCE ] ) || ! wp_verify_nonce( sanitize_text_field( $post_data[ self::NONCE ] ), self::NONCE ) ) {
-			return false;
-		}
-
-		if ( ! current_user_can( 'manage_categories' ) && ! current_user_can( 'edit_term', $term_id ) ) {
-			return false;
-		}
-
-		return ! empty( $post_data['wakalang_term_language'] ) || ! empty( $post_data['wakalang_unlink_term'] );
+		return $this->controller->should_save( $term_id, $taxonomy, $post_data );
 	}
 
 	/**
-	 * The WakaLang language matching the WordPress site locale.
+	 * Resolve the group a term should join (delegates to the controller).
 	 *
-	 * Falls back to the configured WakaLang default when the site locale is not
-	 * represented in the enabled language registry.
+	 * @param string $raw_group       Hidden group-id field value.
+	 * @param int    $link_term       "Link existing term" field value.
+	 * @param int    $current_term_id Term being saved.
+	 * @return string|null
+	 */
+	public function target_group_for( $raw_group, $link_term, $current_term_id ) {
+		return $this->controller->target_group_for( $raw_group, $link_term, $current_term_id );
+	}
+
+	/**
+	 * Main language code for list-table relabeling (delegates to the controller).
 	 *
 	 * @return string
 	 */
 	public function main_language_code() {
-		return $this->languages->main_code();
-	}
-
-	/**
-	 * Term ids that should be hidden from taxonomy list tables.
-	 *
-	 * Only translated terms that are not the current site's main-language member
-	 * of their group are removed. If a group does not have a main-language member
-	 * yet, the existing term remains visible.
-	 *
-	 * @param string[] $taxonomies Taxonomy names.
-	 * @return int[]
-	 */
-	private function exclude_non_main_language_terms( array $taxonomies ) {
-		$main_code = $this->main_language_code();
-		$groups    = array();
-
-		foreach ( $this->translations->all_links() as $link ) {
-			if ( 'term' !== $link->object_type() ) {
-				continue;
-			}
-
-			if ( ! in_array( $link->object_subtype(), $taxonomies, true ) ) {
-				continue;
-			}
-
-			$groups[ $link->group_id() ][ $link->language_code() ] = $link->object_id();
-		}
-
-		$exclude = array();
-		foreach ( $groups as $members ) {
-			if ( ! isset( $members[ $main_code ] ) ) {
-				continue;
-			}
-
-			foreach ( $members as $language_code => $object_id ) {
-				if ( $language_code === $main_code ) {
-					continue;
-				}
-
-				$exclude[] = (int) $object_id;
-			}
-		}
-
-		return array_values( array_unique( $exclude ) );
-	}
-
-	/**
-	 * Whether the current admin request is the taxonomy list table.
-	 *
-	 * @return bool
-	 */
-	private function should_filter_term_list() {
-		if ( ! is_admin() ) {
-			return false;
-		}
-
-		$pagenow = isset( $GLOBALS['pagenow'] ) ? (string) $GLOBALS['pagenow'] : '';
-		return 'edit-tags.php' === $pagenow;
+		return $this->controller->main_language_code();
 	}
 
 	/**

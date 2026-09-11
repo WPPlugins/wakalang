@@ -16,8 +16,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * "多言語SEO出力の整合性診断" (issue #289).
  *
- * WakaLang emits no canonical / Open Graph / Twitter Card / Schema.org tags of
- * its own — those come from WordPress core or an SEO plugin. This check performs
+ * WakaLang emits no canonical / Twitter Card / Schema.org tags of its own —
+ * those come from WordPress core or an SEO plugin. `og:locale` /
+ * `og:locale:alternate` are the one exception: {@see \WakaLang\Frontend\OpenGraphLocaleRenderer}
+ * emits them itself when no SEO plugin is detected (Issue #711), which is what
+ * keeps the analyzer's own og:locale findings at zero on a bare theme (the
+ * acceptance criterion this issue introduced). This check performs
  * no I/O; it reads the last front-end observation recorded by
  * {@see \WakaLang\Seo\SeoConsistencyObserver} in the {@see SeoConsistencyStore}, so
  * it stays read-only and bounded (one option read) and every surface — the Tools

@@ -189,6 +189,22 @@ class Options {
 	}
 
 	/**
+	 * Reset the class's static state (test seam, Issue #721).
+	 *
+	 * `$settings_group_registered` marks that the non-persistent cache group
+	 * declaration already happened in this process. That is true for a web
+	 * server's lifetime, but a test runner reuses one process across many
+	 * simulated requests — Track B rolls the DB back per test while this flag
+	 * stays true, so `WakaLang\Testing\StateReset` re-arms it in every test's
+	 * `set_up()`. `wp_cache_add_non_persistent_groups()` is idempotent.
+	 *
+	 * @return void
+	 */
+	public static function reset_for_tests() {
+		self::$settings_group_registered = false;
+	}
+
+	/**
 	 * The configured missing-translation fallback mode.
 	 *
 	 * The single source for the `fallback_mode` policy, read by both the switcher
@@ -367,6 +383,24 @@ class Options {
 	}
 
 	/**
+	 * Whether the visitor-side language suggestion banner is enabled.
+	 *
+	 * When enabled, {@see \WakaLang\Frontend\LanguageSuggestionBanner} hands a
+	 * small front-end script the page's translation availability and lets the
+	 * *visitor's* browser decide whether to surface a "this page is also
+	 * available in English" bar (Issue #710). The server never reads cookies or
+	 * browser headers for this, so prefixed URLs stay fully page-cacheable
+	 * (PRODUCT_SPEC §2.1).
+	 *
+	 * @return bool
+	 */
+	public function language_suggestion_banner_enabled() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['language_suggestion_banner_enabled'] );
+	}
+
+	/**
 	 * Whether the core per-language sitemap should stay enabled even when a
 	 * third-party SEO plugin (Yoast/Rank Math) has disabled WordPress core's own
 	 * sitemap in favour of its own.
@@ -383,6 +417,23 @@ class Options {
 		$settings = $this->get_settings();
 
 		return ! empty( $settings['sitemap_force_core_with_seo_plugin'] );
+	}
+
+	/**
+	 * Whether WakaLang should emit `og:locale` / `og:locale:alternate` meta
+	 * tags in `wp_head` for the current page's language.
+	 *
+	 * Only takes effect when no third-party SEO plugin is detected
+	 * ({@see \WakaLang\Diagnostics\SeoEnvironment::active_plugin()}) — a
+	 * detected plugin already owns Open Graph output, and WakaLang never
+	 * competes with it (Issue #711).
+	 *
+	 * @return bool
+	 */
+	public function emit_og_locale() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['emit_og_locale'] );
 	}
 
 	/**

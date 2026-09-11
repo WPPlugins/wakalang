@@ -138,6 +138,19 @@ class StringTranslationsPanel {
 			<td>
 				<?php $this->render_text_field( $code, 'blogname', __( 'Site title', 'wakalang' ), $values ); ?>
 				<?php $this->render_text_field( $code, 'blogdescription', __( 'Tagline', 'wakalang' ), $values ); ?>
+				<?php
+				$this->render_text_field(
+					$code,
+					'banner_message',
+					__( 'Language suggestion banner', 'wakalang' ),
+					$values,
+					sprintf(
+						/* translators: %s: literal "%s" placeholder. */
+						__( 'Text of the "also available in another language" bar shown to visitors whose browser language differs. Use %s where the target language\'s name should appear.', 'wakalang' ),
+						'%s'
+					)
+				);
+				?>
 				<?php $this->render_date_time_fields( $code, $values ); ?>
 				<?php $this->render_media_field( $code, 'custom_logo', __( 'Logo', 'wakalang' ), $values ); ?>
 				<?php $this->render_media_field( $code, 'site_icon', __( 'Site icon', 'wakalang' ), $values ); ?>
@@ -147,15 +160,17 @@ class StringTranslationsPanel {
 	}
 
 	/**
-	 * Render one plain-text field (site title / tagline / date / time format).
+	 * Render one plain-text field (site title / tagline / date / time format /
+	 * banner message).
 	 *
-	 * @param string               $code   Language code.
-	 * @param string               $field  One of StringTranslations::FIELDS.
-	 * @param string               $label  Field label.
-	 * @param array<string,string> $values This language's stored field values.
+	 * @param string               $code        Language code.
+	 * @param string               $field       One of StringTranslations::FIELDS.
+	 * @param string               $label       Field label.
+	 * @param array<string,string> $values      This language's stored field values.
+	 * @param string               $description Optional help text shown beneath the input.
 	 * @return void
 	 */
-	private function render_text_field( $code, $field, $label, array $values ) {
+	private function render_text_field( $code, $field, $label, array $values, $description = '' ) {
 		$value = isset( $values[ $field ] ) ? $values[ $field ] : '';
 		$id    = 'wakalang-string-' . $code . '-' . $field;
 		?>
@@ -168,6 +183,9 @@ class StringTranslationsPanel {
 				name="wakalang_string_translations[<?php echo esc_attr( $code ); ?>][<?php echo esc_attr( $field ); ?>]"
 				value="<?php echo esc_attr( $value ); ?>" />
 		</p>
+		<?php if ( '' !== $description ) : ?>
+			<p class="description"><?php echo esc_html( $description ); ?></p>
+		<?php endif; ?>
 		<?php
 	}
 

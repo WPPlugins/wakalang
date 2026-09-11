@@ -7,6 +7,8 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Admin\Hub\HubController;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -43,18 +45,19 @@ class HelpTabs {
 			return;
 		}
 
-		foreach ( $this->tabs() as $tab ) {
+		foreach ( $this->tabs( $screen ) as $tab ) {
 			$screen->add_help_tab( $tab );
 		}
 	}
 
 	/**
-	 * Help tab definitions.
+	 * Help tab definitions, including one screen-specific tab when applicable.
 	 *
+	 * @param object $screen Current admin screen.
 	 * @return array<int,array{id:string,title:string,content:string}>
 	 */
-	private function tabs() {
-		return array(
+	private function tabs( $screen ) {
+		$tabs = array(
 			array(
 				'id'      => 'wakalang-overview',
 				'title'   => __( 'Overview', 'wakalang' ),
@@ -76,5 +79,63 @@ class HelpTabs {
 				'content' => '<p>' . esc_html__( 'Use the Guide screen for full instructions. Free support belongs in the WordPress.org forum; Pro, billing, license, and account questions use the Pro support route shown in the plugin.', 'wakalang' ) . '</p>',
 			),
 		);
+
+		$specific = $this->screen_specific_tab( isset( $screen->id ) ? (string) $screen->id : '' );
+		if ( null !== $specific ) {
+			$tabs[] = $specific;
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * One operational help tab tailored to the current WakaLang admin screen.
+	 *
+	 * @param string $screen_id {@see WP_Screen::$id} (tests often use the page slug directly).
+	 * @return array{id:string,title:string,content:string}|null
+	 */
+	private function screen_specific_tab( $screen_id ) {
+		$map = array(
+			LanguagesPage::MENU_SLUG => array(
+				'id'      => 'wakalang-help-languages',
+				'title'   => __( 'This screen', 'wakalang' ),
+				'content' => '<p>' . esc_html__( 'Add enabled languages, set the default, and reorder how they appear in the switcher. URL prefixes and locale codes are fixed after a language is created — remove and re-add to change them.', 'wakalang' ) . '</p>',
+			),
+			HubController::PAGE_SLUG => array(
+				'id'      => 'wakalang-help-translation-hub',
+				'title'   => __( 'This screen', 'wakalang' ),
+				'content' => '<p>' . esc_html__( 'Filter content by type, language, status, or date, then create missing translations in bulk or open a row to edit. Filter URLs are shareable; use Screen Options to change how many rows appear per page.', 'wakalang' ) . '</p>',
+			),
+			ToolsPage::PAGE_SLUG     => array(
+				'id'      => 'wakalang-help-tools',
+				'title'   => __( 'This screen', 'wakalang' ),
+				'content' => '<p>' . esc_html__( 'Run maintenance tasks: assign a default language to unlabeled content, review translation coverage, migrate from another plugin, and manage string translations or translation relationships.', 'wakalang' ) . '</p>',
+			),
+			SettingsPage::PAGE_SLUG  => array(
+				'id'      => 'wakalang-help-settings',
+				'title'   => __( 'This screen', 'wakalang' ),
+				'content' => '<p>' . esc_html__( 'Configure URL routing, the language switcher, query filtering, and integration options. Changes here affect every language — save each tab before switching away.', 'wakalang' ) . '</p>',
+			),
+		);
+
+		if ( isset( $map[ $screen_id ] ) ) {
+			return $map[ $screen_id ];
+		}
+
+		foreach ( $map as $slug => $tab ) {
+			if ( LanguagesPage::MENU_SLUG === $slug ) {
+				if ( in_array( $screen_id, array( LanguagesPage::MENU_SLUG, 'toplevel_page_' . LanguagesPage::MENU_SLUG ), true ) ) {
+					return $tab;
+				}
+				continue;
+			}
+
+			$suffix = '_page_' . $slug;
+			if ( false !== strpos( $screen_id, $suffix ) && substr( $screen_id, -strlen( $slug ) ) === $slug ) {
+				return $tab;
+			}
+		}
+
+		return null;
 	}
 }

@@ -1,0 +1,205 @@
+<?php
+/**
+ * Registers the services every request needs.
+ *
+ * @package WakaLang
+ */
+
+namespace WakaLang\Bootstrap;
+
+defined( 'ABSPATH' ) || exit;
+
+use WakaLang\Api\ExtensionApi;
+use WakaLang\Blocks\QueryLoopLanguageScopeEditorAssets;
+use WakaLang\Frontend\AdminBarLanguageMenu;
+use WakaLang\Frontend\LanguageAttributesFilter;
+use WakaLang\Frontend\LocaleSwitcher;
+use WakaLang\Frontend\StringTranslationFilter;
+use WakaLang\Infrastructure\Database;
+use WakaLang\Infrastructure\RewriteRules;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Integrations\MarkdownRendererIntegration;
+use WakaLang\Rest\LanguagesController;
+use WakaLang\Rest\PostTranslationsField;
+use WakaLang\Rest\QueryLoopLanguageScopeRestFilter;
+use WakaLang\Translation\PostDeletionHandler;
+use WakaLang\Translation\PostTermSync;
+use WakaLang\Translation\PostsCacheInvalidator;
+use WakaLang\Translation\RequestGraphPrimer;
+use WakaLang\Translation\RestCategorySync;
+use WakaLang\Translation\TermDeletionHandler;
+use WakaLang\Translation\TranslationFreshnessTracker;
+use WakaLang\Translation\TranslationUrlFilter;
+
+/**
+ * The always-on wiring: language spine, persistence, REST and feature flags.
+ *
+ * Everything here must run on every request (front end, admin, REST, CLI and
+ * cron) either because the hooks self-guard or because the surfaces span
+ * request types — the translation permission model covers REST/CLI, the prune
+ * hooks fire in admin while the stores are read on the front end, and the REST
+ * controllers self-register on `rest_api_init`.
+ */
+class CoreRegistrar {
+
+	/**
+	 * Shared service container.
+	 *
+	 * @var Container
+	 */
+	private $container;
+
+	/**
+	 * The booted plugin (feature-flag filter owner).
+	 *
+	 * @var \WakaLang\Plugin
+	 */
+	private $plugin;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param Container        $container Shared service container.
+	 * @param \WakaLang\Plugin $plugin    The booted plugin instance.
+	 */
+	public function __construct( Container $container, $plugin ) {
+		$this->container = $container;
+		$this->plugin    = $plugin;
+	}
+
+	/**
+	 * Register every always-needed service.
+	 *
+	 * @return void
+	 */
+	public function register() {
+		$c = $this->container;
+
+		// Settings are memoised per gateway instance (Issue #432); this keeps the
+		// memo honest when the option is written by WordPress itself — the admin
+		// Settings API save — rather than through Options::update_settings().
+		Options::register_cache_invalidation();
+
+		// Translation links persistence (used by the meta box and the deletion cascade).
+		add_action( 'init', array( new PostDeletionHandler( $c->translations() ), 'register' ) );
+		add_action( 'init', array( new TermDeletionHandler( $c->translations() ), 'register' ) );
+
+		// Minimal translation permission model (Issue #304): narrows core post
+		// capabilities to a per-user assigned-language allow-list. Registered
+		// unconditionally (not admin-only) so it also covers REST/CLI requests.
+		$c->translation_permissions()->register();
+
+		// Category mirroring across translations, split by concern. The REST adapter
+		// and the picker filter both delegate back to the same PostTermSync instance
+		// so its recursion guard is shared (do not re-instantiate the core).
+		$c->post_term_sync()->register();
+		$c->category_picker()->register();
+		( new RestCategorySync( $c->post_term_sync(), $c->category_picker() ) )->register();
+
+		// Invalidate the WP posts query cache when a translation group changes, so
+		// a persistent object cache never serves a stale language-filtered listing.
+		( new PostsCacheInvalidator() )->register();
+		$c->freshness_tracker()->register();
+		$c->structure_check_tracker()->register();
+
+		// Add-on entry point.
+		( new ExtensionApi() )->init();
+
+		// Language routing — registered early because the URL prefix is the
+		// source of truth for the current language.
+		$rewrite = new RewriteRules( $c->repository(), $c->options() );
+		add_action( 'init', array( $rewrite, 'register' ), 5 );
+
+		// Align WordPress core's locale with the current language. Registered
+		// directly (not deferred to `init`) so the `determine_locale` filter is in
+		// place before any theme/plugin `.mo` file loads. Reads the URL prefix
+		// directly, so it works this early — before LanguageContext::boot().
+		( new LocaleSwitcher( $c->repository(), $c->parser(), $c->options() ) )->register();
+
+		// Guarantee <html lang>/dir directly from the language registry (Issue
+		// #707) — a defensive layer independent of whether the locale switch
+		// above succeeded. Reads the URL prefix directly (like LocaleSwitcher
+		// above), falling back to the default language for an unprefixed page.
+		( new LanguageAttributesFilter( $c->repository(), $c->parser() ) )->register();
+
+		// Serve per-language site title / tagline on the front end. Registered
+		// directly (not on `init`) so the option filters are in place before any
+		// early `get_bloginfo()` call; resolution is by URL prefix, independent of
+		// the locale switch above.
+		( new StringTranslationFilter( $c->repository(), $c->parser(), $c->string_translations() ) )->register();
+
+		// Finalise the current-language context once the request is parsed.
+		add_action( 'wp', array( $c->context(), 'boot' ) );
+
+		// Resolve switcher/hreflang/internal-link URLs to the real translation
+		// target (object-id based) rather than a naive prefix swap. Internal links
+		// with no translation defer to the configured fallback policy.
+		( new RequestGraphPrimer( $c->translation_resolver() ) )->register();
+		( new TranslationUrlFilter( $c->translation_resolver(), $c->options(), $c->repository(), $c->builder() ) )->register();
+
+		// Root-language negotiation and explicit switch cookie persistence.
+		add_action( 'init', array( $c->redirect_controller(), 'register' ) );
+
+		// Admin bar language indicator + switcher (Issue #635). Registered
+		// unconditionally (not admin-only) because admin_bar_menu fires on
+		// front-end requests too; the switcher it shares lives in the container
+		// so the front-end and admin-bar consumers are the same instance.
+		$admin_bar_menu = new AdminBarLanguageMenu( $c->repository(), $c->context(), $c->resolver(), $c->switcher(), $c->translations(), $c->options() );
+		add_action( 'init', array( $admin_bar_menu, 'register' ) );
+
+		// Gutenberg block (editor + front render). Registered on every request:
+		// the block editor needs the block type on admin screens and the render
+		// callback serves the front end.
+		add_action( 'init', array( new \WakaLang\Blocks\LanguageSwitcherBlock( $c->switcher() ), 'register' ) );
+
+		// Markdown Renderer for GitHub cooperation. Registered on init:0 (not the
+		// default priority used above) so its filters are in place before GFMR
+		// evaluates its own multilingual layer on init:5 / wp. Cross-context: the
+		// meta-box defer path also matters on admin requests, so this is core,
+		// not front-end-only wiring.
+		add_action(
+			'init',
+			array(
+				new MarkdownRendererIntegration( $c->repository(), $c->options(), $c->builder(), $c->resolver(), $c->context() ),
+				'register',
+			),
+			0
+		);
+
+		// REST API (namespace wakalang/v1). Self-register on rest_api_init. Only the
+		// theme-facing language registry stays a custom controller; the agent
+		// surface's read/write REST parity is the core Abilities REST projection of
+		// the abilities (docs/AI_NATIVE.md §9 REST unification).
+		( new LanguagesController( $c->repository() ) )->register();
+
+		// Public Translation Graph field (issue #287): projects each post's language
+		// and its publicly-viewable translation siblings (language / id / URL) onto
+		// the core post REST responses, so a headless / external front end reads the
+		// language switcher from first-party data. Read-only, leak-free (drafts /
+		// private never surface) and cacheable; URLs come from the guard-protected
+		// `wakalang_translate_post_url` filter (TranslationResolver + URL-prefix
+		// SSOT), never a fabricated fallback.
+		( new PostTranslationsField( $c->translations(), $c->repository(), $c->translatable_post_types() ) )->register();
+
+		// The block editor's Query Loop preview is a REST request
+		// (query_loop_block_query_vars does not reach the block editor), so the
+		// REST half is registered directly, not through the front-end filter.
+		( new QueryLoopLanguageScopeRestFilter( $c->query_clauses(), $c->query_loop_scope_resolver(), $c->translations(), $c->repository(), $c->options() ) )->register();
+
+		// The Query Loop language-scope editor assets are registered
+		// unconditionally: enqueue_block_editor_assets fires on admin screens and
+		// is a no-op elsewhere, so the class self-guards (Issue #291).
+		( new QueryLoopLanguageScopeEditorAssets() )->register();
+
+		// Prune assignments to a menu when it is deleted so the option never points
+		// at a term that no longer exists (admin and front alike).
+		add_action( 'wp_delete_nav_menu', array( $c->menu_locations(), 'forget_menu' ) );
+
+		// Prune refs to a navigation when its wp_navigation post is permanently deleted.
+		add_action( 'before_delete_post', array( $c->navigation_refs(), 'forget_for_deleted_post' ), 10, 2 );
+		add_action( 'before_delete_post', array( $c->block_refs(), 'forget_for_deleted_post' ), 10, 2 );
+
+		// Advertise core feature flags.
+		add_filter( 'wakalang_available_features', array( $this->plugin, 'register_core_features' ) );
+	}
+}

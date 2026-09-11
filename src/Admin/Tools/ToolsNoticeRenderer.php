@@ -101,6 +101,10 @@ class ToolsNoticeRenderer {
 					$updated,
 					$undeterminable
 				),
+			'menu_sync_previewed'        => __( 'Menu sync preview complete. Nothing was written — the report is below.', 'wakalang' ),
+			'menu_sync_applied'          => __( 'Menu sync complete. See the report below.', 'wakalang' ),
+			'nav_sync_previewed'         => __( 'Navigation sync preview complete. Nothing was written — the report is below.', 'wakalang' ),
+			'nav_sync_applied'           => __( 'Navigation sync complete. See the report below.', 'wakalang' ),
 		);
 
 		if ( ! isset( $messages[ $status ] ) ) {

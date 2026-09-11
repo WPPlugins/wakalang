@@ -7,17 +7,24 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Admin\Settings\ContentSchemaRenderer;
 use WakaLang\Admin\Settings\FieldMarkup;
 use WakaLang\Admin\Settings\HiddenFieldPreserver;
 use WakaLang\Admin\Settings\MenuAssignmentRenderer;
 use WakaLang\Admin\Settings\SettingsSidebar;
 use WakaLang\Admin\Settings\SimpleSectionsRegistrar;
+use WakaLang\Infrastructure\BlockRefDetector;
+use WakaLang\Infrastructure\BlockRefs;
 use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\NavigationRefDetector;
 use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Schema\ContentSchemaProvider;
+use WakaLang\Schema\ContentSchemaRegistry;
+use WakaLang\Schema\FieldRule;
+use WakaLang\Schema\UiSchemaOption;
 use WakaLang\Support\ProFeatureGate;
 
 defined( 'ABSPATH' ) || exit;
@@ -53,6 +60,30 @@ class SettingsPage {
 	const TAB_SWITCHER     = 'switcher';
 	const TAB_SEO          = 'seo';
 	const TAB_CONTENT      = 'content';
+	const SCHEMA_PAGE      = 'wakalang-settings-schema';
+	const SCHEMA_SECTION   = 'wakalang_schema_section';
+	const TAB_SCHEMA       = 'schema';
+
+	/**
+	 * The free-text "add" row key pairs shipped by
+	 * {@see ContentSchemaRenderer::render_add_meta_rows()} /
+	 * {@see ContentSchemaRenderer::render_add_block_rows()}: identifiers keyed
+	 * by their paired action-array key.
+	 *
+	 * @var array<string,string>
+	 */
+	const SUBMISSION_ADD_PAIRS = array(
+		self::ADD_META_KEY  => 'add_meta_action',
+		self::ADD_BLOCK_KEY => 'add_block_action',
+	);
+
+	/**
+	 * Free-text add-row form keys.
+	 *
+	 * @var string
+	 */
+	const ADD_META_KEY  = 'add_meta';
+	const ADD_BLOCK_KEY = 'add_block';
 
 	/**
 	 * Filter name add-ons use to append their own sidebar sections.
@@ -89,6 +120,13 @@ class SettingsPage {
 	 * @var NavigationRefs
 	 */
 	private $navigation_refs;
+
+	/**
+	 * Per-language synced-pattern / template-part assignment store.
+	 *
+	 * @var BlockRefs
+	 */
+	private $block_refs;
 
 	/**
 	 * Shared single-purpose field-body renderer (General/Switcher/SEO/Content).
@@ -148,6 +186,13 @@ class SettingsPage {
 	private $hook_suffix;
 
 	/**
+	 * The Content-schema policy matrix (issue #717).
+	 *
+	 * @var ContentSchemaRenderer
+	 */
+	private $schema_renderer;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param Options                    $options             Options gateway.
@@ -155,22 +200,29 @@ class SettingsPage {
 	 * @param MenuLocations|null         $menu_locations      Menu-location assignment store.
 	 * @param NavigationRefs|null        $navigation_refs     Navigation-ref assignment store.
 	 * @param NavigationRefDetector|null $navigation_detector Navigation-ref detector (referenced-ref discovery).
+	 * @param BlockRefs|null             $block_refs          Block-ref assignment store.
+	 * @param BlockRefDetector|null      $block_detector      Block-ref detector.
 	 * @param TranslatablePostTypes|null $translatable_post_types Translatable post-type resolver.
+	 * @param ContentSchemaProvider|null $content_schema      Resolved content-schema provider (defaults to the live registry).
 	 */
-	public function __construct( Options $options, ?LanguageRepository $repository = null, ?MenuLocations $menu_locations = null, ?NavigationRefs $navigation_refs = null, ?NavigationRefDetector $navigation_detector = null, ?TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( Options $options, ?LanguageRepository $repository = null, ?MenuLocations $menu_locations = null, ?NavigationRefs $navigation_refs = null, ?NavigationRefDetector $navigation_detector = null, ?BlockRefs $block_refs = null, ?BlockRefDetector $block_detector = null, ?TranslatablePostTypes $translatable_post_types = null, ?ContentSchemaProvider $content_schema = null ) {
 		$this->options         = $options;
 		$this->repository      = $repository ? $repository : new LanguageRepository( $options );
 		$this->menu_locations  = $menu_locations ? $menu_locations : new MenuLocations();
 		$this->navigation_refs = $navigation_refs ? $navigation_refs : new NavigationRefs();
+		$this->block_refs      = $block_refs ? $block_refs : new BlockRefs();
 
 		$navigation_detector     = $navigation_detector ? $navigation_detector : new NavigationRefDetector();
+		$block_detector          = $block_detector ? $block_detector : new BlockRefDetector();
 		$translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( $options );
+		$content_schema          = $content_schema ? $content_schema : new ContentSchemaRegistry();
 
 		$this->fields          = new FieldMarkup( $options, $translatable_post_types );
 		$this->simple_sections = new SimpleSectionsRegistrar( $this->fields );
-		$this->menu_assignment = new MenuAssignmentRenderer( $options, $this->repository, $this->menu_locations, $this->navigation_refs, $navigation_detector, $this->fields, self::MENUS_SECTION );
+		$this->menu_assignment = new MenuAssignmentRenderer( $options, $this->repository, $this->menu_locations, $this->navigation_refs, $navigation_detector, $this->fields, self::MENUS_SECTION, $this->block_refs, $block_detector );
 		$this->sidebar         = new SettingsSidebar();
 		$this->hidden_fields   = new HiddenFieldPreserver( $options );
+		$this->schema_renderer = new ContentSchemaRenderer( $translatable_post_types, $content_schema );
 	}
 
 	/**
@@ -244,12 +296,23 @@ class SettingsPage {
 			)
 		);
 
+		register_setting(
+			self::OPTION_GROUP,
+			BlockRefs::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_block_refs' ),
+				'default'           => array(),
+			)
+		);
+
 		$markdown_renderer = $this->markdown_renderer_active();
 
 		$this->simple_sections->register_general( self::PAGE_SLUG, self::SECTION, $markdown_renderer );
 		$this->simple_sections->register_switcher( self::SWITCHER_PAGE, self::SWITCHER_SECTION );
 		$this->simple_sections->register_seo( self::SEO_PAGE, self::SEO_SECTION );
 		$this->simple_sections->register_content( self::CONTENT_PAGE, self::CONTENT_SECTION );
+		$this->register_schema_section();
 
 		$this->menu_assignment->register( self::MENUS_PAGE, self::MENUS_SECTION );
 
@@ -398,6 +461,121 @@ class SettingsPage {
 			AdminAssets::asset_version( 'assets/admin/settings.js' ),
 			true
 		);
+	}
+
+	/**
+	 * Register the Content schema section and its option (issue #717).
+	 *
+	 * Like the Navigation menus store the option lives outside
+	 * `wakalang_settings` but is saved by the same options.php form: when the
+	 * Content schema section is absent from the submitted tab the option is
+	 * not in POST and update_option() is never reached, so the stored value
+	 * survives (see sanitize_content_schema() for the defensive counterpart).
+	 *
+	 * @return void
+	 */
+	private function register_schema_section() {
+		register_setting(
+			self::OPTION_GROUP,
+			UiSchemaOption::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( $this, 'sanitize_content_schema' ),
+				'default'           => array(),
+			)
+		);
+
+		add_settings_section(
+			self::SCHEMA_SECTION,
+			__( 'Content schema', 'wakalang' ),
+			array( $this->schema_renderer, 'render_intro' ),
+			self::SCHEMA_PAGE
+		);
+
+		add_settings_field(
+			'content_schema_definitions',
+			__( 'Field policies', 'wakalang' ),
+			array( $this->schema_renderer, 'render_definitions_field' ),
+			self::SCHEMA_PAGE,
+			self::SCHEMA_SECTION
+		);
+	}
+
+	/**
+	 * Sanitise the submitted Content schema declarations.
+	 *
+	 * Pairs the free-text "add" rows with their action selects, then delegates
+	 * the whole map to {@see UiSchemaOption::sanitize()} (allow-list only;
+	 * secret/auth keys locked to ignore). When the section is absent from the
+	 * submitted tab (value is not the array) the stored value is preserved,
+	 * mirroring {@see sanitize_menu_locations()}.
+	 *
+	 * @param mixed $value Raw submitted value, or null when not submitted.
+	 * @return array<string,mixed>
+	 */
+	public function sanitize_content_schema( $value ) {
+		if ( ! is_array( $value ) ) {
+			$existing = get_option( UiSchemaOption::OPTION, array() );
+
+			return is_array( $existing ) ? $existing : array();
+		}
+
+		foreach ( self::SUBMISSION_ADD_PAIRS as $keys_key => $actions_key ) {
+			$keys    = isset( $value[ $keys_key ] ) && is_array( $value[ $keys_key ] ) ? $value[ $keys_key ] : array();
+			$actions = isset( $value[ $actions_key ] ) && is_array( $value[ $actions_key ] ) ? $value[ $actions_key ] : array();
+
+			unset( $value[ $keys_key ], $value[ $actions_key ] );
+
+			foreach ( $keys as $index => $raw_identifier ) {
+				$identifier = trim( (string) $raw_identifier );
+				$action     = isset( $actions[ $index ] ) ? (string) $actions[ $index ] : FieldRule::ACTION_IGNORE;
+
+				if ( '' === $identifier ) {
+					continue;
+				}
+
+				if ( self::ADD_META_KEY === (string) $keys_key ) {
+					if ( ! preg_match( '/^[a-zA-Z0-9_.\-]{1,190}$/', $identifier ) ) {
+						continue;
+					}
+
+					$value[ FieldRule::KIND_META ][ $identifier ] = $action;
+					continue;
+				}
+
+				$pair = self::split_block_identifier( $identifier );
+				if ( null === $pair ) {
+					continue;
+				}
+
+				list( $block, $attribute )                              = $pair;
+				$value[ FieldRule::KIND_BLOCK ][ $block ][ $attribute ] = $action;
+			}
+		}
+
+		return UiSchemaOption::sanitize( $value );
+	}
+
+	/**
+	 * Split a "block::attribute" free-text identifier into its two halves.
+	 *
+	 * @param string $identifier Raw identifier.
+	 * @return array{0:string,1:string}|null
+	 */
+	private static function split_block_identifier( $identifier ) {
+		$pos = strpos( $identifier, '::' );
+		if ( false === $pos ) {
+			return null;
+		}
+
+		$block     = trim( substr( $identifier, 0, $pos ) );
+		$attribute = trim( substr( $identifier, $pos + 2 ) );
+
+		if ( '' === $block || '' === $attribute ) {
+			return null;
+		}
+
+		return array( $block, $attribute );
 	}
 
 	/**
@@ -553,6 +731,24 @@ class SettingsPage {
 	}
 
 	/**
+	 * Render synced-pattern and template-part matrices (delegated).
+	 *
+	 * @return void
+	 */
+	public function render_block_pattern_refs_field() {
+		$this->menu_assignment->render_block_pattern_refs_field();
+	}
+
+	/**
+	 * Render template-part matrix (delegated).
+	 *
+	 * @return void
+	 */
+	public function render_block_template_part_refs_field() {
+		$this->menu_assignment->render_block_template_part_refs_field();
+	}
+
+	/**
 	 * Sanitise the submitted per-language block-navigation picks.
 	 *
 	 * The form is the source-keyed matrix the runtime filter reads directly —
@@ -590,6 +786,57 @@ class SettingsPage {
 		}
 
 		return $this->navigation_refs->sanitize( $value, $allowed_refs, $allowed_codes );
+	}
+
+	/**
+	 * Sanitise synced-pattern and template-part assignment matrices.
+	 *
+	 * @param mixed $value Raw submitted value, or null when the menus tab was not posted.
+	 * @return array<string,mixed>
+	 */
+	public function sanitize_block_refs( $value ) {
+		if ( ! is_array( $value ) ) {
+			$existing = get_option( BlockRefs::OPTION, array() );
+
+			return is_array( $existing ) ? $existing : array();
+		}
+
+		$allowed_codes = array();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( ! $language->is_default() ) {
+				$allowed_codes[] = $language->code();
+			}
+		}
+
+		$pattern_ids = get_posts(
+			array(
+				'post_type'   => 'wp_block',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+
+		$part_slugs = array();
+		if ( function_exists( 'get_block_templates' ) ) {
+			foreach ( get_block_templates( array(), 'wp_template_part' ) as $part ) {
+				$slug = (string) $part->slug;
+				if ( '' !== $slug ) {
+					$part_slugs[] = $slug;
+				}
+			}
+		}
+
+		$raw_patterns = isset( $value['patterns'] ) && is_array( $value['patterns'] ) ? $value['patterns'] : array();
+		$raw_parts    = isset( $value['template_parts'] ) && is_array( $value['template_parts'] ) ? $value['template_parts'] : array();
+
+		$patterns = $this->block_refs->sanitize_patterns( $raw_patterns, $pattern_ids, $allowed_codes );
+		$parts    = $this->block_refs->sanitize_template_parts( $raw_parts, $part_slugs, $allowed_codes );
+
+		return array(
+			'patterns'       => $patterns,
+			'template_parts' => $parts,
+		);
 	}
 
 	/**
@@ -676,6 +923,7 @@ class SettingsPage {
 			'detect_browser_language_on_root',
 			'enable_locale_switch',
 			'store_preferred_language_cookie',
+			'language_suggestion_banner_enabled',
 			'delete_data_on_uninstall',
 		);
 		if ( ! $gfmr ) {
@@ -699,13 +947,22 @@ class SettingsPage {
 				'label'             => __( 'SEO & hreflang', 'wakalang' ),
 				'icon'              => 'search',
 				'settings_api_page' => self::SEO_PAGE,
-				'keys'              => array( 'enable_x_default', 'x_default_url', 'sitemap_force_core_with_seo_plugin' ),
+				'keys'              => array( 'enable_x_default', 'x_default_url', 'sitemap_force_core_with_seo_plugin', 'emit_og_locale' ),
 			),
 			self::TAB_CONTENT  => array(
 				'label'             => __( 'Content & queries', 'wakalang' ),
 				'icon'              => 'filter',
 				'settings_api_page' => self::CONTENT_PAGE,
 				'keys'              => array( 'translatable_post_types', 'query_filter_enabled', 'query_filter_untagged', 'secondary_query_filter_enabled', 'not_found_language_fallback_enabled' ),
+			),
+			self::TAB_SCHEMA   => array(
+				'label'             => __( 'Content schema', 'wakalang' ),
+				'icon'              => 'editor-table',
+				'settings_api_page' => self::SCHEMA_PAGE,
+				// No wakalang_settings keys: the Content schema option is a
+				// separate registered setting, so the cross-tab preservation
+				// must render every settings key hidden here.
+				'keys'              => array(),
 			),
 			self::TAB_MENUS    => array(
 				'label'             => __( 'Navigation menus', 'wakalang' ),

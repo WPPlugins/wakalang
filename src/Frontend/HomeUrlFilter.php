@@ -69,6 +69,19 @@ class HomeUrlFilter {
 	}
 
 	/**
+	 * Reset the class's static state (test seam, Issue #721).
+	 *
+	 * `without()` clears its own flag in a `finally`, but a fatal/failed test
+	 * could still leave it stuck; `WakaLang\Testing\StateReset` clears it in
+	 * every test's `set_up()` regardless.
+	 *
+	 * @return void
+	 */
+	public static function reset_for_tests() {
+		self::$suppressed = false;
+	}
+
+	/**
 	 * The site's raw `home_url( $path )`, immune to this filter's own
 	 * relocalization — for a caller that has already built a specific target
 	 * language's path itself (e.g. {@see \WakaLang\Routing\UrlBuilder::home()}),

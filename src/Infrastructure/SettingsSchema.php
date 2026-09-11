@@ -100,6 +100,10 @@ class SettingsSchema {
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
 			),
+			'language_suggestion_banner_enabled'  => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
+			),
 			'delete_data_on_uninstall'            => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
@@ -156,6 +160,10 @@ class SettingsSchema {
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
 			),
+			'emit_og_locale'                      => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => true,
+			),
 		);
 	}
 
@@ -175,6 +183,22 @@ class SettingsSchema {
 		}
 
 		return self::$defaults;
+	}
+
+	/**
+	 * Reset the class's memoised schema (test seam, Issue #721).
+	 *
+	 * `definitions()`/`defaults()` cache for a request's lifetime because the
+	 * schema is pure — but a test runner reuses one process across many
+	 * simulated requests, so `WakaLang\Testing\StateReset` drops the memos in
+	 * every test's `set_up()` instead of letting one test's built schema be
+	 * frozen into the next.
+	 *
+	 * @return void
+	 */
+	public static function reset_for_tests() {
+		self::$definitions = null;
+		self::$defaults    = null;
 	}
 
 	/**

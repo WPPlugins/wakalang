@@ -7,6 +7,8 @@
 
 namespace WakaLang\Admin\Settings;
 
+use WakaLang\Infrastructure\BlockRefDetector;
+use WakaLang\Infrastructure\BlockRefs;
 use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\NavigationRefDetector;
 use WakaLang\Infrastructure\NavigationRefs;
@@ -60,6 +62,20 @@ class MenuAssignmentRenderer {
 	private $navigation_detector;
 
 	/**
+	 * Per-language synced-pattern and template-part assignment store.
+	 *
+	 * @var BlockRefs
+	 */
+	private $block_refs;
+
+	/**
+	 * Detects synced patterns and template parts referenced by the theme.
+	 *
+	 * @var BlockRefDetector
+	 */
+	private $block_detector;
+
+	/**
 	 * Shared checkbox-field renderer.
 	 *
 	 * @var FieldMarkup
@@ -84,13 +100,17 @@ class MenuAssignmentRenderer {
 	 * @param NavigationRefDetector            $navigation_detector Navigation-ref detector.
 	 * @param FieldMarkup                      $fields              Shared checkbox-field renderer.
 	 * @param string                           $section_anchor      Section anchor id (matches the Settings API section id).
+	 * @param BlockRefs|null                   $block_refs          Block-ref assignment store.
+	 * @param BlockRefDetector|null            $block_detector      Block-ref detector.
 	 */
-	public function __construct( \WakaLang\Infrastructure\Options $options, LanguageRepository $repository, MenuLocations $menu_locations, NavigationRefs $navigation_refs, NavigationRefDetector $navigation_detector, FieldMarkup $fields, $section_anchor ) {
+	public function __construct( \WakaLang\Infrastructure\Options $options, LanguageRepository $repository, MenuLocations $menu_locations, NavigationRefs $navigation_refs, NavigationRefDetector $navigation_detector, FieldMarkup $fields, $section_anchor, ?BlockRefs $block_refs = null, ?BlockRefDetector $block_detector = null ) {
 		$this->options             = $options;
 		$this->repository          = $repository;
 		$this->menu_locations      = $menu_locations;
 		$this->navigation_refs     = $navigation_refs;
 		$this->navigation_detector = $navigation_detector;
+		$this->block_refs          = $block_refs ? $block_refs : new BlockRefs();
+		$this->block_detector      = $block_detector ? $block_detector : new BlockRefDetector();
 		$this->fields              = $fields;
 		$this->section_anchor      = (string) $section_anchor;
 	}
@@ -129,6 +149,22 @@ class MenuAssignmentRenderer {
 			'wakalang_navigation_refs',
 			__( 'Block navigation by language', 'wakalang' ),
 			array( $this, 'render_navigation_refs_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'wakalang_block_refs_patterns',
+			__( 'Synced patterns by language', 'wakalang' ),
+			array( $this, 'render_block_pattern_refs_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'wakalang_block_refs_parts',
+			__( 'Template parts by language', 'wakalang' ),
+			array( $this, 'render_block_template_part_refs_field' ),
 			$page,
 			$section
 		);
@@ -464,5 +500,341 @@ class MenuAssignmentRenderer {
 
 		/* translators: %d: wp_navigation post id. */
 		return sprintf( __( 'Navigation #%d', 'wakalang' ), isset( $navigation->ID ) ? (int) $navigation->ID : 0 );
+	}
+
+	/**
+	 * Render the per-language synced-pattern (core/block) matrix.
+	 *
+	 * @return void
+	 */
+	public function render_block_pattern_refs_field() {
+		$patterns = get_posts(
+			array(
+				'post_type'   => 'wp_block',
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'orderby'     => 'title',
+				'order'       => 'ASC',
+			)
+		);
+
+		if ( empty( $patterns ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'This site has no synced patterns yet. Create one under Appearance → Editor → Patterns, then return here to map it per language.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$detection   = $this->block_detector->detect();
+		$assignments = $this->block_refs->get_pattern_assignments();
+		$base_refs   = $this->block_pattern_base_refs( $detection, $assignments );
+
+		$this->render_block_refs_disabled_notice();
+
+		if ( empty( $base_refs ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'No template references a synced pattern yet. Insert a Pattern block in the Site Editor; each referenced pattern then appears below to map per language.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$titles = array();
+		foreach ( $patterns as $pattern ) {
+			$id = (int) $pattern->ID;
+			if ( $id > 0 ) {
+				$titles[ $id ] = $this->pattern_title( $pattern );
+			}
+		}
+
+		$languages = $this->non_default_languages();
+		?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Base pattern', 'wakalang' ); ?></th>
+					<?php foreach ( $languages as $language ) : ?>
+						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
+					<?php endforeach; ?>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $base_refs as $base_ref ) : ?>
+					<tr>
+						<th scope="row">
+							<?php
+							echo esc_html( $titles[ $base_ref ] ?? $this->pattern_name( $base_ref ) );
+							echo ' ';
+							esc_html_e( '(default)', 'wakalang' );
+							?>
+						</th>
+						<?php foreach ( $languages as $language ) : ?>
+							<?php
+							$selected = isset( $assignments[ $base_ref ][ $language->code() ] )
+								? (int) $assignments[ $base_ref ][ $language->code() ]
+								: 0;
+							$this->render_pattern_matrix_cell( $base_ref, $language, $patterns, $selected );
+							?>
+						<?php endforeach; ?>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'Each row is a synced pattern your theme references. Choose the pattern to show for each other language, or leave it the same as the default.', 'wakalang' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Render the per-language template-part slug matrix.
+	 *
+	 * @return void
+	 */
+	public function render_block_template_part_refs_field() {
+		if ( ! function_exists( 'get_block_templates' ) ) {
+			return;
+		}
+
+		$parts = get_block_templates( array(), 'wp_template_part' );
+		if ( empty( $parts ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'This theme has no template parts yet.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$detection   = $this->block_detector->detect();
+		$assignments = $this->block_refs->get_part_assignments();
+		$base_slugs  = $this->block_part_base_slugs( $detection, $assignments, $parts );
+
+		$this->render_block_refs_disabled_notice();
+
+		if ( empty( $base_slugs ) ) {
+			?>
+			<p class="description" role="status">
+				<?php esc_html_e( 'No template references a template part block yet. Template parts used in headers or footers appear here to map per language.', 'wakalang' ); ?>
+			</p>
+			<?php
+			return;
+		}
+
+		$labels = array();
+		foreach ( $parts as $part ) {
+			$slug = (string) $part->slug;
+			if ( '' !== $slug ) {
+				$title           = (string) $part->title;
+				$labels[ $slug ] = '' !== $title ? $title : $slug;
+			}
+		}
+
+		$languages = $this->non_default_languages();
+		?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Base template part', 'wakalang' ); ?></th>
+					<?php foreach ( $languages as $language ) : ?>
+						<th scope="col"><?php echo esc_html( $language->display_name() ); ?></th>
+					<?php endforeach; ?>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $base_slugs as $slug ) : ?>
+					<tr>
+						<th scope="row">
+							<?php
+							echo esc_html( $labels[ $slug ] ?? $slug );
+							echo ' ';
+							esc_html_e( '(default)', 'wakalang' );
+							?>
+						</th>
+						<?php foreach ( $languages as $language ) : ?>
+							<?php
+							$selected = isset( $assignments[ $slug ][ $language->code() ] )
+								? (string) $assignments[ $slug ][ $language->code() ]
+								: '';
+							$this->render_template_part_matrix_cell( $slug, $language, $parts, $selected );
+							?>
+						<?php endforeach; ?>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="description"><?php esc_html_e( 'Each row is a template part your theme references. Choose the part slug to render for each other language.', 'wakalang' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Warn when per-language assignment is disabled.
+	 *
+	 * @return void
+	 */
+	private function render_block_refs_disabled_notice() {
+		$settings = $this->options->get_settings();
+		if ( empty( $settings['menu_assignment_enabled'] ) ) {
+			?>
+			<div class="notice notice-warning inline">
+				<p><?php esc_html_e( 'Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it.', 'wakalang' ); ?></p>
+			</div>
+			<?php
+		}
+	}
+
+	/**
+	 * Enabled languages except the site default.
+	 *
+	 * @return array<int,\WakaLang\Language\Language>
+	 */
+	private function non_default_languages() {
+		$languages = array();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( ! $language->is_default() ) {
+				$languages[] = $language;
+			}
+		}
+
+		return $languages;
+	}
+
+	/**
+	 * Base pattern refs for matrix rows.
+	 *
+	 * @param array{pattern_refs:array<int,int>,template_part_slugs:array<int,string>} $detection   Detector result.
+	 * @param array<int,array<string,int>>                                             $assignments Stored map.
+	 * @return array<int,int>
+	 */
+	private function block_pattern_base_refs( array $detection, array $assignments ) {
+		$refs = array();
+		foreach ( array_merge( $detection['pattern_refs'], array_keys( $assignments ) ) as $ref ) {
+			$ref = (int) $ref;
+			if ( $ref > 0 ) {
+				$refs[ $ref ] = $ref;
+			}
+		}
+
+		return array_values( $refs );
+	}
+
+	/**
+	 * Base template-part slugs for matrix rows.
+	 *
+	 * @param array{pattern_refs:array<int,int>,template_part_slugs:array<int,string>} $detection   Detector result.
+	 * @param array<string,array<string,string>>                                       $assignments Stored map.
+	 * @param array<int,object>                                                        $parts       Template parts.
+	 * @return array<int,string>
+	 */
+	private function block_part_base_slugs( array $detection, array $assignments, array $parts ) {
+		$known = array();
+		foreach ( $parts as $part ) {
+			if ( isset( $part->slug ) ) {
+				$slug = sanitize_title( (string) $part->slug );
+				if ( '' !== $slug ) {
+					$known[ $slug ] = true;
+				}
+			}
+		}
+
+		$slugs = array();
+		foreach ( array_merge( $detection['template_part_slugs'], array_keys( $assignments ) ) as $slug ) {
+			$slug = sanitize_title( (string) $slug );
+			if ( '' !== $slug && isset( $known[ $slug ] ) ) {
+				$slugs[ $slug ] = $slug;
+			}
+		}
+
+		return array_values( $slugs );
+	}
+
+	/**
+	 * Render one synced-pattern matrix cell.
+	 *
+	 * @param int                         $base_ref Base pattern id.
+	 * @param \WakaLang\Language\Language $language Language column.
+	 * @param array<int,object>           $patterns Available patterns.
+	 * @param int                         $selected Selected pattern id.
+	 * @return void
+	 */
+	private function render_pattern_matrix_cell( $base_ref, $language, array $patterns, $selected ) {
+		$name = BlockRefs::OPTION . '[patterns][' . (int) $base_ref . '][' . $language->code() . ']';
+		?>
+		<td>
+			<select name="<?php echo esc_attr( $name ); ?>" aria-label="<?php echo esc_attr( $language->display_name() ); ?>">
+				<option value="0" <?php selected( $selected, 0 ); ?>><?php esc_html_e( '— Same as default —', 'wakalang' ); ?></option>
+				<?php foreach ( $patterns as $pattern ) : ?>
+					<?php $id = isset( $pattern->ID ) ? (int) $pattern->ID : 0; ?>
+					<?php
+					if ( 0 === $id ) {
+						continue;
+					}
+					?>
+					<option value="<?php echo esc_attr( (string) $id ); ?>" <?php selected( $selected, $id ); ?>>
+						<?php echo esc_html( $this->pattern_title( $pattern ) ); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Render one template-part matrix cell.
+	 *
+	 * @param string                      $base_slug Base template-part slug.
+	 * @param \WakaLang\Language\Language $language  Language column.
+	 * @param array<int,object>           $parts     Template parts.
+	 * @param string                      $selected  Selected slug.
+	 * @return void
+	 */
+	private function render_template_part_matrix_cell( $base_slug, $language, array $parts, $selected ) {
+		$name = BlockRefs::OPTION . '[template_parts][' . sanitize_title( $base_slug ) . '][' . $language->code() . ']';
+		?>
+		<td>
+			<select name="<?php echo esc_attr( $name ); ?>" aria-label="<?php echo esc_attr( $language->display_name() ); ?>">
+				<option value="" <?php selected( $selected, '' ); ?>><?php esc_html_e( '— Same as default —', 'wakalang' ); ?></option>
+				<?php foreach ( $parts as $part ) : ?>
+					<?php
+					if ( ! isset( $part->slug ) ) {
+						continue;
+					}
+					$slug  = sanitize_title( (string) $part->slug );
+					$label = isset( $part->title ) && '' !== $part->title ? (string) $part->title : $slug;
+					?>
+					<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $selected, $slug ); ?>>
+						<?php echo esc_html( $label ); ?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Human label for a wp_block post.
+	 *
+	 * @param object $pattern wp_block post object.
+	 * @return string
+	 */
+	private function pattern_title( $pattern ) {
+		$title = isset( $pattern->post_title ) ? (string) $pattern->post_title : '';
+		if ( '' !== $title ) {
+			return $title;
+		}
+
+		return $this->pattern_name( isset( $pattern->ID ) ? (int) $pattern->ID : 0 );
+	}
+
+	/**
+	 * Fallback label when a pattern has no title.
+	 *
+	 * @param int $id wp_block post id.
+	 * @return string
+	 */
+	private function pattern_name( $id ) {
+		/* translators: %d: wp_block post id. */
+		return sprintf( __( 'Pattern #%d', 'wakalang' ), (int) $id );
 	}
 }

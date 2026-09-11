@@ -85,6 +85,32 @@ if ( ! function_exists( 'wakalang_is_pro_active' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wakalang_get_canonical_url' ) ) {
+	/**
+	 * The canonical URL WakaLang would resolve for an object in a language.
+	 *
+	 * WakaLang itself never emits a canonical tag (PRODUCT_SPEC §8.2) — this is
+	 * a seam for a theme, or a thin SEO-plugin integration, to read the
+	 * language-correct canonical target (accounting for WakaLang's own
+	 * translation links and URL prefixes) and feed it into that plugin's own
+	 * canonical filter, e.g. Yoast's `wpseo_canonical` or Rank Math's
+	 * `rank_math/frontend/canonical` (Issue #711).
+	 *
+	 * @param int    $object_id     Post/page id. 0 (default) resolves the current queried object.
+	 * @param string $language_code Target language code. '' (default) resolves the current language.
+	 * @return string Absolute URL, or '' when it cannot be resolved.
+	 */
+	function wakalang_get_canonical_url( $object_id = 0, $language_code = '' ) {
+		$plugin = \WakaLang\Plugin::instance();
+
+		if ( ! $plugin ) {
+			return '';
+		}
+
+		return $plugin->canonical_url_resolver()->resolve( (int) $object_id, (string) $language_code );
+	}
+}
+
 if ( ! function_exists( 'wakalang_content_schema' ) ) {
 	/**
 	 * The resolved declarative content schema as a diagnosable array.

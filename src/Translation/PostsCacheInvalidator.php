@@ -143,4 +143,23 @@ class PostsCacheInvalidator {
 			wp_cache_set_last_changed( 'posts' );
 		}
 	}
+
+	/**
+	 * Reset the class's static state (test seam, Issue #721).
+	 *
+	 * `$suspended`/`$pending` are per-request by design (a batch writer that
+	 * died mid-scope should not suspend the next request's bumps), and the
+	 * shutdown fallback flag is process-scoped only because the shutdown
+	 * function itself is. Track B rolls the DB back per test but not statics,
+	 * so `WakaLang\Testing\StateReset` clears them in every test's `set_up()`.
+	 * The already-registered shutdown function stays registered (PHP cannot
+	 * unregister one) but becomes harmless: `$pending` is false.
+	 *
+	 * @return void
+	 */
+	public static function reset_for_tests() {
+		self::$suspended                    = 0;
+		self::$pending                      = false;
+		self::$shutdown_fallback_registered = false;
+	}
 }

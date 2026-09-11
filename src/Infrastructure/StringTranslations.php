@@ -32,8 +32,14 @@ class StringTranslations {
 
 	/**
 	 * The core site fields this store may translate.
+	 *
+	 * `banner_message` is the per-language text of the visitor-side language
+	 * suggestion banner (Issue #710) — not a core "face" field, but it shares
+	 * this store's per-language shape (and its Tools screen form), and adding a
+	 * second store for one string would duplicate the sanitise/save plumbing
+	 * for no benefit.
 	 */
-	const FIELDS = array( 'blogname', 'blogdescription', 'date_format', 'time_format', 'start_of_week', 'custom_logo', 'site_icon' );
+	const FIELDS = array( 'blogname', 'blogdescription', 'date_format', 'time_format', 'start_of_week', 'custom_logo', 'site_icon', 'banner_message' );
 
 	/**
 	 * Fields holding an attachment id (media reference, not free text).

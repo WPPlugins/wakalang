@@ -13,6 +13,7 @@ use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\TranslationCandidateFinder;
 use WakaLang\Translation\SourceChangeDiffLocator;
+use WakaLang\Translation\StructureCheckStore;
 use WakaLang\Translation\TranslationLink;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
@@ -74,6 +75,13 @@ class TranslationAbilities {
 	private $source_diff;
 
 	/**
+	 * Stored structure-check results (Issue #715).
+	 *
+	 * @var StructureCheckStore
+	 */
+	private $structure;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository           $translations Translation links repository.
@@ -82,6 +90,7 @@ class TranslationAbilities {
 	 * @param LanguageRepository              $languages    Language registry.
 	 * @param TranslationCandidateFinder|null $candidates   Candidate search service.
 	 * @param SourceChangeDiffLocator|null    $source_diff  Source-change diff locator.
+	 * @param StructureCheckStore|null        $structure    Stored structure-check results.
 	 */
 	public function __construct(
 		TranslationRepository $translations,
@@ -89,7 +98,8 @@ class TranslationAbilities {
 		TranslationDraftService $drafts,
 		LanguageRepository $languages,
 		?TranslationCandidateFinder $candidates = null,
-		?SourceChangeDiffLocator $source_diff = null
+		?SourceChangeDiffLocator $source_diff = null,
+		?StructureCheckStore $structure = null
 	) {
 		$this->translations = $translations;
 		$this->resolver     = $resolver;
@@ -102,6 +112,7 @@ class TranslationAbilities {
 		// the ability provider before an integration test or an importer writes the
 		// language option; LanguageRepository intentionally caches per request.
 		$this->source_diff = $source_diff;
+		$this->structure   = null !== $structure ? $structure : new StructureCheckStore();
 	}
 
 	/**
@@ -128,6 +139,7 @@ class TranslationAbilities {
 	private function list_group_ability() {
 		$translations = $this->translations;
 		$languages    = $this->languages;
+		$structure    = $this->structure;
 
 		return array(
 			'label'               => __( 'List a translation group', 'wakalang' ),
@@ -149,7 +161,7 @@ class TranslationAbilities {
 					),
 				),
 			),
-			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages ) {
+			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages, $structure ) {
 				$input       = is_array( $input ) ? $input : array();
 				$object_type = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
 				$object_id   = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
@@ -163,9 +175,12 @@ class TranslationAbilities {
 					);
 				}
 
+				$members = $translations->translations_in_group( $link->group_id() );
+				self::prime_link_posts( $members );
+
 				$links = array();
-				foreach ( $translations->translations_in_group( $link->group_id() ) as $member ) {
-					$links[] = self::link_fields( $member );
+				foreach ( $members as $member ) {
+					$links[] = self::link_fields( $member, $structure );
 				}
 
 				return array(
@@ -189,6 +204,7 @@ class TranslationAbilities {
 	private function link_ability() {
 		$translations = $this->translations;
 		$languages    = $this->languages;
+		$structure    = $this->structure;
 
 		return array(
 			'label'               => __( 'Link a translation', 'wakalang' ),
@@ -223,7 +239,7 @@ class TranslationAbilities {
 					),
 				),
 			),
-			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages ) {
+			'execute_callback'    => static function ( $input = null ) use ( $translations, $languages, $structure ) {
 				$input         = is_array( $input ) ? $input : array();
 				$object_type   = isset( $input['object_type'] ) ? sanitize_key( (string) $input['object_type'] ) : 'post';
 				$object_id     = isset( $input['object_id'] ) ? (int) $input['object_id'] : 0;
@@ -247,7 +263,7 @@ class TranslationAbilities {
 
 				$links = array();
 				foreach ( $translations->translations_in_group( $group ) as $member ) {
-					$links[] = self::link_fields( $member );
+					$links[] = self::link_fields( $member, $structure );
 				}
 
 				return array(
@@ -660,17 +676,33 @@ class TranslationAbilities {
 			'translation_status'   => array( 'type' => 'string' ),
 			'post_status'          => array( 'type' => 'string' ),
 			'needs_update'         => array( 'type' => 'boolean' ),
+			'structure_mismatch'   => array( 'type' => 'boolean' ),
+			'structure_findings'   => array(
+				'type'  => 'array',
+				'items' => array( 'type' => 'string' ),
+			),
 		);
 	}
 
 	/**
 	 * Shape a link into its output fields.
 	 *
-	 * @param TranslationLink $link Link.
+	 * @param TranslationLink          $link      Link.
+	 * @param StructureCheckStore|null $structure Stored structure-check results.
 	 * @return array<string,mixed>
 	 */
-	private static function link_fields( TranslationLink $link ) {
-		$post = get_post( $link->object_id() );
+	private static function link_fields( TranslationLink $link, ?StructureCheckStore $structure = null ) {
+		$post               = get_post( $link->object_id() );
+		$structure_mismatch = false;
+		$structure_findings = array();
+
+		if ( null !== $structure ) {
+			$stored = $structure->get( $link->object_id() );
+			if ( null !== $stored && ! empty( $stored['mismatch'] ) ) {
+				$structure_mismatch = true;
+				$structure_findings = StructureCheckStore::labels( $stored['findings'] );
+			}
+		}
 
 		return array(
 			'object_type'          => $link->object_type(),
@@ -681,7 +713,31 @@ class TranslationAbilities {
 			'translation_status'   => $link->translation_status(),
 			'post_status'          => $post ? (string) $post->post_status : '',
 			'needs_update'         => $link->needs_update(),
+			'structure_mismatch'   => $structure_mismatch,
+			'structure_findings'   => $structure_findings,
 		);
+	}
+
+	/**
+	 * Prime post objects and meta for a group's members in one batch.
+	 *
+	 * @param TranslationLink[] $members Group members.
+	 * @return void
+	 */
+	private static function prime_link_posts( array $members ) {
+		$ids = array();
+		foreach ( $members as $member ) {
+			if ( 'post' === $member->object_type() ) {
+				$ids[] = $member->object_id();
+			}
+		}
+
+		$ids = array_values( array_unique( $ids ) );
+		if ( empty( $ids ) || ! function_exists( '_prime_post_caches' ) ) {
+			return;
+		}
+
+		_prime_post_caches( $ids, false, true );
 	}
 
 	/**
