@@ -354,7 +354,59 @@ class LanguageSwitcher {
 			);
 		}
 
-		return $items;
+		/**
+		 * Filter the language switcher items before HTML is built.
+		 *
+		 * Each item is `{ code, label, flag, url, is_current, dir }`. Return a
+		 * new array to add, remove, or reorder items. Entries missing `code`
+		 * or `url` are dropped. HTML-level replacement remains
+		 * `wakalang_language_switcher_html` (provisional).
+		 *
+		 * @since 0.6.24
+		 *
+		 * @param array<int,array<string,mixed>> $items         Resolved items.
+		 * @param array<string,mixed>            $args          Normalised render args.
+		 * @param string                         $current_lang  Current language code.
+		 */
+		$items = apply_filters( 'wakalang_language_switcher_items', $items, $args, $current_lang );
+
+		return self::sanitize_items( $items );
+	}
+
+	/**
+	 * Drop malformed switcher items after the public items filter.
+	 *
+	 * @param mixed $items Filtered items.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private static function sanitize_items( $items ) {
+		if ( ! is_array( $items ) ) {
+			return array();
+		}
+
+		$clean = array();
+		foreach ( $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+
+			$code = isset( $item['code'] ) ? sanitize_key( (string) $item['code'] ) : '';
+			$url  = isset( $item['url'] ) ? esc_url_raw( (string) $item['url'] ) : '';
+			if ( '' === $code || '' === $url ) {
+				continue;
+			}
+
+			$clean[] = array(
+				'code'       => $code,
+				'label'      => isset( $item['label'] ) ? (string) $item['label'] : $code,
+				'flag'       => isset( $item['flag'] ) ? (string) $item['flag'] : '',
+				'url'        => $url,
+				'is_current' => ! empty( $item['is_current'] ),
+				'dir'        => ( isset( $item['dir'] ) && 'rtl' === $item['dir'] ) ? 'rtl' : 'ltr',
+			);
+		}
+
+		return $clean;
 	}
 
 	/**

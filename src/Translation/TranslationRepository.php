@@ -656,6 +656,29 @@ class TranslationRepository {
 		if ( null !== $existing ) {
 			$this->forget_group( $existing->group_id() );
 			$this->announce_group( $existing->group_id() );
+
+			/**
+			 * Fires after a translation link is removed.
+			 *
+			 * `$group_id` and `$language_code` are the values the row had
+			 * before it was deleted. Does not fire when the delete affected
+			 * 0 rows. `wakalang_translation_group_updated` still fires for
+			 * the surviving group.
+			 *
+			 * @since 0.6.24
+			 *
+			 * @param string $object_type    Object type.
+			 * @param int    $object_id      Object id.
+			 * @param string $group_id       Group id before the delete.
+			 * @param string $language_code  Language code before the delete.
+			 */
+			do_action(
+				'wakalang_translation_unlinked',
+				(string) $object_type,
+				(int) $object_id,
+				$existing->group_id(),
+				$existing->language_code()
+			);
 		}
 		$this->invalidate_map_cache();
 

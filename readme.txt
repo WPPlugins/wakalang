@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.23
+Stable tag: 0.6.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -144,6 +144,10 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.6.24 =
+* Add a public API compatibility policy (Issue #723): `docs/COMPATIBILITY_POLICY.md` defines hooks / REST / Abilities / GraphQL / WP-CLI as versioned public API (semver, two-minor deprecation via `_deprecated_hook()`, Abilities schema rules). New stable hooks: `wakalang_root_language_detected`, `wakalang_language_url_prefix`, `wakalang_language_switcher_items`, `wakalang_translation_unlinked`, `wakalang_settings_schema`. `wakalang_hreflang_entries` is now stable (`wakalang_canonical_url` already was, Issue #711). Track A pins the surface in `tests/Fixtures/public-api-snapshot.json`. WakaLang Pro cancels automation jobs on unlink; WPGraphQL `urlPrefix` uses the public prefix filter.
+* Split three oversized Pro translation classes while keeping their public constructors, methods, and hooks (Issue #738): `AiTranslationPage` → controller / view / CSV exporter / job diagnostics; `TranslationCoordinator` → kind translators over a shared pipeline; `ReviewRepository` → staging / guards / decisions. Dedicated Track A tests cover `ProviderRequestSupport`, `BlockStructureValidator`, glossary and translation-memory schema helpers, and table-driven auto-translation policy gates.
+
 = 0.6.23 =
 * Add a Settings "Content schema" tab (Issue #717): for every translatable post type the detected post meta keys and the registered block types' string attributes are listed with copy / translate-manually / ignore policy selects, stored in the non-autoload `wakalang_content_schema` option and resolved by `ContentSchemaRegistry` as a fourth sibling source — code declarations (the `wakalang_content_schema` filter and `wpml-config.xml`) still win any conflict by the most-restrictive rule, and secret/auth keys stay locked to ignore in the UI. The same declarations are exposed as the `content_schema` key on `wakalang/get-settings` / `wakalang/update-settings` and as `wp wakalang settings get --field=content_schema` / `--content_schema=<json>`.
 * Add a Tools "Menu sync" panel (Issue #716): generate a same-hierarchy nav menu per target language from a default-language menu, with each item re-pointed at its translation-group member (the front-end fallback policy governs links with no translation), custom links prefix-swapped under the localizer's exclusion policy, labels copied through the new `wakalang_menu_sync_label` filter (the Pro AI hook-in), and hand-edited labels preserved on re-runs (the sync only relabels items whose label still matches what it last wrote). Re-runs apply a diff (add / delete / re-parent / reorder, keyed by a source-item marker meta) without touching items the user created inside a generated menu; a dry-run preview reports the changes before anything is written (PRG, per-user report), generated menus are proposed for the source menu's theme locations via the per-language MenuLocations store, and block themes get the same operation over `wp_navigation` posts with results registered for the front-end `NavigationRefs` language swap.
@@ -238,12 +242,4 @@ Maintenance update for the plugin details link.
 
 = 0.3.2 =
 * Add cross-language 404 fallback resolution.
-
-= 0.3.1 =
-* Add per-block language scope override to Query Loop.
-* Add the WPGraphQL companion adapter for the translation graph. It is a separate free plugin for sites running WPGraphQL, not part of this plugin — download it from https://github.com/my-biz-dev/wakalang/releases
-* Add per-language translation permission model.
-* Add WordPress Playground Live Preview blueprint.
-* Add frontend performance benchmark harness.
-* Pin Free AI translation spike findings for Cloudflare Workers AI.
 

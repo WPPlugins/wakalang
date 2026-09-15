@@ -134,13 +134,13 @@ class TermTranslationController {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- verified inside should_save(); LanguageValidator::sanitize_code() runs on wp_unslash().
 		$language = isset( $_POST['wakalang_term_language'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['wakalang_term_language'] ) ) : '';
 		if ( ! $this->languages->is_valid_code( $language ) ) {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- verified inside should_save(); TranslationGroupResolver::sanitize_group_id() runs on wp_unslash().
 		$raw_group = isset( $_POST['wakalang_term_group_id'] ) ? TranslationGroupResolver::sanitize_group_id( wp_unslash( $_POST['wakalang_term_group_id'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified inside should_save().
 		$link_term = isset( $_POST['wakalang_link_term'] ) ? (int) $_POST['wakalang_link_term'] : 0;

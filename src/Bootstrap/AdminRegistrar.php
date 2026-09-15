@@ -13,6 +13,7 @@ use WakaLang\Admin\AdminAssets;
 use WakaLang\Admin\DashboardWidget;
 use WakaLang\Admin\EditorMetaBox;
 use WakaLang\Admin\GuidePage;
+use WakaLang\Admin\LaunchSetPage;
 use WakaLang\Admin\LanguagesPage;
 use WakaLang\Admin\MenuAssignmentNotice;
 use WakaLang\Admin\NoticeDismissal;
@@ -120,6 +121,16 @@ class AdminRegistrar {
 			$c->structure_check_store()
 		);
 		( new TranslationHubPage( $translation_hub_matrix, $translatable_post_types, $c->translation_permissions(), new BulkTranslationDraftService( $c->draft_service() ) ) )->init();
+
+		( new LaunchSetPage(
+			new \WakaLang\LaunchSet\LaunchSetStore(),
+			new \WakaLang\LaunchSet\LaunchReadinessEvaluator(
+				$c->translations(),
+				$c->repository(),
+				$c->structure_check_store()
+			),
+			$c->repository()
+		) )->init();
 
 		// Safe Start setup wizard (issue #283): read-only site inspection, a
 		// write-plan preview with warnings, and the confirmed write step, plus

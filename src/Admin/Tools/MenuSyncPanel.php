@@ -252,7 +252,7 @@ class MenuSyncPanel {
 	 */
 	private function run_menu( $execute ) {
 		$source = isset( $_POST['wakalang_menu_sync_source'] ) ? absint( wp_unslash( $_POST['wakalang_menu_sync_source'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
-		$langs  = isset( $_POST['wakalang_menu_sync_langs'] ) && is_array( $_POST['wakalang_menu_sync_langs'] ) ? array_map( 'strval', wp_unslash( $_POST['wakalang_menu_sync_langs'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above; every scalar is allowlisted in filter_target_codes().
+		$langs  = isset( $_POST['wakalang_menu_sync_langs'] ) && is_array( $_POST['wakalang_menu_sync_langs'] ) ? array_map( 'strval', wp_unslash( $_POST['wakalang_menu_sync_langs'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- see above; wp_unslash then strval; every scalar is allowlisted in filter_target_codes().
 		$assign = ! empty( $_POST['wakalang_menu_sync_assign'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above.
 
 		if ( $source <= 0 || ! $this->menu_exists( $source ) || '' === implode( '', $this->allowed_codes( $langs ) ) ) {
@@ -272,7 +272,7 @@ class MenuSyncPanel {
 	 */
 	private function run_navigation( $execute ) {
 		$source = isset( $_POST['wakalang_nav_sync_source'] ) ? absint( wp_unslash( $_POST['wakalang_nav_sync_source'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions().
-		$langs  = isset( $_POST['wakalang_nav_sync_langs'] ) && is_array( $_POST['wakalang_nav_sync_langs'] ) ? array_map( 'strval', wp_unslash( $_POST['wakalang_nav_sync_langs'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above.
+		$langs  = isset( $_POST['wakalang_nav_sync_langs'] ) && is_array( $_POST['wakalang_nav_sync_langs'] ) ? array_map( 'strval', wp_unslash( $_POST['wakalang_nav_sync_langs'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- see above; wp_unslash then strval; allowlisted in filter_target_codes().
 
 		if ( $source <= 0 || ! $this->navigation_exists( $source ) || '' === implode( '', $this->allowed_codes( $langs ) ) ) {
 			return array( 'error' => 'invalid_input' );

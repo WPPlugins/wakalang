@@ -8,6 +8,7 @@
 namespace WakaLang\Abilities;
 
 use WakaLang\Language\Language;
+use WakaLang\Language\LanguagePrefix;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
 use WakaLang\Language\TextDirection;
@@ -215,7 +216,7 @@ class LanguageAbilities {
 			'locale'                  => $language->locale(),
 			'name'                    => $language->name(),
 			'native_name'             => $language->native_name(),
-			'url_prefix'              => $language->url_prefix(),
+			'url_prefix'              => LanguagePrefix::for_language( $language ),
 			'is_default'              => $language->is_default(),
 			'text_direction'          => $language->text_direction(),
 			'resolved_text_direction' => TextDirection::resolve( $language ),

@@ -9,6 +9,7 @@ namespace WakaLang\Routing;
 
 use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Infrastructure\Options;
+use WakaLang\Language\LanguagePrefix;
 use WakaLang\Language\LanguageRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -74,7 +75,7 @@ class UrlBuilder {
 		}
 
 		$rest = ( '/' === $path ) ? '/' : $path;
-		$path = '/' . $language->url_prefix() . $rest;
+		$path = '/' . LanguagePrefix::for_language( $language ) . $rest;
 
 		return $this->rebuild( $parts, $path );
 	}
@@ -103,7 +104,7 @@ class UrlBuilder {
 			return '';
 		}
 
-		$prefix = $language->url_prefix();
+		$prefix = LanguagePrefix::for_language( $language );
 		$path   = $this->is_unprefixed_default( $language->code() )
 			? '/'
 			: '/' . ( '' !== $prefix ? $prefix . '/' : '' );

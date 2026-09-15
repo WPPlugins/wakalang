@@ -192,12 +192,33 @@ class RedirectController {
 			return;
 		}
 
-		$code = $this->preferred_cookie_language();
+		$code   = $this->preferred_cookie_language();
+		$source = 'cookie';
 		if ( '' === $code ) {
-			$code = $this->detector->detect_from_request();
+			$code   = $this->detector->detect_from_request();
+			$source = 'accept_language';
 		}
 		if ( '' === $code ) {
-			$code = $this->repository->default_code();
+			$code   = $this->repository->default_code();
+			$source = 'default';
+		}
+
+		/**
+		 * Filter the language detected for a prefix-less site-root visit.
+		 *
+		 * Never fires for a prefixed URL — the URL prefix remains the source
+		 * of truth (PRODUCT_SPEC §2.1). `$source` is `cookie`,
+		 * `accept_language`, or `default`. A returned code that is not an
+		 * enabled language is ignored.
+		 *
+		 * @since 0.6.24
+		 *
+		 * @param string $code   Negotiated language code.
+		 * @param string $source How `$code` was chosen.
+		 */
+		$filtered = apply_filters( 'wakalang_root_language_detected', $code, $source );
+		if ( $this->is_enabled_language( (string) $filtered ) ) {
+			$code = (string) $filtered;
 		}
 
 		$target = $this->builder->home( $code );

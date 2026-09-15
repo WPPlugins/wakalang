@@ -373,8 +373,21 @@ class HubListTable extends \WP_List_Table {
 					echo ' ';
 				}
 
-				$target = isset( $action['target'] ) && '_blank' === $action['target'] ? ' target="_blank" rel="noopener noreferrer"' : '';
-				printf( '<a href="%1$s" class="%2$s"%3$s>%4$s</a>', esc_url( (string) $action['url'] ), esc_attr( $class ), $target, esc_html( $label ) );
+				if ( isset( $action['target'] ) && '_blank' === $action['target'] ) {
+					printf(
+						'<a href="%1$s" class="%2$s" target="_blank" rel="noopener noreferrer">%3$s</a>',
+						esc_url( (string) $action['url'] ),
+						esc_attr( $class ),
+						esc_html( $label )
+					);
+				} else {
+					printf(
+						'<a href="%1$s" class="%2$s">%3$s</a>',
+						esc_url( (string) $action['url'] ),
+						esc_attr( $class ),
+						esc_html( $label )
+					);
+				}
 				$previous_type = $type;
 				continue;
 			}

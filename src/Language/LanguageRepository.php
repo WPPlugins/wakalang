@@ -127,7 +127,7 @@ class LanguageRepository {
 		}
 
 		foreach ( $this->enabled() as $language ) {
-			if ( $language->url_prefix() === $prefix ) {
+			if ( in_array( (string) $prefix, LanguagePrefix::routable( $language->url_prefix(), $language->code() ), true ) ) {
 				return $language;
 			}
 		}
@@ -228,21 +228,15 @@ class LanguageRepository {
 	 * @return string[]
 	 */
 	public function enabled_prefixes() {
-		$prefixes = array_map(
-			static function ( Language $language ) {
-				return $language->url_prefix();
-			},
-			$this->enabled()
-		);
+		$prefixes = array();
 
-		return array_values(
-			array_filter(
-				$prefixes,
-				static function ( $prefix ) {
-					return '' !== $prefix;
-				}
-			)
-		);
+		foreach ( $this->enabled() as $language ) {
+			foreach ( LanguagePrefix::routable( $language->url_prefix(), $language->code() ) as $prefix ) {
+				$prefixes[ $prefix ] = $prefix;
+			}
+		}
+
+		return array_values( $prefixes );
 	}
 
 	/**

@@ -7,6 +7,7 @@
 
 namespace WakaLang\Infrastructure;
 
+use WakaLang\Language\LanguagePrefix;
 use WakaLang\Language\LanguageRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -120,13 +121,12 @@ class RewriteRules {
 				continue;
 			}
 
-			$prefix = $language->url_prefix();
-			if ( '' !== $prefix ) {
+			foreach ( LanguagePrefix::routable( $language->url_prefix(), $language->code() ) as $prefix ) {
 				$prefixes[] = $prefix;
 			}
 		}
 
-		return $prefixes;
+		return array_values( array_unique( $prefixes ) );
 	}
 
 	/**

@@ -8,6 +8,7 @@
 namespace WakaLang\Rest;
 
 use WakaLang\Language\Language;
+use WakaLang\Language\LanguagePrefix;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
 use WakaLang\Language\TextDirection;
@@ -231,7 +232,7 @@ class LanguagesController {
 			'locale'                  => $language->locale(),
 			'name'                    => $language->name(),
 			'native_name'             => $language->native_name(),
-			'url_prefix'              => $language->url_prefix(),
+			'url_prefix'              => LanguagePrefix::for_language( $language ),
 			'is_default'              => $language->is_default(),
 			// The raw stored preference ('ltr'/'rtl'/'auto') alongside the
 			// resolved effective value TextDirection::resolve() renders with

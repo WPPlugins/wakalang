@@ -133,10 +133,12 @@ class HreflangRenderer {
 		}
 
 		/**
-		 * Filter the hreflang entries. (Provisional — the signature may change
-		 * before 1.0.) Return an empty array to suppress all output (e.g. when
-		 * another SEO plugin already emits hreflang). $object_id is the queried
-		 * object id, or 0 on non-singular requests.
+		 * Filter the hreflang entries.
+		 *
+		 * Each entry is `['hreflang' => code, 'href' => url]`. Return an empty
+		 * array to suppress all output (e.g. when another SEO plugin already
+		 * emits hreflang). `$object_id` is the queried object id, or 0 on
+		 * non-singular requests. Malformed entries are skipped at output time.
 		 *
 		 * @since 0.1.0
 		 *

@@ -23,28 +23,24 @@ class SettingsSchema {
 	const TYPE_URL    = 'url';
 
 	/**
-	 * Memoised descriptor map (Issue #432).
+	 * Memoised descriptor maps, keyed by whether `wakalang_settings_schema`
+	 * currently has callbacks (`base` vs `filtered`).
 	 *
-	 * The schema is a compile-time constant — a literal with no input, no filter
-	 * and no stored state — so building it once per request is sound. It matters
-	 * because {@see Options::get_settings()} reaches it on every settings read,
-	 * which the link filters perform once per rendered URL.
+	 * The built-in schema is a compile-time constant, so caching it is sound.
+	 * The public filter is append-only and request-stable once callbacks exist,
+	 * but a late `add_filter()` after the unfiltered map was memoised must still
+	 * run — hence two memos rather than one request-wide freeze.
 	 *
-	 * That soundness is exactly what memoising assumes: if the descriptor map ever
-	 * gains an extension point (an `apply_filters()` on the schema, or a lookup of
-	 * registered post types), this memo has to go with it — a filter added below
-	 * would otherwise be evaluated once and frozen for the rest of the request.
-	 *
-	 * @var array<string,array<string,mixed>>|null
+	 * @var array<string,array<string,array<string,mixed>>>
 	 */
-	private static $definitions = null;
+	private static $definitions = array();
 
 	/**
-	 * Memoised defaults derived from {@see definitions()}.
+	 * Memoised defaults derived from {@see definitions()}, keyed the same way.
 	 *
-	 * @var array<string,mixed>|null
+	 * @var array<string,array<string,mixed>>
 	 */
-	private static $defaults = null;
+	private static $defaults = array();
 
 	/**
 	 * The setting descriptors, in canonical order.
@@ -52,11 +48,16 @@ class SettingsSchema {
 	 * @return array<string,array<string,mixed>>
 	 */
 	public static function definitions() {
-		if ( null === self::$definitions ) {
-			self::$definitions = self::build_definitions();
+		$key = self::memo_key();
+		if ( ! isset( self::$definitions[ $key ] ) ) {
+			$built = self::build_definitions();
+			if ( 'filtered' === $key ) {
+				$built = self::apply_schema_filter( $built );
+			}
+			self::$definitions[ $key ] = $built;
 		}
 
-		return self::$definitions;
+		return self::$definitions[ $key ];
 	}
 
 	/**
@@ -168,21 +169,120 @@ class SettingsSchema {
 	}
 
 	/**
+	 * Memo key: unfiltered built-ins vs the append-only public filter.
+	 *
+	 * @return string
+	 */
+	private static function memo_key() {
+		return has_filter( 'wakalang_settings_schema' ) ? 'filtered' : 'base';
+	}
+
+	/**
+	 * Let add-ons append settings keys. Built-in keys cannot be removed or
+	 * have their type changed; colliding keys are ignored.
+	 *
+	 * @param array<string,array<string,mixed>> $built Built-in descriptors.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function apply_schema_filter( array $built ) {
+		/**
+		 * Filter the settings schema. Append-only: add keys with `type` and
+		 * `default` (plus `choices` for enums). Built-in keys cannot be
+		 * removed or have their type changed.
+		 *
+		 * @since 0.6.24
+		 *
+		 * @param array<string,array<string,mixed>> $definitions Setting descriptors.
+		 */
+		$filtered = apply_filters( 'wakalang_settings_schema', $built );
+
+		$merged = $built;
+		foreach ( $filtered as $name => $def ) {
+			if ( isset( $built[ $name ] ) || '' === (string) $name ) {
+				continue;
+			}
+
+			$accepted = self::accept_extension_definition( $def );
+			if ( null !== $accepted ) {
+				$merged[ (string) $name ] = $accepted;
+			}
+		}
+
+		return $merged;
+	}
+
+	/**
+	 * Validate an add-on setting descriptor.
+	 *
+	 * @param array<string,mixed> $def Raw descriptor.
+	 * @return array<string,mixed>|null
+	 */
+	private static function accept_extension_definition( array $def ) {
+		if ( ! isset( $def['type'] ) || ! array_key_exists( 'default', $def ) ) {
+			return null;
+		}
+
+		$type    = (string) $def['type'];
+		$allowed = array( self::TYPE_BOOL, self::TYPE_STRING, self::TYPE_ENUM, self::TYPE_LIST, self::TYPE_URL );
+		if ( ! in_array( $type, $allowed, true ) ) {
+			return null;
+		}
+
+		$accepted = array(
+			'type'    => $type,
+			'default' => $def['default'],
+		);
+
+		if ( self::TYPE_ENUM === $type ) {
+			if ( empty( $def['choices'] ) || ! is_array( $def['choices'] ) ) {
+				return null;
+			}
+
+			$choices = array();
+			foreach ( $def['choices'] as $choice ) {
+				$choice = sanitize_key( (string) $choice );
+				if ( '' !== $choice ) {
+					$choices[] = $choice;
+				}
+			}
+			$choices = array_values( array_unique( $choices ) );
+			if ( empty( $choices ) ) {
+				return null;
+			}
+
+			$accepted['choices'] = $choices;
+			$default             = sanitize_key( (string) $def['default'] );
+			$accepted['default'] = in_array( $default, $choices, true ) ? $default : $choices[0];
+		}
+
+		if ( self::TYPE_LIST === $type && ! is_array( $accepted['default'] ) ) {
+			$accepted['default'] = array();
+		}
+
+		if ( self::TYPE_BOOL === $type ) {
+			$accepted['default'] = (bool) $accepted['default'];
+		}
+
+		return $accepted;
+	}
+
+	/**
 	 * The default value for every setting.
 	 *
 	 * @return array<string,mixed>
 	 */
 	public static function defaults() {
-		if ( null === self::$defaults ) {
+		$key = self::memo_key();
+		if ( ! isset( self::$defaults[ $key ] ) ) {
 			$defaults = array();
-			foreach ( self::definitions() as $key => $def ) {
-				$defaults[ $key ] = $def['default'];
+			foreach ( self::definitions() as $name => $def ) {
+				$defaults[ $name ] = $def['default'];
 			}
 
-			self::$defaults = $defaults;
+			self::$defaults[ $key ] = $defaults;
 		}
 
-		return self::$defaults;
+		return self::$defaults[ $key ];
 	}
 
 	/**
@@ -197,8 +297,8 @@ class SettingsSchema {
 	 * @return void
 	 */
 	public static function reset_for_tests() {
-		self::$definitions = null;
-		self::$defaults    = null;
+		self::$definitions = array();
+		self::$defaults    = array();
 	}
 
 	/**
