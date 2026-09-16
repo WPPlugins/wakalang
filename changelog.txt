@@ -6,6 +6,8 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.6.25] - 2026-09-16
+
 ## [0.6.24] - 2026-09-15
 ### Added
 - Add a public API compatibility policy (Issue #723): `docs/COMPATIBILITY_POLICY.md` defines hooks / REST / Abilities / GraphQL / WP-CLI as versioned public API (semver, two-minor deprecation via `_deprecated_hook()`, Abilities schema rules). New stable hooks: `wakalang_root_language_detected`, `wakalang_language_url_prefix`, `wakalang_language_switcher_items`, `wakalang_translation_unlinked`, `wakalang_settings_schema`. `wakalang_hreflang_entries` is now stable (`wakalang_canonical_url` already was, Issue #711). Track A pins the surface in `tests/Fixtures/public-api-snapshot.json`. WakaLang Pro cancels automation jobs on unlink; WPGraphQL `urlPrefix` uses the public prefix filter.
