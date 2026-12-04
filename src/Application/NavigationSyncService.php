@@ -243,43 +243,131 @@ class NavigationSyncService {
 	 * @return array<string,mixed>
 	 */
 	private function plan_language( $source_ref, $code, $source_name, array $source_blocks ) {
-		$ref_id = $this->mapped_ref( $source_ref, $code );
-		$target = $ref_id > 0 ? get_post( $ref_id ) : null;
-
-		if ( null === $target || 'wp_navigation' !== (string) $target->post_type ) {
-			return array(
-				'code'       => $code,
-				'ref_id'     => 0,
-				'title'      => $this->target_title( $source_name, $code ),
-				'created'    => true,
-				'blocks'     => $this->count_link_blocks( $source_blocks ),
-				'changes'    => $this->count_link_blocks( $source_blocks ),
-				'kept'       => 0,
-				'unresolved' => $this->count_unresolved_blocks( $code, $source_blocks ),
-			);
+		$ref_id        = $this->mapped_ref( $source_ref, $code );
+		$target        = $ref_id > 0 ? get_post( $ref_id ) : null;
+		$created       = null === $target || 'wp_navigation' !== (string) $target->post_type;
+		$target_blocks = $created ? array() : array_values( parse_blocks( (string) $target->post_content ) );
+		$snapshot      = $created ? array() : $this->synced_labels( $ref_id );
+		$items         = $this->preview_items( $code, $source_blocks, $target_blocks, $snapshot );
+		$changes       = 0;
+		$kept          = 0;
+		$unresolved    = 0;
+		foreach ( $items as $item ) {
+			if ( in_array( $item['action'], array( 'add', 'update', 'delete' ), true ) ) {
+				++$changes;
+			}
+			if ( ! empty( $item['label_kept'] ) ) {
+				++$kept;
+			}
+			if ( isset( $item['resolved'] ) && false === $item['resolved'] ) {
+				++$unresolved;
+			}
 		}
-
-		$target_blocks = parse_blocks( (string) $target->post_content );
-		$snapshot      = $this->synced_labels( $ref_id );
-		$counts        = array(
-			'total'      => 0,
-			'changed'    => 0,
-			'kept'       => 0,
-			'unresolved' => 0,
-		);
-
-		$this->diff( $code, $source_blocks, $target_blocks, '', $snapshot, $counts );
-
 		return array(
 			'code'       => $code,
-			'ref_id'     => $ref_id,
+			'ref_id'     => $created ? 0 : $ref_id,
 			'title'      => $this->target_title( $source_name, $code ),
-			'created'    => false,
-			'blocks'     => $counts['total'],
-			'changes'    => $counts['changed'],
-			'kept'       => $counts['kept'],
-			'unresolved' => $counts['unresolved'],
+			'created'    => $created,
+			'items'      => $items,
+			'blocks'     => $this->count_link_blocks( $source_blocks ),
+			'changes'    => $changes,
+			'kept'       => $kept,
+			'unresolved' => $unresolved,
 		);
+	}
+
+	/**
+	 * Item details from the actual read-only rebuild, using positional matching.
+	 *
+	 * @param string               $code Target language.
+	 * @param array<int,mixed>     $source Source blocks.
+	 * @param array<int,mixed>     $target Target blocks.
+	 * @param array<string,string> $snapshot Recorded labels.
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function preview_items( $code, array $source, array $target, array $snapshot ) {
+		$counts       = array(
+			'updated'     => 0,
+			'labels_kept' => 0,
+			'unresolved'  => 0,
+		);
+		$recorded     = $snapshot;
+		$origins      = array();
+		$rebuilt      = $this->rebuild( $code, $source, $target, '', $snapshot, $counts, $origins );
+		$before       = $this->preview_tree( $target );
+		$after        = $this->preview_tree( $rebuilt );
+		$original     = $this->preview_tree( $source );
+		$paths        = array();
+		$after_counts = array();
+		foreach ( $before as $candidate_path => $candidate ) {
+			$key             = $candidate['kind'] . ':' . $candidate['object_id'] . ':' . $candidate['url'];
+			$paths[ $key ][] = (string) $candidate_path;
+		}
+		foreach ( $after as $candidate ) {
+			$key                  = $candidate['kind'] . ':' . $candidate['object_id'] . ':' . $candidate['url'];
+			$after_counts[ $key ] = isset( $after_counts[ $key ] ) ? $after_counts[ $key ] + 1 : 1;
+		}
+		$items    = array();
+		$consumed = array();
+		foreach ( $after as $path => $new ) {
+			$old_path              = isset( $origins[ $path ] ) ? $origins[ $path ] : (string) $path;
+			$old                   = isset( $before[ $old_path ] ) ? $before[ $old_path ] : array();
+			$consumed[ $old_path ] = true;
+			$user_added            = isset( $origins[ $path ] );
+			$identity              = $new['kind'] . ':' . $new['object_id'] . ':' . $new['url'];
+			$previous_path         = isset( $paths[ $identity ] ) && 1 === count( $paths[ $identity ] ) && 1 === $after_counts[ $identity ] ? $paths[ $identity ][0] : (string) $path;
+			$items[]               = array(
+				'action'        => $user_added ? 'keep' : ( empty( $old ) ? 'add' : ( $old === $new ? 'unchanged' : 'update' ) ),
+				'title'         => $new['label'],
+				'path'          => (string) $path,
+				'previous_path' => $previous_path,
+				'order_changed' => $previous_path !== (string) $path,
+				'before'        => $old,
+				'after'         => $new,
+				'user_added'    => $user_added,
+				'label_kept'    => ! $user_added && ! empty( $old ) && '' !== $old['label'] && $old['label'] === $new['label'] && ( ! isset( $recorded[ $path ] ) || $old['label'] !== $recorded[ $path ] ),
+				'resolved'      => ! isset( $original[ $path ] ) || empty( $original[ $path ]['object_id'] ) || $this->resolver->target_object_id( 'post', (int) $original[ $path ]['object_id'], $code ) > 0,
+			);
+		}
+		foreach ( $before as $path => $old ) {
+			if ( ! isset( $consumed[ $path ] ) ) {
+				$items[] = array(
+					'action' => 'delete',
+					'title'  => $old['label'],
+					'path'   => (string) $path,
+					'before' => $old,
+					'after'  => array(),
+				);
+			}
+		}
+		return $items;
+	}
+
+	/**
+	 * Flatten link blocks for before/after inspection.
+	 *
+	 * @param array<int,mixed> $blocks Parsed tree.
+	 * @param string           $path Parent path.
+	 * @return array<string,array<string,mixed>>
+	 */
+	private function preview_tree( array $blocks, $path = '' ) {
+		$rows = array();
+		foreach ( $blocks as $index => $block ) {
+			$key = $this->child_path( $path, $index );
+			if ( $this->is_link_block( $block ) ) {
+				$attrs        = isset( $block['attrs'] ) ? $block['attrs'] : array();
+				$rows[ $key ] = array(
+					'label'     => isset( $attrs['label'] ) ? (string) $attrs['label'] : '',
+					'url'       => isset( $attrs['url'] ) ? (string) $attrs['url'] : '',
+					'object_id' => isset( $attrs['id'] ) ? (int) $attrs['id'] : 0,
+					'position'  => (int) $index + 1,
+					'parent'    => (string) $path,
+					'kind'      => (string) $block['blockName'],
+				);
+			}
+			$rows += $this->preview_tree( isset( $block['innerBlocks'] ) ? $block['innerBlocks'] : array(), $key );
+		}
+		return $rows;
 	}
 
 	/**
@@ -308,50 +396,6 @@ class NavigationSyncService {
 	}
 
 	/**
-	 * Count the source link blocks with no translation in the target language.
-	 *
-	 * @param string           $code   Target language code.
-	 * @param array<int,mixed> $blocks Source blocks.
-	 * @param string           $path   Current path prefix.
-	 * @return int
-	 */
-	private function count_unresolved_blocks( $code, array $blocks, $path = '' ) {
-		$count = 0;
-
-		foreach ( $blocks as $index => $block ) {
-			$block_path = $this->child_path( $path, $index );
-
-			if ( $this->is_link_block( $block ) && ! $this->resolves( $code, $block ) ) {
-				++$count;
-			}
-
-			if ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-				$count += $this->count_unresolved_blocks( $code, $block['innerBlocks'], $block_path );
-			}
-		}
-
-		return $count;
-	}
-
-	/**
-	 * Whether one link block resolves to a translated object in the language.
-	 *
-	 * @param string              $code  Target language code.
-	 * @param array<string,mixed> $block Source block.
-	 * @return bool True for custom-url blocks (always rewritable), and for
-	 *              id-linked blocks only when a translation exists.
-	 */
-	private function resolves( $code, array $block ) {
-		$attrs = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-
-		if ( isset( $attrs['id'] ) && (int) $attrs['id'] > 0 ) {
-			return $this->resolver->target_object_id( 'post', (int) $attrs['id'], $code ) > 0;
-		}
-
-		return true;
-	}
-
-	/**
 	 * Apply the source block tree to one target navigation.
 	 *
 	 * @param int              $ref_id        Target wp_navigation id.
@@ -372,7 +416,8 @@ class NavigationSyncService {
 		$target_blocks = null !== $target && '' !== (string) $target->post_content ? parse_blocks( (string) $target->post_content ) : array();
 		$snapshot      = $this->synced_labels( $ref_id );
 
-		$rebuilt = $this->rebuild( $code, $source_blocks, $target_blocks, '', $snapshot, $applied );
+		$rebuilt  = $this->rebuild( $code, $source_blocks, $target_blocks, '', $snapshot, $applied );
+		$snapshot = array_intersect_key( $snapshot, $this->preview_tree( $source_blocks ) );
 
 		$done = wp_update_post(
 			array(
@@ -408,9 +453,10 @@ class NavigationSyncService {
 	 * @param string               $path          Current block path.
 	 * @param array<string,string> $snapshot      Path => label last written (mutated: absorbs written labels).
 	 * @param array<string,int>    $applied       Counter accumulator (mutated).
+	 * @param array<string,string> $origins Retained output path to original target path.
 	 * @return array<int,mixed> The rebuilt blocks.
 	 */
-	private function rebuild( $code, array $source_blocks, array $target_blocks, $path, array &$snapshot, array &$applied ) {
+	private function rebuild( $code, array $source_blocks, array $target_blocks, $path, array &$snapshot, array &$applied, array &$origins = array() ) {
 		$out = array();
 
 		foreach ( $source_blocks as $index => $block ) {
@@ -422,11 +468,28 @@ class NavigationSyncService {
 			}
 
 			if ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-				$target_inner           = isset( $rebuilt['innerBlocks'] ) && is_array( $rebuilt['innerBlocks'] ) ? $rebuilt['innerBlocks'] : array();
-				$rebuilt['innerBlocks'] = $this->rebuild( $code, $block['innerBlocks'], $target_inner, $block_path, $snapshot, $applied );
+				$target_inner           = isset( $target_blocks[ $index ]['innerBlocks'] ) && is_array( $target_blocks[ $index ]['innerBlocks'] ) ? $target_blocks[ $index ]['innerBlocks'] : array();
+				$rebuilt['innerBlocks'] = $this->rebuild( $code, $block['innerBlocks'], $target_inner, $block_path, $snapshot, $applied, $origins );
+				for ( $extra = count( $block['innerBlocks'] ); $extra < count( $rebuilt['innerBlocks'] ); ++$extra ) {
+					$rebuilt['innerContent'][] = null;
+				}
 			}
 
 			$out[] = $rebuilt;
+		}
+
+		// Paths absent from the sync snapshot belong to the user. Keep
+		// target-only trailing blocks, including their entire subtree.
+		foreach ( $target_blocks as $index => $block ) {
+			$block_path = $this->child_path( $path, $index );
+			if ( ! isset( $source_blocks[ $index ] ) && ! isset( $snapshot[ $block_path ] ) ) {
+				$new_path = $this->child_path( $path, count( $out ) );
+				foreach ( $this->preview_tree( array( $block ) ) as $relative => $unused ) {
+					$suffix                         = substr( (string) $relative, 1 );
+					$origins[ $new_path . $suffix ] = $block_path . $suffix;
+				}
+				$out[] = $block;
+			}
 		}
 
 		return $out;
@@ -521,95 +584,6 @@ class NavigationSyncService {
 		}
 
 		return '';
-	}
-
-	/**
-	 * Dry-run diff for one language (count-only; no mutation).
-	 *
-	 * @param string               $code          Target language code.
-	 * @param array<int,mixed>     $source_blocks Source tree.
-	 * @param array<int,mixed>     $target_blocks Target tree.
-	 * @param string               $path          Current block path.
-	 * @param array<string,string> $snapshot      Path => label last written.
-	 * @param array<string,int>    $counts        Counter accumulator (mutated).
-	 * @return void
-	 */
-	private function diff( $code, array $source_blocks, array $target_blocks, $path, array $snapshot, array &$counts ) {
-		foreach ( $source_blocks as $index => $block ) {
-			$block_path = $this->child_path( $path, $index );
-
-			if ( $this->is_link_block( $block ) ) {
-				++$counts['total'];
-
-				if ( ! $this->resolves( $code, $block ) ) {
-					++$counts['unresolved'];
-				}
-
-				$rebuilt = $this->simulate_link_block( $code, $block );
-
-				if ( '' !== $this->kept_label( $target_blocks, $index, $block, $block_path, $snapshot ) ) {
-					++$counts['kept'];
-				} elseif ( $this->block_would_change( $rebuilt, $block, $target_blocks, $index ) ) {
-					++$counts['changed'];
-				}
-			}
-
-			if ( isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-				$target_inner = isset( $target_blocks[ $index ] ) && is_array( $target_blocks[ $index ] ) && isset( $target_blocks[ $index ]['innerBlocks'] ) && is_array( $target_blocks[ $index ]['innerBlocks'] )
-					? $target_blocks[ $index ]['innerBlocks']
-					: array();
-
-				$this->diff( $code, $block['innerBlocks'], $target_inner, $block_path, $snapshot, $counts );
-			}
-		}
-	}
-
-	/**
-	 * Whether the dry-run's rebuilt block differs from what the target
-	 * navigation holds at this position.
-	 *
-	 * An existing target block is the baseline: when it already equals the
-	 * rebuilt result, the sync has nothing to write here. A missing target
-	 * block falls back to comparing against the source block (the content
-	 * would be written either way).
-	 *
-	 * @param array<string,mixed> $rebuilt       The computed target block.
-	 * @param array<string,mixed> $block         The source block.
-	 * @param array<int,mixed>    $target_blocks Sibling target blocks.
-	 * @param int                 $index         Block index among its siblings.
-	 * @return bool
-	 */
-	private function block_would_change( array $rebuilt, array $block, array $target_blocks, $index ) {
-		if ( isset( $target_blocks[ $index ] ) && is_array( $target_blocks[ $index ] ) ) {
-			return $rebuilt !== $target_blocks[ $index ];
-		}
-
-		return $rebuilt !== $block;
-	}
-
-	/**
-	 * Compute a link block's rebuilt attrs without touching counters (dry-run).
-	 *
-	 * @param string              $code  Target language code.
-	 * @param array<string,mixed> $block Source block.
-	 * @return array<string,mixed>
-	 */
-	private function simulate_link_block( $code, array $block ) {
-		$attrs   = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-		$rebuilt = $block;
-
-		if ( isset( $attrs['id'] ) && (int) $attrs['id'] > 0 ) {
-			$target_id = $this->resolver->target_object_id( 'post', (int) $attrs['id'], $code );
-
-			if ( $target_id > 0 ) {
-				$rebuilt['attrs']['id']  = $target_id;
-				$rebuilt['attrs']['url'] = $this->object_url( $target_id );
-			}
-		} elseif ( isset( $attrs['url'] ) && '' !== (string) $attrs['url'] ) {
-			$rebuilt['attrs']['url'] = $this->resolver->localize_url( (string) $attrs['url'], $code );
-		}
-
-		return $rebuilt;
 	}
 
 	/**

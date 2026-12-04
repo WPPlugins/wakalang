@@ -406,7 +406,7 @@ class PostListLanguageFlags {
 	 */
 	public function filter_bulk_actions( array $actions ) {
 		// One action per language, not one action plus a language picker: core's
-		// bulk-actions drop-down has no built-in slot for a follow-up control, and
+		// bulk-actions drop-down has no built-in slot for a second dependent control, and
 		// WakaLang targets a small/medium multilingual site (PRODUCT_SPEC §2.2/§2.5),
 		// so a handful of extra entries stays readable.
 		foreach ( $this->languages->enabled() as $language ) {

@@ -1,0 +1,20 @@
+.wakalang-source-notice {
+	box-sizing: border-box;
+	padding: 1rem;
+	margin-block: 1rem;
+	border-inline-start: 0.25rem solid currentcolor;
+	overflow-wrap: anywhere;
+}
+
+.wakalang-source-notice p {
+	margin: 0;
+}
+
+.wakalang-source-notice a:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 3px;
+}
+
+.wakalang-source-content {
+	overflow-wrap: anywhere;
+}

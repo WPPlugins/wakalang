@@ -115,8 +115,10 @@ class LanguageSwitcher {
 	public static function allowed_html() {
 		return array(
 			'nav'     => array(
-				'class'      => true,
-				'aria-label' => true,
+				'class'               => true,
+				'aria-label'          => true,
+				'data-wp-interactive' => true,
+				'data-wp-on--click'   => true,
 			),
 			'ul'      => array(),
 			'li'      => array( 'class' => true ),
@@ -130,7 +132,14 @@ class LanguageSwitcher {
 				'title'                  => true,
 				'data-wakalang-language' => true,
 			),
-			'details' => array( 'class' => true ),
+			'details' => array(
+				'class'                      => true,
+				'data-wp-context'            => true,
+				'data-wp-bind--open'         => true,
+				'data-wp-on--toggle'         => true,
+				'data-wp-on-document--click' => true,
+				'data-wp-on-window--keydown' => true,
+			),
 			'summary' => array(
 				'class'      => true,
 				'aria-label' => true,
@@ -213,22 +222,27 @@ class LanguageSwitcher {
 		);
 		wp_enqueue_style( self::STYLE_HANDLE );
 
-		if ( ! $this->redirects || ! $this->options ) {
+		$data = $this->redirects && $this->options && ! empty( $this->options->get_settings()['store_preferred_language_cookie'] )
+			? $this->redirects->switch_script_data() : array();
+		if ( LanguageInteractivity::available() ) {
+			if ( $data || ( $this->options && $this->options->show_switcher() ) ) {
+				LanguageInteractivity::configure( 'switcher', $data, $this->options && $this->options->show_switcher() );
+			}
 			return;
 		}
-
-		if ( empty( $this->options->get_settings()['store_preferred_language_cookie'] ) ) {
+		if ( ! $data ) {
 			return;
 		}
+		LanguageInteractivity::enqueue_helper();
 
 		wp_register_script(
 			self::COOKIE_SCRIPT_HANDLE,
 			plugins_url( 'assets/frontend/language-switcher.js', WAKALANG_PLUGIN_FILE ),
-			array(),
+			array( LanguageInteractivity::HELPER_HANDLE ),
 			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
 			true
 		);
-		wp_localize_script( self::COOKIE_SCRIPT_HANDLE, self::COOKIE_CONFIG_NAME, $this->redirects->switch_script_data() );
+		wp_localize_script( self::COOKIE_SCRIPT_HANDLE, self::COOKIE_CONFIG_NAME, $data );
 		wp_enqueue_script( self::COOKIE_SCRIPT_HANDLE );
 	}
 
@@ -460,7 +474,7 @@ class LanguageSwitcher {
 	 * @return string
 	 */
 	private function render_list( array $items, $flags, $wrapper_class ) {
-		$html = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '"><ul>';
+		$html = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '"' . LanguageInteractivity::navigation_attributes() . '><ul>';
 
 		foreach ( $items as $item ) {
 			$item_class = 'wakalang-switcher__item' . ( $item['is_current'] ? ' is-current' : '' );
@@ -509,8 +523,8 @@ class LanguageSwitcher {
 			$current = $items[0];
 		}
 
-		$html  = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '">';
-		$html .= '<details class="wakalang-switcher__dropdown">';
+		$html  = '<nav class="' . esc_attr( $wrapper_class ) . '" aria-label="' . esc_attr__( 'Language', 'wakalang' ) . '"' . LanguageInteractivity::navigation_attributes() . '>';
+		$html .= '<details class="wakalang-switcher__dropdown"' . LanguageInteractivity::dropdown_attributes() . '>';
 		/* translators: %s: current language label. */
 		$html .= '<summary class="wakalang-switcher__summary" lang="' . esc_attr( LanguageTag::canonical( $current['code'] ) ) . '"' . $this->dir_attr( $current ) . ' aria-label="' . esc_attr( sprintf( __( 'Current language: %s', 'wakalang' ), $current['label'] ) ) . '">' . $this->item_content( $current, $flags ) . '</summary><ul>';
 

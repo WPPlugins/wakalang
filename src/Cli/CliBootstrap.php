@@ -17,6 +17,8 @@ use WakaLang\Language\LanguageRepository;
 use WakaLang\Migration\CutoverGuard;
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
+use WakaLang\Migration\QTranslateImporter;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Seo\SeoMetaRepository;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
@@ -220,7 +222,10 @@ class CliBootstrap {
 		WP_CLI::add_command( 'wakalang doctor', array( new DiagnosticsCommand( $this->health, $this->doctor ), 'run' ) );
 
 		if ( null !== $this->migrator ) {
-			$migrate = new MigrateCommand( $this->migrator, $this->migration_sources );
+			// qTranslate-XT splits posts instead of linking existing ones (Issue #739),
+			// so it is a dedicated importer behind `wp wakalang migrate qtranslate`.
+			$qtranslate = new QTranslateImporter( $this->languages, $this->translations, $this->migrator, $this->drafts, new TranslatablePostTypes( $this->options ) );
+			$migrate    = new MigrateCommand( $this->migrator, $this->migration_sources, $qtranslate );
 			WP_CLI::add_command( 'wakalang migrate', array( $migrate, 'run' ) );
 		}
 

@@ -51,6 +51,7 @@ if ( $wakalang_should_delete ) {
 	delete_post_meta_by_key( '_wakalang_seo_title' );
 	delete_post_meta_by_key( '_wakalang_meta_description' );
 	delete_post_meta_by_key( '_wakalang_structure_check' );
+	delete_metadata( 'term', 0, '_wakalang_archive_excluded', '', true );
 
 	// Do not fall back to wp_cache_flush(): a persistent cache can be shared by
 	// other plugins/sites. Without group support, cache keys cannot be safely

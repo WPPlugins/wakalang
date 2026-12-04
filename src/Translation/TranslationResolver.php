@@ -103,9 +103,15 @@ class TranslationResolver {
 	 * @param string $object_type     Object type.
 	 * @param int    $object_id       Object id.
 	 * @param string $target_language Target language code.
+	 * @param bool   $public_only     Treat a translation that is not publicly viewable
+	 *                                (draft / future / pending / private …) as missing.
+	 *                                Defaults to true so hreflang, the switcher and
+	 *                                links never expose an unpublished translation;
+	 *                                a logged-in user who may read the post still
+	 *                                resolves it (preview). Admin tooling passes false.
 	 * @return string|null
 	 */
-	public function resolve_post_url( $object_type, $object_id, $target_language ) {
+	public function resolve_post_url( $object_type, $object_id, $target_language, $public_only = true ) {
 		$object_type = (string) $object_type;
 
 		$link = $this->repository->find_for_object( $object_type, (int) $object_id );
@@ -124,12 +130,49 @@ class TranslationResolver {
 			return '';
 		}
 
+		if ( $public_only && 'post' === $object_type && ! $this->is_viewable_target( $target->object_id(), (int) $object_id ) ) {
+			return '';
+		}
+
 		$url = get_permalink( $target->object_id() );
 		if ( ! is_string( $url ) || '' === $url ) {
 			return '';
 		}
 
 		return $this->builder->build( $url, (string) $target_language );
+	}
+
+	/**
+	 * Whether a translation target may be exposed in a public URL.
+	 *
+	 * Outside a virtual source view, the source itself is always allowed. Other
+	 * members must be published; a logged-in user who can read the post (editor
+	 * preview) also passes. Password-protected published posts stay visible: their
+	 * URL is publicly reachable. A virtual source view requires publish status even
+	 * for an editor and never advertises unpublished links. When the post object cannot be loaded there is no
+	 * status to judge, so the previous behaviour (permalink decides) is kept.
+	 *
+	 * @param int $target_id Target post id.
+	 * @param int $source_id Source post id.
+	 * @return bool
+	 */
+	private function is_viewable_target( $target_id, $source_id ) {
+		$main_query     = isset( $GLOBALS['wp_query'] ) ? $GLOBALS['wp_query'] : null;
+		$virtual_source = $main_query instanceof \WP_Query && (bool) $main_query->get( \WakaLang\Frontend\SourceFallback::QUERY_VAR );
+		if ( (int) $target_id === (int) $source_id && ! $virtual_source ) {
+			return true;
+		}
+
+		$post = get_post( (int) $target_id );
+		if ( ! is_object( $post ) ) {
+			return ! $virtual_source;
+		}
+
+		if ( 'publish' === $post->post_status ) {
+			return true;
+		}
+
+		return ! $virtual_source && is_user_logged_in() && current_user_can( 'read_post', (int) $target_id );
 	}
 
 	/**
@@ -142,6 +185,8 @@ class TranslationResolver {
 	public function resolve_term_url( $term_id, $target_language ) {
 		$link = $this->repository->find_for_object( 'term', (int) $term_id );
 		if ( null === $link ) {
+			// No translation URL can be exposed. Leave unlinked URLs to the
+			// caller; TermArchiveExclusionGuard owns their archive access policy.
 			return null;
 		}
 
@@ -150,8 +195,12 @@ class TranslationResolver {
 		// in get_term_link() for a different group member — an N+1 over WP_Term.
 		$this->prime_term_groups( array( $link->group_id() ) );
 
+		if ( TermArchiveExclusion::is_excluded( $term_id ) ) {
+			return '';
+		}
+
 		$target = $this->repository->find_in_group_by_language( $link->group_id(), 'term', (string) $target_language );
-		if ( null === $target ) {
+		if ( null === $target || TermArchiveExclusion::is_excluded( $target->object_id() ) ) {
 			return '';
 		}
 
@@ -171,10 +220,11 @@ class TranslationResolver {
 	 * @param string $object_type     Object type.
 	 * @param int    $object_id       Object id.
 	 * @param string $target_language Target language code.
+	 * @param bool   $public_only     See {@see resolve_post_url()}.
 	 * @return string
 	 */
-	public function resolve_permalink( $object_type, $object_id, $target_language ) {
-		$url = $this->resolve_post_url( $object_type, $object_id, $target_language );
+	public function resolve_permalink( $object_type, $object_id, $target_language, $public_only = true ) {
+		$url = $this->resolve_post_url( $object_type, $object_id, $target_language, $public_only );
 
 		return is_string( $url ) ? $url : '';
 	}
@@ -294,6 +344,7 @@ class TranslationResolver {
 	 * @return void
 	 */
 	public function prime_term_links( array $term_ids ) {
+		update_meta_cache( 'term', $term_ids );
 		if ( function_exists( '_prime_term_caches' ) ) {
 			_prime_term_caches( $term_ids );
 		}
@@ -335,20 +386,26 @@ class TranslationResolver {
 			$to_prime[]                            = $group_id;
 		}
 
-		if ( empty( $to_prime ) || ! function_exists( '_prime_term_caches' ) ) {
-			return;
-		}
-
-		$ids = array();
-		foreach ( $this->repository->find_for_groups( $to_prime ) as $members ) {
+		$ids      = array();
+		$meta_ids = array();
+		foreach ( $this->repository->find_for_groups( $group_ids ) as $group_id => $members ) {
 			foreach ( $members as $member ) {
 				if ( 'term' === $member->object_type() ) {
-					$ids[] = $member->object_id();
+					$meta_ids[] = $member->object_id();
+					if ( in_array( $group_id, $to_prime, true ) ) {
+						$ids[] = $member->object_id();
+					}
 				}
 			}
 		}
 
-		if ( ! empty( $ids ) ) {
+		// Group membership can grow after an earlier resolution in this request.
+		// The repository and meta APIs are cache-aware; warm current members even
+		// when their term objects were already primed.
+		if ( ! empty( $meta_ids ) ) {
+			update_meta_cache( 'term', $meta_ids );
+		}
+		if ( ! empty( $ids ) && function_exists( '_prime_term_caches' ) ) {
 			_prime_term_caches( $ids );
 		}
 	}

@@ -9,6 +9,7 @@ namespace WakaLang\LaunchSet;
 
 use WakaLang\Admin\PostTranslationMetaBox;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Permissions\TranslationPermissionService;
 use WakaLang\Seo\SeoMetaRepository;
 use WakaLang\Translation\StructureCheckStore;
 use WakaLang\Translation\StructureComparator;
@@ -55,6 +56,13 @@ class LaunchReadinessEvaluator {
 	private $seo;
 
 	/**
+	 * Assigned-language permissions.
+	 *
+	 * @var TranslationPermissionService
+	 */
+	private $permissions;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param TranslationRepository    $translations Translation links.
@@ -67,6 +75,7 @@ class LaunchReadinessEvaluator {
 		$this->languages    = $languages;
 		$this->structure    = null !== $structure ? $structure : new StructureCheckStore();
 		$this->seo          = null !== $seo ? $seo : new SeoMetaRepository();
+		$this->permissions  = new TranslationPermissionService( $translations, $languages );
 	}
 
 	/**
@@ -100,7 +109,10 @@ class LaunchReadinessEvaluator {
 					continue;
 				}
 
-				$link     = $this->target_link( $anchor_id, $language, $groups );
+				$link = $this->target_link( $anchor_id, $language, $groups );
+				if ( $link && ! current_user_can( 'edit_post', $link->object_id() ) ) {
+					continue;
+				}
 				$findings = $this->build_findings( $anchor_id, $language, $link, $checks );
 
 				/**
@@ -140,7 +152,7 @@ class LaunchReadinessEvaluator {
 		}
 
 		return array(
-			'ready' => $ready,
+			'ready' => $ready && ! empty( $cells ) && count( $cells ) === count( $post_ids ) * count( $languages ),
 			'cells' => $cells,
 		);
 	}
@@ -205,7 +217,8 @@ class LaunchReadinessEvaluator {
 
 		$object = $this->languages->get( $language );
 
-		return null !== $object && $object->is_enabled();
+		return null !== $object && $object->is_enabled()
+			&& $this->permissions->can_access_language( get_current_user_id(), $language );
 	}
 
 	/**

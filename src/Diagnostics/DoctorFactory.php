@@ -65,6 +65,7 @@ class DoctorFactory {
 				// rather than an error, so every other check below reads that as
 				// "nothing to report" instead of surfacing the real cause.
 				new TableExistenceCheck( $wpdb ),
+				new \WakaLang\Diagnostics\Checks\SourceFallbackCheck( $wpdb, $languages, $options ),
 				new HreflangCheck( $languages, $options ),
 				new CanonicalCheck( $seo ),
 				new SearchVisibilityCheck(),

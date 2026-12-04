@@ -7,6 +7,7 @@
 
 namespace WakaLang\Frontend;
 
+use WakaLang\Blocks\TranslationUrlBinding;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Routing\LinkLocalizer;
 
@@ -17,6 +18,11 @@ defined( 'ABSPATH' ) || exit;
  * blocks (block themes / FSE) carries the current language prefix. The classic
  * counterpart is `MenuFilter` (`wp_nav_menu_objects`); a block theme renders its
  * menu through `core/navigation` instead, which `MenuFilter` never sees.
+ *
+ * An anchor that declares its own `hreflang` already names its destination
+ * language (a language switcher, or a navigation item bound to
+ * `wakalang/translation-url`), so it is left as it is. The bound item itself is
+ * skipped too: its `hreflang` is added only after this filter runs.
  *
  * Only the outermost anchor's `href` attribute is rewritten — never a `<link>`,
  * `data-*` attribute, or an `href` embedded in JSON. The exclusion policy
@@ -49,6 +55,8 @@ class BlockLinkFilter {
 	 * Matches the `href` attribute of an `<a>` start tag (quoted value only).
 	 *
 	 * - `<a\b` matches `<a ` / `<a\t` / `<a>` but never `<area`/`<abbr`/`<link>`.
+	 * - The lookahead skips a start tag carrying `hreflang` anywhere in it: that
+	 *   anchor deliberately points at another language.
 	 * - `[^>]*?` stays inside the start tag (cannot cross `>`), so an `href` in
 	 *   element text or in a following `<link>` is out of reach.
 	 * - `(?<![\w-])href` requires a non-word, non-hyphen char before `href`, so
@@ -59,7 +67,7 @@ class BlockLinkFilter {
 	 *
 	 * @var string
 	 */
-	private const HREF_PATTERN = '#(<a\b[^>]*?(?<![\w-])href\s*=\s*)(["\'])(.*?)\2#is';
+	private const HREF_PATTERN = '#(<a\b(?![^>]*(?<![\w-])hreflang\s*=)[^>]*?(?<![\w-])href\s*=\s*)(["\'])(.*?)\2#is';
 
 	/**
 	 * URL localizer (prefix + exclusion policy).
@@ -133,6 +141,10 @@ class BlockLinkFilter {
 		}
 
 		if ( ! in_array( $name, $this->localized_block_types(), true ) ) {
+			return $block_content;
+		}
+
+		if ( TranslationUrlBinding::SOURCE === ( $block['attrs']['metadata']['bindings']['url']['source'] ?? '' ) ) {
 			return $block_content;
 		}
 

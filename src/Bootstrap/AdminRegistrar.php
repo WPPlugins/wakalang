@@ -187,7 +187,8 @@ class AdminRegistrar {
 			$c->doctor(),
 			$c->relationship_transfer(),
 			new SourceLanguageBackfillService( $c->translations(), $c->repository() ),
-			new \WakaLang\Admin\Tools\MenuSyncPanel( $c->menu_sync(), $c->navigation_sync(), $c->repository() )
+			new \WakaLang\Admin\Tools\MenuSyncPanel( $c->menu_sync(), $c->navigation_sync(), $c->repository() ),
+			new \WakaLang\Admin\Tools\EdgeNegotiationPanel( $c->repository(), $c->builder(), $c->options() )
 		) )->init();
 
 		// Surface the Multilingual Doctor findings on WordPress Site Health

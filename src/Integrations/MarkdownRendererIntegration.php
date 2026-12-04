@@ -12,6 +12,7 @@ use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Routing\UrlBuilder;
 use WakaLang\Routing\UrlResolver;
+use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -42,9 +43,20 @@ defined( 'ABSPATH' ) || exit;
  * is enabled **only while `config_aligned()` holds** — otherwise WakaLang keeps
  * just the SEO suppression and shows an alignment notice.
  *
- * Coupling note: only `gfmr_multilingual_taxonomy_current_language` is a
- * documented GFMR extension point. `GFMR_Multilingual::get_post_available_languages()`
- * and the `GFMR_Settings` keys are GFMR-internal; every access is guarded
+ * **Ownership (Issue #868).** "GFMR renders this post's Markdown" and "GFMR owns
+ * this post's translation variants" are different facts. A post is treated as
+ * GFMR self-translating only when (a) GFMR reports **two or more distinct language
+ * variants** for it, and (b) it has **no WakaLang native translation relation**
+ * (a translation group with another post). A single-language GFMR post
+ * (`availableLanguages: ["ja"]`) is just rendered by GFMR, and a post linked to
+ * another post through WakaLang is routed by that relation — so a 1-language =
+ * 1-post pair is never taken over by the GFMR cooperation.
+ *
+ * Coupling note: `gfmr_multilingual_taxonomy_current_language` and the query
+ * filter `gfmr_post_language_variants` are documented GFMR extension points (the
+ * latter is read first; the internal `GFMR_Multilingual::get_post_available_languages()`
+ * is only a fallback for a GFMR that does not register it). The `GFMR_Settings` keys
+ * are GFMR-internal; every access is guarded
  * (`class_exists`/`method_exists`) and degrades to suppression-only when absent.
  * Detection seams are `protected` so unit tests can drive every path.
  */
@@ -59,6 +71,11 @@ class MarkdownRendererIntegration {
 	 * GFMR multilingual class.
 	 */
 	const GFMR_MULTILINGUAL_CLASS = '\\Wakalab\\WpGfmRenderer\\GFMR_Multilingual';
+
+	/**
+	 * GFMR's public query filter for a post's language variants.
+	 */
+	const GFMR_VARIANTS_FILTER = 'gfmr_post_language_variants';
 
 	/**
 	 * Language registry.
@@ -96,26 +113,36 @@ class MarkdownRendererIntegration {
 	private $context;
 
 	/**
+	 * Translation links (native-relation lookup), or null when unavailable.
+	 *
+	 * @var TranslationRepository|null
+	 */
+	private $translations;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageRepository $repository Language registry.
-	 * @param Options            $options    Options gateway.
-	 * @param UrlBuilder         $builder    Prefix swapper.
-	 * @param UrlResolver        $resolver   Request-context URL resolver.
-	 * @param LanguageContext    $context    Current-language context.
+	 * @param LanguageRepository         $repository   Language registry.
+	 * @param Options                    $options      Options gateway.
+	 * @param UrlBuilder                 $builder      Prefix swapper.
+	 * @param UrlResolver                $resolver     Request-context URL resolver.
+	 * @param LanguageContext            $context      Current-language context.
+	 * @param TranslationRepository|null $translations Translation links; used to detect a WakaLang native relation.
 	 */
 	public function __construct(
 		LanguageRepository $repository,
 		Options $options,
 		UrlBuilder $builder,
 		UrlResolver $resolver,
-		LanguageContext $context
+		LanguageContext $context,
+		?TranslationRepository $translations = null
 	) {
-		$this->repository = $repository;
-		$this->options    = $options;
-		$this->builder    = $builder;
-		$this->resolver   = $resolver;
-		$this->context    = $context;
+		$this->repository   = $repository;
+		$this->options      = $options;
+		$this->builder      = $builder;
+		$this->resolver     = $resolver;
+		$this->context      = $context;
+		$this->translations = $translations;
 	}
 
 	/**
@@ -143,6 +170,12 @@ class MarkdownRendererIntegration {
 		// header/footer/shortcode switchers before any duplicate HTML is rendered.
 		add_filter( 'gfmr_language_switcher_enabled', array( $this, 'filter_gfmr_language_switcher_enabled' ), 10, 3 );
 
+		// A post GFMR renders in several languages is served under each of those
+		// prefixes (Issue #878). Registered before the alignment gate: serving the
+		// post is what GFMR-only sites already did, so a settings mismatch must not
+		// turn those URLs into 404s.
+		add_filter( 'wakalang_post_served_in_language', array( $this, 'filter_post_served_in_language' ), 10, 3 );
+
 		// Cooperation is only safe when the two plugins' language settings line up
 		// (otherwise GFMR would render the wrong body variant). Fail closed.
 		if ( ! $this->config_aligned() ) {
@@ -164,6 +197,77 @@ class MarkdownRendererIntegration {
 
 		// Align GFMR's per-language taxonomy with WakaLang's current language.
 		add_filter( 'gfmr_multilingual_taxonomy_current_language', array( $this, 'filter_taxonomy_language' ), 10, 3 );
+
+		// Canonical: keep the SEO plugin (or core) as the only emitter, but move its
+		// URL to the viewed language of a self-translating post (Issue #1053).
+		add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_canonical' ), 20 );
+		add_filter( 'wpseo_canonical', array( $this, 'filter_canonical' ), 20 );
+		add_filter( 'get_canonical_url', array( $this, 'filter_core_canonical' ), 20, 2 );
+	}
+
+	/**
+	 * Point the canonical of a self-translating post at the viewed language.
+	 *
+	 * `/en/<slug>/` of a GFMR post with an English variant is that variant and
+	 * is advertised in hreflang, but SEO plugins build the canonical from the
+	 * post permalink, i.e. the default-language URL. Only the URL is changed, so
+	 * the page still carries the single canonical tag its SEO plugin emits.
+	 *
+	 * @param mixed $canonical Canonical URL (Rank Math / Yoast may pass false).
+	 * @return mixed
+	 */
+	public function filter_canonical( $canonical ) {
+		if ( is_admin() || ! is_singular() ) {
+			return $canonical;
+		}
+
+		return $this->localize_canonical( $canonical, (int) get_queried_object_id() );
+	}
+
+	/**
+	 * Core `get_canonical_url` variant: only for the queried post itself.
+	 *
+	 * @param mixed $canonical Canonical URL.
+	 * @param mixed $post      Post the canonical was built for.
+	 * @return mixed
+	 */
+	public function filter_core_canonical( $canonical, $post = null ) {
+		if ( is_admin() || ! is_singular() ) {
+			return $canonical;
+		}
+
+		$queried = (int) get_queried_object_id();
+		if ( ! $post instanceof \WP_Post || (int) $post->ID !== $queried ) {
+			return $canonical;
+		}
+
+		return $this->localize_canonical( $canonical, $queried );
+	}
+
+	/**
+	 * Rebuild a canonical URL under the current language when the post carries a
+	 * GFMR variant for it; unchanged otherwise.
+	 *
+	 * @param mixed $canonical Canonical URL.
+	 * @param int   $object_id Post id.
+	 * @return mixed
+	 */
+	private function localize_canonical( $canonical, $object_id ) {
+		if ( ! is_string( $canonical ) || '' === $canonical || $object_id <= 0 ) {
+			return $canonical;
+		}
+
+		$current = $this->repository->get( $this->context->get_current_language() );
+		if ( null === $current || $current->code() === $this->repository->default_code() ) {
+			return $canonical;
+		}
+
+		$prefixes = $this->self_translating_prefixes( $object_id );
+		if ( ! in_array( $this->two_letter( $current->url_prefix() ), $prefixes, true ) ) {
+			return $canonical;
+		}
+
+		return $this->builder->build( $canonical, $current->code() );
 	}
 
 	/**
@@ -207,7 +311,7 @@ class MarkdownRendererIntegration {
 			return $notice;
 		}
 
-		$prefixes = $this->gfmr_post_prefixes( $object_id );
+		$prefixes = $this->self_translating_prefixes( $object_id );
 		if ( empty( $prefixes ) ) {
 			return $notice;
 		}
@@ -235,7 +339,7 @@ class MarkdownRendererIntegration {
 			return $url;
 		}
 
-		$prefixes = $this->gfmr_post_prefixes( $object_id );
+		$prefixes = $this->self_translating_prefixes( $object_id );
 		if ( empty( $prefixes ) ) {
 			return $url;
 		}
@@ -252,6 +356,31 @@ class MarkdownRendererIntegration {
 		}
 
 		return $this->builder->build( $this->resolver->current_url(), (string) $target_language );
+	}
+
+	/**
+	 * Serve a self-translating post under each of its GFMR language prefixes
+	 * (Issue #878): `/en/<slug>/` of a post that carries an English variant is
+	 * that variant, not another language's content under an English URL.
+	 *
+	 * @param bool   $served    Whether the post is served in the language.
+	 * @param int    $object_id Post id.
+	 * @param string $language  Language code of the URL prefix.
+	 * @return bool
+	 */
+	public function filter_post_served_in_language( $served, $object_id, $language ) {
+		if ( $served ) {
+			return true;
+		}
+
+		$prefixes = $this->self_translating_prefixes( (int) $object_id );
+		if ( empty( $prefixes ) ) {
+			return false;
+		}
+
+		$target = $this->repository->get( (string) $language );
+
+		return null !== $target && in_array( $this->two_letter( $target->url_prefix() ), $prefixes, true );
 	}
 
 	/**
@@ -392,7 +521,56 @@ class MarkdownRendererIntegration {
 	 * @return bool
 	 */
 	protected function gfmr_post_is_multilingual( $object_id ) {
-		return ! empty( $this->gfmr_post_prefixes( $object_id ) );
+		return ! empty( $this->self_translating_prefixes( $object_id ) );
+	}
+
+	/**
+	 * The language prefixes of a post that GFMR itself translates (self-translating),
+	 * or an empty array when WakaLang should treat the post as an ordinary post.
+	 *
+	 * Empty when the post has a WakaLang native translation relation (that relation
+	 * wins), or when GFMR reports fewer than two distinct variants (a single-language
+	 * post is rendered by GFMR but not translated by it).
+	 *
+	 * @param int $object_id Post id.
+	 * @return string[]
+	 */
+	private function self_translating_prefixes( $object_id ) {
+		$prefixes = $this->gfmr_post_prefixes( $object_id );
+		if ( count( $prefixes ) < 2 ) {
+			return array();
+		}
+
+		if ( $this->has_native_translation( $object_id ) ) {
+			return array();
+		}
+
+		return $prefixes;
+	}
+
+	/**
+	 * Whether the post belongs to a WakaLang translation group with another post.
+	 *
+	 * @param int $object_id Post id.
+	 * @return bool
+	 */
+	protected function has_native_translation( $object_id ) {
+		if ( null === $this->translations ) {
+			return false;
+		}
+
+		$link = $this->translations->find_for_object( 'post', (int) $object_id );
+		if ( null === $link ) {
+			return false;
+		}
+
+		foreach ( $this->translations->translations_in_group( $link->group_id() ) as $member ) {
+			if ( 'post' === $member->object_type() && (int) $member->object_id() !== (int) $object_id ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -404,19 +582,11 @@ class MarkdownRendererIntegration {
 	 */
 	protected function gfmr_post_prefixes( $object_id ) {
 		$object_id = (int) $object_id;
-		if ( $object_id <= 0 || ! class_exists( self::GFMR_MULTILINGUAL_CLASS ) ) {
+		if ( $object_id <= 0 ) {
 			return array();
 		}
 
-		$instance = call_user_func( array( self::GFMR_MULTILINGUAL_CLASS, 'get_instance' ) );
-		if ( ! is_object( $instance ) || ! method_exists( $instance, 'get_post_available_languages' ) ) {
-			return array();
-		}
-
-		$languages = $instance->get_post_available_languages( $object_id );
-		if ( ! is_array( $languages ) ) {
-			return array();
-		}
+		$languages = $this->gfmr_post_language_variants( $object_id );
 
 		$prefixes = array();
 		foreach ( $languages as $language ) {
@@ -427,6 +597,40 @@ class MarkdownRendererIntegration {
 		}
 
 		return array_values( array_unique( $prefixes ) );
+	}
+
+	/**
+	 * The raw language codes GFMR reports for a post.
+	 *
+	 * Prefers GFMR's public query filter `gfmr_post_language_variants` (the
+	 * contract for external multilingual plugins). Falls back to the GFMR-internal
+	 * `GFMR_Multilingual::get_post_available_languages()` only when no callback is
+	 * registered on that filter (an older GFMR), and to an empty array on any
+	 * unexpected shape (fail-closed).
+	 *
+	 * @param int $object_id Post id (positive).
+	 * @return array<int,mixed>
+	 */
+	private function gfmr_post_language_variants( $object_id ) {
+		if ( has_filter( self::GFMR_VARIANTS_FILTER ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- GFMR-owned public filter, constant 'gfmr_post_language_variants'.
+			$languages = apply_filters( self::GFMR_VARIANTS_FILTER, array(), $object_id );
+
+			return is_array( $languages ) ? $languages : array();
+		}
+
+		if ( ! class_exists( self::GFMR_MULTILINGUAL_CLASS ) ) {
+			return array();
+		}
+
+		$instance = call_user_func( array( self::GFMR_MULTILINGUAL_CLASS, 'get_instance' ) );
+		if ( ! is_object( $instance ) || ! method_exists( $instance, 'get_post_available_languages' ) ) {
+			return array();
+		}
+
+		$languages = $instance->get_post_available_languages( $object_id );
+
+		return is_array( $languages ) ? $languages : array();
 	}
 
 	/**

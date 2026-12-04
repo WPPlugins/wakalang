@@ -34,6 +34,13 @@ class Migrator {
 	const DEFAULT_LIMIT = 5000;
 
 	/**
+	 * Maximum number of skipped / conflicting members listed individually in a
+	 * report. The per-reason counts stay exhaustive; only the detail list is
+	 * capped so a whole-site mismatch cannot blow up the report.
+	 */
+	const MAX_DETAILS = 50;
+
+	/**
 	 * Language registry.
 	 *
 	 * @var LanguageRepository
@@ -137,8 +144,12 @@ class Migrator {
 				'already_linked'   => 0,
 				'unknown_language' => 0,
 				'unsupported'      => 0,
+				'skipped'          => 0,
+				'conflicts'        => 0,
 				'failed'           => 0,
 				'remaining'        => 0,
+				'skip_reasons'     => array(),
+				'details'          => array(),
 			),
 		);
 
@@ -260,6 +271,7 @@ class Migrator {
 			// to be known before the first new member is written.
 			$group_id      = $this->existing_group_id( $group );
 			$group_touched = false;
+			$occupied      = $this->occupied_languages( $group_id );
 
 			foreach ( $group as $member ) {
 				++$result['links']['total'];
@@ -267,6 +279,13 @@ class Migrator {
 				$type     = isset( $member['object_type'] ) ? (string) $member['object_type'] : '';
 				$id       = isset( $member['object_id'] ) ? (int) $member['object_id'] : 0;
 				$language = isset( $member['language_code'] ) ? (string) $member['language_code'] : '';
+
+				// A reader that could not resolve a member says why (e.g. a WPML term
+				// row whose term_taxonomy_id points at nothing). Never a silent success.
+				if ( ! empty( $member['skip_reason'] ) ) {
+					$this->record_skip( $result, (string) $member['skip_reason'], $member );
+					continue;
+				}
 
 				if ( '' === $type || $id <= 0 ) {
 					++$result['links']['unsupported'];
@@ -281,6 +300,15 @@ class Migrator {
 				$key = $type . ':' . $id;
 				if ( isset( $seen[ $key ] ) || null !== $this->translations->find_for_object( $type, $id ) ) {
 					++$result['links']['already_linked'];
+					continue;
+				}
+
+				// group_language_unique: the group already holds another object for this
+				// language. Projected here so a dry run reports the same outcome the
+				// write would hit, instead of counting it importable and then failing.
+				if ( isset( $occupied[ $language ] ) && $occupied[ $language ] !== $id ) {
+					++$result['links']['conflicts'];
+					$this->add_detail( $result, 'duplicate_language', $member );
 					continue;
 				}
 
@@ -309,7 +337,8 @@ class Migrator {
 					$group_id = $linked;
 				}
 
-				$seen[ $key ] = true;
+				$seen[ $key ]          = true;
+				$occupied[ $language ] = $id;
 				++$result['links']['imported'];
 				$group_touched = true;
 			}
@@ -318,6 +347,69 @@ class Migrator {
 				++$result['groups']['imported'];
 			}
 		}
+	}
+
+	/**
+	 * Languages already held by members of an existing WakaLang group.
+	 *
+	 * @param string|null $group_id Existing group id.
+	 * @return array<string,int> Language code => object id.
+	 */
+	private function occupied_languages( $group_id ) {
+		$occupied = array();
+
+		if ( null === $group_id ) {
+			return $occupied;
+		}
+
+		foreach ( $this->translations->translations_in_group( $group_id ) as $link ) {
+			$occupied[ $link->language_code() ] = $link->object_id();
+		}
+
+		return $occupied;
+	}
+
+	/**
+	 * Count a member the reader could not resolve, with the reason.
+	 *
+	 * @param array<string,mixed> $result Result accumulator (by reference).
+	 * @param string              $reason Reason code.
+	 * @param array<string,mixed> $member Source member.
+	 * @return void
+	 */
+	private function record_skip( array &$result, $reason, array $member ) {
+		++$result['links']['skipped'];
+		$result['links']['skip_reasons'][ $reason ] = ( isset( $result['links']['skip_reasons'][ $reason ] ) ? $result['links']['skip_reasons'][ $reason ] : 0 ) + 1;
+		$this->add_detail( $result, $reason, $member );
+	}
+
+	/**
+	 * Append a capped, content-free detail row to the report.
+	 *
+	 * @param array<string,mixed> $result Result accumulator (by reference).
+	 * @param string              $reason Reason code.
+	 * @param array<string,mixed> $member Source member.
+	 * @return void
+	 */
+	private function add_detail( array &$result, $reason, array $member ) {
+		if ( count( $result['links']['details'] ) >= self::MAX_DETAILS ) {
+			return;
+		}
+
+		$detail = array(
+			'reason'         => $reason,
+			'object_type'    => isset( $member['object_type'] ) ? (string) $member['object_type'] : '',
+			'object_subtype' => isset( $member['object_subtype'] ) ? (string) $member['object_subtype'] : '',
+			'language_code'  => isset( $member['language_code'] ) ? (string) $member['language_code'] : '',
+		);
+
+		foreach ( array( 'source_element_id', 'actual_taxonomy', 'object_id' ) as $key ) {
+			if ( isset( $member[ $key ] ) ) {
+				$detail[ $key ] = $member[ $key ];
+			}
+		}
+
+		$result['links']['details'][] = $detail;
 	}
 
 	/**

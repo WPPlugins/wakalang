@@ -193,7 +193,7 @@ class TranslationHubQuery {
 		$order_by = $this->order_by_clause( $filters );
 		// The unsorted default view (order by p.ID) needs the join driven from
 		// `p` — see is_default_orderby() — deterministically, not merely
-		// hoped for from the optimiser (issue #435 follow-up: MariaDB 11's
+		// hoped for from the optimiser (fix after issue #435: MariaDB 11's
 		// planner favours driving from the translations table's own
 		// `language_code` index instead, which is ineligible for `p.ID` order
 		// and therefore filesorts; MariaDB 10.11 already picks the `p`-driven
@@ -280,6 +280,25 @@ class TranslationHubQuery {
 		$rows = $this->wpdb->get_results( $sql, ARRAY_A );
 
 		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Check for published assignment candidates without loading the backlog.
+	 *
+	 * Only administrators can use the assignment screen or inspect its backlog.
+	 *
+	 * @return bool
+	 */
+	public function has_unassigned_content() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+		$types = $this->post_types_in( array() );
+		if ( '' === $types ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- trusted table names and escaped post type allow-list; existence probe only.
+		return (bool) $this->wpdb->get_var( "SELECT 1 FROM {$this->wpdb->posts} p WHERE p.post_type IN ( {$types} ) AND p.post_status = 'publish' AND NOT EXISTS ( SELECT 1 FROM {$this->table} t WHERE t.object_id = p.ID AND t.object_type = 'post' ) LIMIT 1" );
 	}
 
 	/**

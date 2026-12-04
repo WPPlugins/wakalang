@@ -7,6 +7,7 @@
 
 namespace WakaLang\Language;
 
+use WakaLang\Frontend\LocaleSwitcher;
 use WakaLang\Infrastructure\Options;
 use WP_Error;
 
@@ -173,8 +174,7 @@ class LanguageRepository {
 	 */
 	public function main_code() {
 		$default = $this->default_code();
-		$locale  = function_exists( 'get_locale' ) ? (string) get_locale() : '';
-		$needle  = $this->normalize_locale( $locale );
+		$needle  = $this->normalize_locale( $this->site_locale() );
 
 		if ( '' === $needle ) {
 			return $default;
@@ -197,6 +197,26 @@ class LanguageRepository {
 		}
 
 		return $default;
+	}
+
+	/**
+	 * The WordPress site locale, unaffected by the URL-language locale switch.
+	 *
+	 * @return string
+	 */
+	private function site_locale() {
+		if ( ! function_exists( 'get_locale' ) ) {
+			return '';
+		}
+
+		$previous                         = LocaleSwitcher::$site_locale_read;
+		LocaleSwitcher::$site_locale_read = true;
+
+		try {
+			return (string) get_locale();
+		} finally {
+			LocaleSwitcher::$site_locale_read = $previous;
+		}
 	}
 
 	/**
@@ -291,7 +311,7 @@ class LanguageRepository {
 	 * {@see TextDirection::default_for_code()} (Issue #707) — a REST/CLI/ability
 	 * caller that omits the field gets correct RTL behaviour for a known
 	 * language without passing it. The Admin "Add language" form always submits
-	 * an explicit value (its `<select>` defaults to, and always POSTs, 'auto'),
+	 * an explicit direction preference or an empty value for the default,
 	 * so this branch is never exercised through that path — but 'auto' resolves
 	 * identically at render time via {@see TextDirection::resolve()}'s own
 	 * heuristic fallback, so the stored outcome is the same either way.

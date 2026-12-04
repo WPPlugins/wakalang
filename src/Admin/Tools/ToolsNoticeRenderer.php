@@ -51,8 +51,9 @@ class ToolsNoticeRenderer {
 				_n( '%d orphaned record removed.', '%d orphaned records removed.', $count, 'wakalang' ),
 				$count
 			),
+			'import_unchanged'           => __( 'No changes. Settings were not modified.', 'wakalang' ),
 			'imported'                   => __( 'Settings imported.', 'wakalang' ),
-			'import_failed'              => __( 'Import failed: the pasted text is not a valid WakaLang export.', 'wakalang' ),
+			'import_failed'              => __( 'Import failed: settings could not be saved completely. Review the current export and preview again.', 'wakalang' ),
 			'strings_saved'              => __( 'String translations saved.', 'wakalang' ),
 			'relations_previewed'        => __( 'Preview complete. Nothing was written.', 'wakalang' ),
 			'relations_imported'         => __( 'Translation relationships imported.', 'wakalang' ),
@@ -82,10 +83,11 @@ class ToolsNoticeRenderer {
 					$failed
 				),
 			'needs_update_resolved'      => sprintf(
-				/* translators: 1: resolved count, 2: skipped count. */
-				__( 'Marked %1$d translation(s) as current (%2$d skipped).', 'wakalang' ),
+				/* translators: 1: resolved count, 2: skipped count, 3: failed count. */
+				__( 'Marked %1$d translation(s) as current (%2$d skipped, %3$d failed). Skipped items may have changed; review the current selection again.', 'wakalang' ),
 				$resolved,
-				$skipped
+				$skipped,
+				$failed
 			),
 			'source_language_backfilled' => $remaining > 0
 				? sprintf(
@@ -111,7 +113,7 @@ class ToolsNoticeRenderer {
 			return;
 		}
 
-		$class = in_array( $status, array( 'import_failed', 'migrate_failed', 'migration_restore_failed', 'relations_failed' ), true ) || ( 'default_language_assigned' === $status && $failed > 0 ) ? 'notice-error' : 'notice-success';
+		$class = in_array( $status, array( 'import_failed', 'migrate_failed', 'migration_restore_failed', 'relations_failed' ), true ) || ( in_array( $status, array( 'default_language_assigned', 'needs_update_resolved' ), true ) && $failed > 0 ) ? 'notice-error' : 'notice-success';
 		printf(
 			'<div class="notice %s is-dismissible"><p>%s</p></div>',
 			esc_attr( $class ),

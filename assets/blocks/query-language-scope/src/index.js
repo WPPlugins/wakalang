@@ -38,9 +38,8 @@ function useCurrentLanguageScopeMiddleware() {
 				const separator = path.indexOf( '?' ) === -1 ? '?' : '&';
 				options = {
 					...options,
-					[ options.path
-						? 'path'
-						: 'url' ]: `${ path }${ separator }${ EDITOR_POST_ID_PARAM }=${ postId }`,
+					[ options.path ? 'path' : 'url' ]:
+						`${ path }${ separator }${ EDITOR_POST_ID_PARAM }=${ postId }`,
 				};
 			}
 			return next( options );

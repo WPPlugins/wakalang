@@ -11,6 +11,7 @@ use WakaLang\Application\DefaultLanguageAssignmentService;
 use WakaLang\Application\NeedsUpdateResolutionService;
 use WakaLang\Application\SourceLanguageBackfillService;
 use WakaLang\Admin\Tools\DefaultLanguageAssignmentPanel;
+use WakaLang\Admin\Tools\EdgeNegotiationPanel;
 use WakaLang\Admin\Tools\MenuSyncPanel;
 use WakaLang\Admin\Tools\MigrationPanel;
 use WakaLang\Admin\Tools\RelationshipTransferPanel;
@@ -77,13 +78,6 @@ class ToolsPage {
 	 * @var ToolsDoctorPanel|null
 	 */
 	private $doctor_panel;
-
-	/**
-	 * Needs-update bulk resolution service (#439 coverage drill-down).
-	 *
-	 * @var NeedsUpdateResolutionService
-	 */
-	private $needs_update_resolver;
 
 	/**
 	 * Migration cutover guard (Polylang / WPML), or null when unavailable.
@@ -168,6 +162,13 @@ class ToolsPage {
 	private $menu_sync_panel;
 
 	/**
+	 * "Edge negotiation" section (issue #720), or null to hide it.
+	 *
+	 * @var EdgeNegotiationPanel|null
+	 */
+	private $edge_panel;
+
+	/**
 	 * Post-action status notice.
 	 *
 	 * @var ToolsNoticeRenderer
@@ -198,16 +199,17 @@ class ToolsPage {
 	 * @param RelationshipTransfer|null          $relations     Translation relationship transfer, or null to hide that section.
 	 * @param SourceLanguageBackfillService|null $source_backfill Source-language backfill service, or null to hide that sub-section.
 	 * @param MenuSyncPanel|null                 $menu_sync_panel "Menu sync" section panel, or null to hide it.
+	 * @param EdgeNegotiationPanel|null          $edge_panel      "Edge negotiation" section panel, or null to hide it.
 	 */
-	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null, ?SourceLanguageBackfillService $source_backfill = null, ?MenuSyncPanel $menu_sync_panel = null ) {
-		$this->scanner               = $scanner;
-		$this->coverage_panel        = new ToolsCoveragePanel( $coverage );
-		$this->doctor_panel          = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
-		$this->needs_update_resolver = $needs_update_resolver;
-		$this->cutover_guard         = $cutover_guard;
-		$this->relations             = $relations;
-		$this->source_backfill       = $source_backfill;
-		$this->menu_sync_panel       = $menu_sync_panel;
+	public function __construct( OrphanScanner $scanner, SettingsTransfer $transfer, LanguageRepository $repository, StringTranslations $strings, CoverageReport $coverage, DefaultLanguageAssignmentService $assignment, NeedsUpdateResolutionService $needs_update_resolver, ?CutoverGuard $cutover_guard = null, array $sources = array(), ?MultilingualDoctor $doctor = null, ?RelationshipTransfer $relations = null, ?SourceLanguageBackfillService $source_backfill = null, ?MenuSyncPanel $menu_sync_panel = null, ?EdgeNegotiationPanel $edge_panel = null ) {
+		$this->scanner         = $scanner;
+		$this->coverage_panel  = new ToolsCoveragePanel( $coverage, $needs_update_resolver );
+		$this->doctor_panel    = null !== $doctor ? new ToolsDoctorPanel( $doctor ) : null;
+		$this->cutover_guard   = $cutover_guard;
+		$this->relations       = $relations;
+		$this->source_backfill = $source_backfill;
+		$this->menu_sync_panel = $menu_sync_panel;
+		$this->edge_panel      = $edge_panel;
 
 		$this->rewrite_panel             = new RewriteRulesPanel();
 		$this->records_panel             = new TranslationRecordsPanel( $scanner, $source_backfill );
@@ -295,7 +297,7 @@ class ToolsPage {
 			$this->redirect( 'purged', $this->scanner->purge_orphans() );
 		} elseif ( null !== $this->source_backfill && 'backfill_source_language' === $action ) {
 			$this->handle_backfill_source_language();
-		} elseif ( 'import_settings' === $action ) {
+		} elseif ( 'preview_settings' === $action || 'import_settings' === $action ) {
 			$this->transfer_panel->handle( $tab );
 		} elseif ( null !== $this->relations && 'export_relations' === $action ) {
 			$this->handle_relations_export( $this->relations );
@@ -307,8 +309,8 @@ class ToolsPage {
 			$this->string_translations_panel->handle( $tab );
 		} elseif ( 'assign_default_language' === $action ) {
 			$this->assignment_panel->handle( $tab );
-		} elseif ( 'resolve_needs_update' === $action ) {
-			$this->handle_resolve_needs_update();
+		} elseif ( 'preview_needs_update' === $action || 'resolve_needs_update' === $action ) {
+			$this->coverage_panel->handle( 'resolve_needs_update' === $action );
 		} elseif ( 'restore_migration_backup' === $action ) {
 			$this->migration_panel->handle_restore_backup( $tab );
 		} elseif ( 0 === strpos( $action, 'migrate_' ) ) {
@@ -322,42 +324,6 @@ class ToolsPage {
 		} elseif ( null !== $this->menu_sync_panel && 'nav_sync_apply' === $action ) {
 			$this->menu_sync_panel->handle_navigation( $tab, true );
 		}
-	}
-
-	/**
-	 * Clear the needs-update marker on a bulk selection from the coverage
-	 * drill-down (issue #439).
-	 *
-	 * @return void
-	 */
-	private function handle_resolve_needs_update() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the shared Tools nonce is verified in handle_actions() before dispatch.
-		$raw = isset( $_POST['wakalang_resolve_ids'] ) && is_array( $_POST['wakalang_resolve_ids'] ) ? array_map(
-			static function ( $id ) {
-				return is_scalar( $id ) ? absint( $id ) : 0;
-			},
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the shared Tools nonce is verified in handle_actions(); every scalar selection is normalized with absint and the service validates it again.
-			wp_unslash( $_POST['wakalang_resolve_ids'] )
-		) : array();
-
-		// resolve_ids() already sanitizes/dedupes/int-casts internally (mirroring
-		// DefaultLanguageAssignmentService::assign_ids()) — pass the raw selection
-		// through rather than normalizing it twice.
-		$result = $this->needs_update_resolver->resolve_ids( (array) $raw );
-
-		$args = array(
-			'wakalang_tools' => 'needs_update_resolved',
-			'resolved'       => (int) $result['resolved'],
-			'skipped'        => (int) $result['skipped'],
-		);
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatch.
-		$stale_language = isset( $_POST['wakalang_coverage_stale'] ) ? sanitize_key( wp_unslash( $_POST['wakalang_coverage_stale'] ) ) : '';
-		if ( '' !== $stale_language ) {
-			$args['wakalang_coverage_stale'] = $stale_language;
-		}
-
-		self::redirect_with_args( $args, $this->posted_tab() );
 	}
 
 	/**
@@ -610,6 +576,14 @@ class ToolsPage {
 				'label'    => __( 'Menu sync', 'wakalang' ),
 				'icon'     => 'menu-alt',
 				'callback' => array( $this->menu_sync_panel, 'render' ),
+			);
+		}
+
+		if ( null !== $this->edge_panel ) {
+			$sections['edge'] = array(
+				'label'    => __( 'Edge negotiation', 'wakalang' ),
+				'icon'     => 'networking',
+				'callback' => array( $this->edge_panel, 'render' ),
 			);
 		}
 

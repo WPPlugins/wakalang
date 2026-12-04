@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WakaLang 0.6.22\n"
+"Project-Id-Version: WakaLang 0.6.26\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wakalang\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-11T05:53:53+00:00\n"
+"POT-Creation-Date: 2026-11-11T00:54:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wakalang\n"
@@ -19,8 +19,8 @@ msgstr ""
 #: src/Abilities/AbilityRegistrar.php:117
 #: src/Admin/AdminHeader.php:128
 #: src/Admin/EditorMetaBox.php:97
-#: src/Admin/LanguagesPage.php:60
-#: src/Admin/LanguagesPage.php:61
+#: src/Admin/LanguagesPage.php:83
+#: src/Admin/LanguagesPage.php:84
 msgid "WakaLang"
 msgstr ""
 
@@ -96,33 +96,33 @@ msgstr ""
 msgid "Report untranslated coverage per language, orphaned translation links, the default language, and the Multilingual Doctor findings (hreflang, canonical, indexing, sitemaps, menus, front page, locales) with severity and a fix pointer. Read-only."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:64
+#: src/Abilities/LanguageAbilities.php:65
 msgid "List languages"
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:65
+#: src/Abilities/LanguageAbilities.php:66
 msgid "List the site's enabled languages (code, locale, names, URL prefix, default)."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:112
+#: src/Abilities/LanguageAbilities.php:113
 msgid "Add a language"
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:113
+#: src/Abilities/LanguageAbilities.php:114
 msgid "Register a new language with its URL prefix, locale and display names."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:121
-#: src/Rest/LanguagesController.php:101
+#: src/Abilities/LanguageAbilities.php:122
+#: src/Rest/LanguagesController.php:102
 msgid "Language code (e.g. \"ja\", \"en\", \"pt-br\", \"zh-hant-tw\"). Always stored lowercase."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:125
-#: src/Rest/LanguagesController.php:108
+#: src/Abilities/LanguageAbilities.php:126
+#: src/Rest/LanguagesController.php:109
 msgid "URL prefix segment (e.g. \"ja\", \"en\")."
 msgstr ""
 
-#: src/Abilities/LanguageAbilities.php:134
+#: src/Abilities/LanguageAbilities.php:135
 msgid "Text direction: \"ltr\", \"rtl\", or \"auto\" (default; derived from the code)."
 msgstr ""
 
@@ -249,23 +249,25 @@ msgid "Read the default-language source post and its available change diff for a
 msgstr ""
 
 #: src/Admin/AdminHeader.php:43
-#: src/Admin/LanguagesPage.php:73
-#: src/Admin/LanguagesPage.php:74
-#: src/Admin/LanguagesPage.php:171
+#: src/Admin/LanguagesPage.php:96
+#: src/Admin/LanguagesPage.php:97
+#: src/Admin/LanguagesPage.php:223
+#: src/Admin/Tools/SettingsTransferPanel.php:177
 msgid "Languages"
 msgstr ""
 
 #: src/Admin/AdminHeader.php:48
-#: src/Admin/TranslationHubPage.php:160
-#: src/Admin/TranslationHubPage.php:161
-#: src/Admin/TranslationHubPage.php:304
+#: src/Admin/Hub/HubController.php:121
+#: src/Admin/Hub/HubController.php:122
+#: src/Admin/Hub/HubController.php:231
 msgid "Translation Hub"
 msgstr ""
 
 #: src/Admin/AdminHeader.php:53
 #: src/Admin/PluginLinks.php:49
-#: src/Admin/SettingsPage.php:236
-#: src/Admin/SettingsPage.php:331
+#: src/Admin/SettingsPage.php:249
+#: src/Admin/SettingsPage.php:354
+#: src/Admin/Tools/SettingsTransferPanel.php:176
 msgid "Settings"
 msgstr ""
 
@@ -276,8 +278,8 @@ msgid "Guide"
 msgstr ""
 
 #: src/Admin/AdminHeader.php:63
-#: src/Admin/ToolsPage.php:242
-#: src/Admin/ToolsPage.php:718
+#: src/Admin/ToolsPage.php:244
+#: src/Admin/ToolsPage.php:692
 msgid "Tools"
 msgstr ""
 
@@ -286,7 +288,7 @@ msgid "WakaLang Translation Coverage"
 msgstr ""
 
 #: src/Admin/DashboardWidget.php:140
-#: src/Admin/ToolsCoveragePanel.php:75
+#: src/Admin/ToolsCoveragePanel.php:94
 msgid "Add an enabled, non-default language to see its translation coverage."
 msgstr ""
 
@@ -295,33 +297,38 @@ msgid "Manage languages"
 msgstr ""
 
 #: src/Admin/DashboardWidget.php:154
+#: src/Admin/Hub/HubController.php:280
+#: src/Admin/LaunchSetPage.php:478
 #: src/Admin/PostTranslationMetaBox.php:221
 #: src/Admin/TermTranslationFieldsRenderer.php:195
 #: src/Admin/Tools/MenuSyncPanel.php:444
 #: src/Admin/Tools/RelationshipTransferPanel.php:259
-#: src/Admin/ToolsCoveragePanel.php:89
-#: src/Admin/TranslationHubPage.php:353
-#: src/Frontend/LanguageSwitcher.php:411
-#: src/Frontend/LanguageSwitcher.php:460
-#: assets/blocks/query-language-scope/src/index.js:127
+#: src/Admin/ToolsCoveragePanel.php:108
+#: src/Frontend/LanguageSwitcher.php:477
+#: src/Frontend/LanguageSwitcher.php:526
+#: assets/blocks/query-language-scope/src/index.js:126
 #: assets/editor/translation-sidebar/src/index.js:645
 msgid "Language"
 msgstr ""
 
 #: src/Admin/DashboardWidget.php:155
-#: src/Admin/ToolsCoveragePanel.php:90
-#: src/Admin/TranslationHubPage.php:1171
+#: src/Admin/Hub/HubController.php:419
+#: src/Admin/Hub/HubCsvExporter.php:197
+#: src/Admin/Hub/HubListTable.php:475
+#: src/Admin/ToolsCoveragePanel.php:109
 msgid "Untranslated"
 msgstr ""
 
 #: src/Admin/DashboardWidget.php:156
+#: src/Admin/Hub/HubController.php:422
+#: src/Admin/Hub/HubCsvExporter.php:134
+#: src/Admin/Hub/HubCsvExporter.php:200
+#: src/Admin/Hub/HubListTable.php:297
+#: src/Admin/Hub/HubListTable.php:478
 #: src/Admin/PostTranslationMetaBox.php:348
 #: src/Admin/PostTranslationMetaBox.php:463
 #: src/Admin/PostTranslationMetaBox.php:465
-#: src/Admin/ToolsCoveragePanel.php:91
-#: src/Admin/TranslationHubPage.php:542
-#: src/Admin/TranslationHubPage.php:910
-#: src/Admin/TranslationHubPage.php:1174
+#: src/Admin/ToolsCoveragePanel.php:110
 #: assets/editor/translation-sidebar/src/index.js:34
 msgid "Needs update"
 msgstr ""
@@ -332,10 +339,10 @@ msgid "Open the Translation Hub"
 msgstr ""
 
 #: src/Admin/EditorMetaBox.php:120
-#: src/Admin/PostListLanguageFlags.php:212
-#: src/Admin/PostListLanguageFlags.php:217
-#: src/Admin/TermTranslationFields.php:286
-#: src/Admin/TermTranslationFields.php:291
+#: src/Admin/PostListLanguageFlags.php:223
+#: src/Admin/PostListLanguageFlags.php:228
+#: src/Admin/TermTranslationFields.php:293
+#: src/Admin/TermTranslationFields.php:298
 #: assets/editor/translation-sidebar/src/index.js:866
 #: assets/editor/translation-sidebar/src/index.js:891
 msgid "Translations"
@@ -362,7 +369,7 @@ msgid "WakaLang guide sections"
 msgstr ""
 
 #: src/Admin/GuidePage.php:135
-#: src/Admin/HelpTabs.php:65
+#: src/Admin/HelpTabs.php:68
 msgid "Getting Started"
 msgstr ""
 
@@ -375,12 +382,12 @@ msgid "FAQ"
 msgstr ""
 
 #: src/Admin/GuidePage.php:147
-#: src/Admin/HelpTabs.php:70
+#: src/Admin/HelpTabs.php:73
 msgid "Troubleshooting"
 msgstr ""
 
 #: src/Admin/GuidePage.php:151
-#: src/Admin/HelpTabs.php:75
+#: src/Admin/HelpTabs.php:78
 msgid "Support"
 msgstr ""
 
@@ -693,14 +700,14 @@ msgid "Multisite"
 msgstr ""
 
 #: src/Admin/GuidePage.php:571
-#: src/Admin/LanguagesPage.php:219
-#: src/Admin/LanguagesPage.php:220
+#: src/Admin/LanguagesPage.php:271
+#: src/Admin/LanguagesPage.php:272
 #: src/Admin/SetupWizardPage.php:366
 msgid "Yes"
 msgstr ""
 
 #: src/Admin/GuidePage.php:571
-#: src/Admin/LanguagesPage.php:220
+#: src/Admin/LanguagesPage.php:272
 #: src/Admin/SetupWizardPage.php:366
 msgid "No"
 msgstr ""
@@ -712,7 +719,7 @@ msgstr ""
 #: src/Admin/GuidePage.php:572
 #: src/Admin/GuidePage.php:575
 #: src/Admin/GuidePage.php:577
-#: src/Admin/LanguagesPage.php:202
+#: src/Admin/LanguagesPage.php:254
 msgid "Enabled"
 msgstr ""
 
@@ -724,7 +731,7 @@ msgstr ""
 
 #: src/Admin/GuidePage.php:573
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:54
-#: src/Admin/SettingsPage.php:306
+#: src/Admin/SettingsPage.php:329
 #: src/Admin/SetupWizardPage.php:409
 msgid "URL mode"
 msgstr ""
@@ -761,173 +768,686 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
-#: src/Admin/HelpTabs.php:60
+#: src/Admin/HelpTabs.php:63
 msgid "Overview"
 msgstr ""
 
-#: src/Admin/HelpTabs.php:61
+#: src/Admin/HelpTabs.php:64
 msgid "WakaLang keeps each visitor in the language shown by the URL prefix and provides manual multilingual tools inside WordPress."
 msgstr ""
 
-#: src/Admin/HelpTabs.php:66
+#: src/Admin/HelpTabs.php:69
 msgid "Start by adding languages, setting the default language, choosing switcher placement, and linking translated posts or terms."
 msgstr ""
 
-#: src/Admin/HelpTabs.php:71
+#: src/Admin/HelpTabs.php:74
 msgid "If changes do not appear, flush rewrite rules, clear caches, confirm the URL prefix, and check whether the theme or another plugin is changing links."
 msgstr ""
 
-#: src/Admin/HelpTabs.php:76
+#: src/Admin/HelpTabs.php:79
 msgid "Use the Guide screen for full instructions. Free support belongs in the WordPress.org forum; Pro, billing, license, and account questions use the Pro support route shown in the plugin."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:175
+#: src/Admin/HelpTabs.php:101
+#: src/Admin/HelpTabs.php:106
+#: src/Admin/HelpTabs.php:111
+#: src/Admin/HelpTabs.php:116
+msgid "This screen"
+msgstr ""
+
+#: src/Admin/HelpTabs.php:102
+msgid "Add enabled languages, set the default, and reorder how they appear in the switcher. URL prefixes and locale codes are fixed after a language is created — remove and re-add to change them."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:107
+msgid "Filter content by type, language, status, or date, then create missing translations in bulk or open a row to edit. Filter URLs are shareable; use Screen Options to change how many rows appear per page."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:112
+msgid "Run maintenance tasks: assign a default language to unlabeled content, review translation coverage, migrate from another plugin, and manage string translations or translation relationships."
+msgstr ""
+
+#: src/Admin/HelpTabs.php:117
+msgid "Configure URL routing, the language switcher, query filtering, and integration options. Changes here affect every language — save each tab before switching away."
+msgstr ""
+
+#. translators: 1: number of translation drafts created, 2: number of selections skipped.
+#: src/Admin/Hub/HubBulkAction.php:141
+#, php-format
+msgid "Created %1$d translation draft(s); skipped %2$d."
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:148
+msgid "Rows per page"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:233
+msgid "Every piece of content and how translated it is, in one place."
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:239
+msgid "Export CSV"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:279
+#: src/Admin/Hub/HubCsvExporter.php:57
+msgid "Content type"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:279
+msgid "All types"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:280
+#: src/Admin/PostListLanguageFlags.php:259
+#: src/Admin/TermTranslationFields.php:414
+#: assets/blocks/query-language-scope/src/index.js:81
+msgid "All languages"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:281
+#: src/Admin/LaunchSetPage.php:479
+msgid "Status"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:281
+#: src/Admin/PostTranslationMetaBox.php:672
+#: assets/editor/translation-sidebar/src/index.js:38
+msgid "Any status"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:283
+msgid "Search"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:287
+msgid "Updated since"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:291
+msgid "Updated until"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:294
+#: src/Admin/TermTranslationFields.php:425
+msgid "Filter"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:296
+#: src/Admin/Hub/HubListTable.php:262
+msgid "Clear filters"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:361
+msgid "Previous"
+msgstr ""
+
+#. translators: 1: current page, 2: total pages
+#. translators: 1: current page number, 2: total page count.
+#: src/Admin/Hub/HubController.php:366
+#: src/Admin/ToolsCoveragePanel.php:425
+#, php-format
+msgid "Page %1$d of %2$d"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:372
+msgid "Next"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:420
+#: src/Admin/Hub/HubCsvExporter.php:198
+#: src/Admin/Hub/HubListTable.php:476
+#: assets/editor/translation-sidebar/src/index.js:32
+#: assets/editor/translation-sidebar/src/index.js:40
+msgid "Draft"
+msgstr ""
+
+#: src/Admin/Hub/HubController.php:421
+#: src/Admin/Hub/HubCsvExporter.php:199
+#: src/Admin/Hub/HubListTable.php:477
+#: src/Admin/LaunchSetPage.php:431
+#: assets/editor/translation-sidebar/src/index.js:33
+#: assets/editor/translation-sidebar/src/index.js:39
+msgid "Published"
+msgstr ""
+
+#: src/Admin/Hub/HubCsvExporter.php:56
+#: src/Admin/Hub/HubListTable.php:113
+msgid "Content"
+msgstr ""
+
+#: src/Admin/Hub/HubCsvExporter.php:58
+#: src/Admin/Hub/HubListTable.php:120
+msgid "Updated"
+msgstr ""
+
+#. translators: %s: language display name.
+#: src/Admin/Hub/HubCsvExporter.php:65
+#, php-format
+msgid "%s origin"
+msgstr ""
+
+#. translators: %s: language display name.
+#: src/Admin/Hub/HubCsvExporter.php:69
+#, php-format
+msgid "%s structure"
+msgstr ""
+
+#: src/Admin/Hub/HubCsvExporter.php:227
+#: src/Admin/Hub/HubListTable.php:505
+msgid "AI"
+msgstr ""
+
+#: src/Admin/Hub/HubCsvExporter.php:228
+#: src/Admin/Hub/HubListTable.php:506
+msgid "AI (reviewed)"
+msgstr ""
+
+#: src/Admin/Hub/HubCsvExporter.php:229
+#: src/Admin/Hub/HubListTable.php:507
+msgid "Imported"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:80
+msgid "Translation status by language"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:197
+msgid "Sorted ascending."
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:197
+msgid "Sorted descending."
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:261
+msgid "No content matches the current filters."
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:268
+msgid "Assign a language to existing content to start translating it here."
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:269
+msgid "Assign languages"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:273
+msgid "No source content is available in Translation Hub yet. The Hub lists content assigned to the default language."
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:277
+msgid "Create content"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:300
+#: src/Admin/PostTranslationMetaBox.php:371
+#: src/Admin/PostTranslationMetaBox.php:488
+#: assets/editor/translation-sidebar/src/index.js:697
+msgid "Structure mismatch"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:328
+#: src/Admin/LanguagesPage.php:494
+msgid "Edit"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:336
+msgid "View"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:345
+msgid "Select"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:354
+#: src/Admin/PostTranslationMetaBox.php:566
+#: src/Admin/TermTranslationFieldsRenderer.php:263
+msgid "Create translation"
+msgstr ""
+
+#: src/Admin/Hub/HubListTable.php:446
+msgid "Create translations for selected"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:227
 msgid "Languages updated."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:197
-#: src/Admin/LanguagesPage.php:273
-#: src/Admin/LanguagesPage.php:316
+#: src/Admin/LanguagesPage.php:234
+msgid "Please correct the highlighted fields. Your entries have been kept."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:249
+#: src/Admin/LanguagesPage.php:324
+#: src/Admin/LanguagesPage.php:379
 msgid "Code"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:198
-#: src/Admin/LanguagesPage.php:287
-#: src/Admin/LanguagesPage.php:320
+#: src/Admin/LanguagesPage.php:250
+#: src/Admin/LanguagesPage.php:338
+#: src/Admin/LanguagesPage.php:380
 msgid "Locale"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:199
-#: src/Admin/LanguagesPage.php:291
-#: src/Admin/LanguagesPage.php:324
+#: src/Admin/LanguagesPage.php:251
+#: src/Admin/LanguagesPage.php:342
+#: src/Admin/LanguagesPage.php:381
 #: assets/blocks/language-switcher/src/edit.js:23
 msgid "Name"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:200
-#: src/Admin/LanguagesPage.php:280
-#: src/Admin/LanguagesPage.php:332
+#: src/Admin/LanguagesPage.php:252
+#: src/Admin/LanguagesPage.php:331
+#: src/Admin/LanguagesPage.php:383
 msgid "URL prefix"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:201
+#: src/Admin/LanguagesPage.php:253
 msgid "Default"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:203
-#: src/Admin/ToolsCoveragePanel.php:92
+#: src/Admin/LanguagesPage.php:255
+#: src/Admin/ToolsCoveragePanel.php:111
 msgid "Actions"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:208
+#: src/Admin/LanguagesPage.php:260
 msgid "No languages configured yet."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:224
+#: src/Admin/LanguagesPage.php:276
 msgid "Disable"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:226
+#: src/Admin/LanguagesPage.php:278
 msgid "Enable"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:229
+#: src/Admin/LanguagesPage.php:281
 msgid "Move up"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:232
+#: src/Admin/LanguagesPage.php:284
 msgid "Move down"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:235
+#: src/Admin/LanguagesPage.php:287
 msgid "Make default"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:240
+#: src/Admin/LanguagesPage.php:292
+#: src/Admin/LaunchSetPage.php:313
 msgid "Remove"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:241
-msgid "Remove this language? Its URL prefix and switcher entry disappear immediately and this cannot be undone here."
-msgstr ""
-
 #. translators: %s: language code being edited.
-#: src/Admin/LanguagesPage.php:262
+#: src/Admin/LanguagesPage.php:313
 #, php-format
 msgid "Edit language: %s"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:276
+#: src/Admin/LanguagesPage.php:327
 msgid "The language code cannot be changed here. Remove and re-add the language to change it."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:283
+#: src/Admin/LanguagesPage.php:334
 msgid "The URL prefix cannot be changed here. Remove and re-add the language to change it."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:295
-#: src/Admin/LanguagesPage.php:328
+#: src/Admin/LanguagesPage.php:346
+#: src/Admin/LanguagesPage.php:382
 #: assets/blocks/language-switcher/src/edit.js:20
 msgid "Native name"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:299
-#: src/Admin/LanguagesPage.php:336
+#: src/Admin/LanguagesPage.php:350
+#: src/Admin/LanguagesPage.php:407
 msgid "Text direction"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:302
-#: src/Admin/LanguagesPage.php:339
+#: src/Admin/LanguagesPage.php:353
 msgid "\"Auto\" derives the direction from the language code (e.g. Arabic and Hebrew resolve to RTL)."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:306
+#: src/Admin/LanguagesPage.php:357
 msgid "Save changes"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:307
+#: src/Admin/LanguagesPage.php:358
+#: src/Admin/LanguagesPage.php:621
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:310
-#: src/Admin/LanguagesPage.php:343
+#: src/Admin/LanguagesPage.php:361
+#: src/Admin/LanguagesPage.php:411
 msgid "Add language"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:363
+#: src/Admin/LanguagesPage.php:366
+msgid "Language preset"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:368
+msgid "Choose a preset (optional)"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:375
+msgid "Presets fill empty fields only. Clear a field to use a different preset value, or enter any language manually."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:412
+msgid "Fill empty fields"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:432
 msgid "Auto"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:364
+#: src/Admin/LanguagesPage.php:433
 msgid "Left to right (LTR)"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:365
+#: src/Admin/LanguagesPage.php:434
 msgid "Right to left (RTL)"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:422
-#: src/Admin/TranslationHubPage.php:574
-msgid "Edit"
+#: src/Admin/LanguagesPage.php:439
+msgid "Use preset or language default"
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:520
-#: src/Language/LanguageRepository.php:351
+#: src/Admin/LanguagesPage.php:574
+msgid "Disable language"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:575
+msgid "Remove language"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:576
+msgid "Change default language"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:584
+msgid "Review language impact"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:587
+msgid "Content counts could not be loaded. Cancel and try again before making this change."
+msgstr ""
+
+#. translators: %d: assigned post count, including pages and custom post types.
+#: src/Admin/LanguagesPage.php:590
+#, php-format
+msgid "Assigned posts and pages (all statuses, including trash): %d"
+msgstr ""
+
+#. translators: %d: assigned taxonomy term count.
+#: src/Admin/LanguagesPage.php:591
+#, php-format
+msgid "Assigned taxonomy terms: %d"
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:594
+msgid "Posts, pages, terms and translation relationships are kept. This action does not delete or reassign content."
+msgstr ""
+
+#. translators: %s: current default language code.
+#: src/Admin/LanguagesPage.php:596
+#, php-format
+msgid "Current default language: %s. The selected language becomes the default and is enabled if necessary."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:598
+msgid "URL mode: hide default prefix. The selected language loses its prefix; the previous default gains its prefix. Existing public links for both languages may change. Review internal links, bookmarks and redirects."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:600
+msgid "URL mode: prefix all languages. Language prefixes remain unchanged. Root visits and content without a language assignment use the new default."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:602
+msgid "Enabled languages remain in the switcher. If the selected language was disabled, it returns to the switcher and routing. Root language detection and fallback behavior may use the new default."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:604
+msgid "The language is excluded from routing, the language switcher and hreflang. Its prefixed public URLs may stop resolving; existing content remains in WordPress."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:606
+msgid "Disabling keeps the language definition. Enable it again here to restore its prefix and switcher entry."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:608
+msgid "Removing deletes the language definition, unlike disabling. There is no undo button here. To restore the language, add it again with the same code and URL prefix; its existing translation relationships remain stored."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:732
+msgid "The default language cannot be removed."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:733
+msgid "Language settings changed while you were reviewing. Review the impact again before continuing."
+msgstr ""
+
+#: src/Admin/LanguagesPage.php:734
+#: src/Language/LanguageRepository.php:365
 msgid "A language with this code already exists."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:521
-#: src/Language/LanguageRepository.php:359
+#: src/Admin/LanguagesPage.php:735
+#: src/Language/LanguageRepository.php:373
 msgid "A language with this URL prefix already exists."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:522
+#: src/Admin/LanguagesPage.php:736
 msgid "The selected language could not be updated because it no longer exists."
 msgstr ""
 
-#: src/Admin/LanguagesPage.php:523
-#: src/Language/LanguageRepository.php:462
+#: src/Admin/LanguagesPage.php:737
+#: src/Language/LanguageRepository.php:476
 msgid "The default language cannot be disabled."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:127
+#: src/Admin/LaunchSetPage.php:128
+#: src/Admin/LaunchSetPage.php:382
+msgid "Launch set"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:185
+#: src/Admin/LaunchSetPage.php:315
+msgid "A launch set can contain up to 100 pages."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:273
+msgid "Unavailable page"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:276
+msgid "This page was deleted or you do not have permission to edit it."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:284
+#: src/Admin/ToolsCoveragePanel.php:341
+#: src/Admin/ToolsCoveragePanel.php:382
+msgid "(no title)"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:290
+msgid "This post type is not enabled for translation."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:292
+msgid "This page is not available for selection."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:294
+msgid "Select a page in the default language."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:309
+#: src/Admin/PostTranslationMetaBox.php:633
+#: src/Admin/TermTranslationFieldsRenderer.php:291
+msgid "Searching…"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:310
+msgid "No matching pages. Try another title."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:311
+msgid "Could not load pages. Try searching again."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:312
+#: src/Admin/Tools/MenuSyncPanel.php:527
+msgid "Add"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:314
+msgid "Already selected"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:316
+msgid "Search complete. Choose a page below."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:321
+msgid "Search pages by title"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:323
+msgid "Search pages"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:325
+#: src/Admin/PostTranslationMetaBox.php:680
+#: src/Admin/TermTranslationFieldsRenderer.php:324
+msgid "Search results"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:326
+msgid "More results"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:327
+#: src/Admin/LaunchSetPage.php:328
+msgid "Selected pages"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:330
+msgid "Choose pages in the default language. Unavailable saved pages remain selected until you remove them."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:331
+msgid "Page IDs (advanced)"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:332
+msgid "Page IDs"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:383
+msgid "Save the pages you plan to publish overseas, pick target languages, and review what is still missing before go-live."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:386
+msgid "Launch set saved."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:389
+msgid "Launch set deleted."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:401
+msgid "Set name"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:405
+msgid "Pages"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:411
+#: src/Admin/Tools/MenuSyncPanel.php:183
+msgid "Target languages"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:426
+msgid "Readiness checks"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:430
+msgid "Translation exists"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:432
+msgid "Marked current (no source update pending)"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:433
+msgid "Structure match"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:434
+msgid "Internal links"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:435
+msgid "SEO meta filled when source has SEO"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:449
+msgid "Save launch set"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:458
+msgid "Delete this launch set?"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:458
+msgid "Delete set"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:463
+msgid "Publish readiness"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:467
+msgid "All checked items look ready for the selected languages."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:470
+msgid "Some items still need attention before overseas launch."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:477
+msgid "Page"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:480
+msgid "Findings"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:485
+msgid "No readable pages in this set yet."
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:491
+msgid "Ready"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:491
+msgid "Needs work"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:494
+msgid "None"
+msgstr ""
+
+#: src/Admin/LaunchSetPage.php:501
+#: src/Admin/ToolsDoctorPanel.php:155
+msgid "Fix"
 msgstr ""
 
 #: src/Admin/MenuAssignmentNotice.php:92
@@ -976,41 +1496,34 @@ msgstr ""
 msgid "Edit main-language post"
 msgstr ""
 
-#: src/Admin/PostListLanguageFlags.php:246
+#: src/Admin/PostListLanguageFlags.php:257
 #: src/Admin/PostTranslationMetaBox.php:657
-#: src/Admin/TermTranslationFields.php:497
+#: src/Admin/TermTranslationFields.php:437
 #: src/Admin/TermTranslationFieldsRenderer.php:315
 #: assets/editor/translation-sidebar/src/index.js:766
 msgid "Filter by language"
 msgstr ""
 
-#: src/Admin/PostListLanguageFlags.php:248
-#: src/Admin/TermTranslationFields.php:474
-#: src/Admin/TranslationHubPage.php:353
-#: assets/blocks/query-language-scope/src/index.js:82
-msgid "All languages"
-msgstr ""
-
 #. translators: %s: language name.
-#: src/Admin/PostListLanguageFlags.php:404
+#: src/Admin/PostListLanguageFlags.php:415
 #, php-format
 msgid "Assign language: %s"
 msgstr ""
 
 #. translators: 1: language name, 2: number of posts assigned, 3: number of posts skipped because they already had a language.
-#: src/Admin/PostListLanguageFlags.php:498
+#: src/Admin/PostListLanguageFlags.php:497
 #, php-format
 msgid "Language assigned: %1$s — assigned %2$d, skipped %3$d."
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Admin/PostListLanguageFlags.php:666
+#: src/Admin/PostListLanguageFlags.php:665
 #, php-format
 msgid "Create %s version"
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Admin/PostListLanguageFlags.php:692
+#: src/Admin/PostListLanguageFlags.php:691
 #, php-format
 msgid "%s needs update"
 msgstr ""
@@ -1036,25 +1549,12 @@ msgstr ""
 msgid "Mark as current"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:371
-#: src/Admin/PostTranslationMetaBox.php:488
-#: src/Admin/TranslationHubPage.php:545
-#: assets/editor/translation-sidebar/src/index.js:697
-msgid "Structure mismatch"
-msgstr ""
-
 #: src/Admin/PostTranslationMetaBox.php:410
 msgid "What changed in the source"
 msgstr ""
 
 #: src/Admin/PostTranslationMetaBox.php:413
 msgid "Title"
-msgstr ""
-
-#: src/Admin/PostTranslationMetaBox.php:566
-#: src/Admin/TermTranslationFieldsRenderer.php:263
-#: src/Admin/TranslationHubPage.php:600
-msgid "Create translation"
 msgstr ""
 
 #: src/Admin/PostTranslationMetaBox.php:590
@@ -1077,11 +1577,6 @@ msgstr ""
 
 #: src/Admin/PostTranslationMetaBox.php:610
 msgid "Enter another post's ID to join its translation group when you save."
-msgstr ""
-
-#: src/Admin/PostTranslationMetaBox.php:633
-#: src/Admin/TermTranslationFieldsRenderer.php:291
-msgid "Searching…"
 msgstr ""
 
 #: src/Admin/PostTranslationMetaBox.php:634
@@ -1150,20 +1645,9 @@ msgstr ""
 msgid "Filter by status"
 msgstr ""
 
-#: src/Admin/PostTranslationMetaBox.php:672
-#: src/Admin/TranslationHubPage.php:354
-#: assets/editor/translation-sidebar/src/index.js:38
-msgid "Any status"
-msgstr ""
-
-#: src/Admin/PostTranslationMetaBox.php:680
-#: src/Admin/TermTranslationFieldsRenderer.php:324
-msgid "Search results"
-msgstr ""
-
 #: src/Admin/PostTranslationMetaBox.php:798
 #: src/Admin/PostTranslationMetaBox.php:824
-#: src/Admin/TermTranslationFields.php:227
+#: src/Admin/TermTranslationController.php:96
 #: src/Translation/TranslationFreshnessTracker.php:107
 msgid "You are not allowed to do that."
 msgstr ""
@@ -1213,6 +1697,7 @@ msgid "The page head was empty."
 msgstr ""
 
 #: src/Admin/SeoMetaBox.php:54
+#: src/LaunchSet/LaunchReadinessEvaluator.php:348
 msgid "SEO title"
 msgstr ""
 
@@ -1220,291 +1705,374 @@ msgstr ""
 msgid "Meta description"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:85
+#: src/Admin/Settings/ContentSchemaRenderer.php:93
 msgid "For every translatable post type, choose how the detected custom fields (post meta) are treated when a translation draft is created: copied verbatim, seeded for manual translation, or left out entirely."
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:88
+#: src/Admin/Settings/ContentSchemaRenderer.php:96
 msgid "Declarations made in code (the wakalang_content_schema filter or a theme's wpml-config.xml) are never overruled by this screen: when sources conflict, the most restrictive action wins. Secret/authorisation fields cannot be set to anything but ignore."
 msgstr ""
 
 #. translators: %s: post type name.
-#: src/Admin/Settings/ContentSchemaRenderer.php:144
+#: src/Admin/Settings/ContentSchemaRenderer.php:153
 #, php-format
 msgid "Custom fields for %s"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:149
-#: src/Admin/Settings/ContentSchemaRenderer.php:272
-#: src/Admin/Settings/ContentSchemaRenderer.php:438
+#: src/Admin/Settings/ContentSchemaRenderer.php:158
+#: src/Admin/Settings/ContentSchemaRenderer.php:365
+#: src/Admin/Settings/ContentSchemaRenderer.php:532
 msgid "Meta key"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:150
-#: src/Admin/Settings/ContentSchemaRenderer.php:273
-#: src/Admin/Settings/ContentSchemaRenderer.php:364
-#: src/Admin/Settings/ContentSchemaRenderer.php:439
-msgid "When creating a translation draft"
+#: src/Admin/Settings/ContentSchemaRenderer.php:159
+#: src/Admin/Settings/ContentSchemaRenderer.php:366
+#: src/Admin/Settings/ContentSchemaRenderer.php:458
+#: src/Admin/Settings/ContentSchemaRenderer.php:533
+msgid "Chosen declaration (translation draft)"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:220
-msgid "Ignore (secret/auth field)"
+#: src/Admin/Settings/ContentSchemaRenderer.php:209
+msgid "No saved UI declaration. The selection starts with the current rule."
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:237
-msgid "Locked: secret/authorisation fields are always ignored."
+#: src/Admin/Settings/ContentSchemaRenderer.php:265
+msgid "Current effective rule:"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:246
-msgid "Declared in code — the most restrictive action wins."
+#. translators: marks the default-language (base) navigation.
+#: src/Admin/Settings/ContentSchemaRenderer.php:267
+#: src/Admin/Settings/MenuAssignmentRenderer.php:402
+#: src/Admin/Settings/MenuAssignmentRenderer.php:571
+#: src/Admin/Settings/MenuAssignmentRenderer.php:652
+msgid "(default)"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:255
-msgid "Built-in scaffold field."
+#: src/Admin/Settings/ContentSchemaRenderer.php:274
+msgid "Before saving: effective rule for each choice"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:269
-msgid "Add a custom field (post meta key or block name::attribute)"
-msgstr ""
-
-#: src/Admin/Settings/ContentSchemaRenderer.php:280
-msgid "e.g. hero_title"
-msgstr ""
-
-#: src/Admin/Settings/ContentSchemaRenderer.php:306
-msgid "Block attributes"
+#: src/Admin/Settings/ContentSchemaRenderer.php:275
+msgid "The most restrictive declaration wins. These outcomes do not save your changes."
 msgstr ""
 
 #: src/Admin/Settings/ContentSchemaRenderer.php:309
-#: src/Admin/Settings/ContentSchemaRenderer.php:363
+msgid "Ignore (secret/auth field)"
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:326
+msgid "Locked: secret/authorisation fields are always ignored."
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:339
+msgid "Declared in code — the most restrictive action wins."
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:348
+msgid "Built-in scaffold field."
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:362
+msgid "Add a custom field (post meta key or block name::attribute)"
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:373
+msgid "e.g. hero_title"
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:399
+msgid "Block attributes"
+msgstr ""
+
+#: src/Admin/Settings/ContentSchemaRenderer.php:402
+#: src/Admin/Settings/ContentSchemaRenderer.php:457
 msgid "Block name :: attribute"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:310
+#: src/Admin/Settings/ContentSchemaRenderer.php:403
 msgid "Translation policy (applies when block-aware translation ships)"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:360
+#: src/Admin/Settings/ContentSchemaRenderer.php:454
 msgid "Add a block::attribute"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:371
+#: src/Admin/Settings/ContentSchemaRenderer.php:465
 msgid "e.g. my-plugin/card::heading"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:408
+#: src/Admin/Settings/ContentSchemaRenderer.php:502
 msgid "Copy"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:409
+#: src/Admin/Settings/ContentSchemaRenderer.php:503
 msgid "Translate manually"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:410
+#: src/Admin/Settings/ContentSchemaRenderer.php:504
 msgid "Ignore"
 msgstr ""
 
-#: src/Admin/Settings/ContentSchemaRenderer.php:435
+#: src/Admin/Settings/ContentSchemaRenderer.php:529
 msgid "Declared here, not currently detected"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:117
-msgid "Hide the link"
+msgid "Keep the existing 404 behavior"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:118
-msgid "Link to the default language"
+msgid "Show the public source with a translation notice (noindex)"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:119
-msgid "Link to the language home"
+#: src/Admin/Settings/FieldMarkup.php:122
+msgid "Only exact source paths under another language prefix qualify. Link fallback settings are separate. Purge page caches after changing this setting or publishing a translation."
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:134
-msgid "Prefix all languages"
+msgid "Hide the link"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:135
-msgid "Hide the default language prefix"
+msgid "Link to the default language"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:150
-msgid "Manual placement (shortcode, block, or template)"
+#: src/Admin/Settings/FieldMarkup.php:136
+msgid "Link to the language home"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:151
-msgid "Page header"
+msgid "Prefix all languages"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:152
+msgid "Hide the default language prefix"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:167
+msgid "Manual placement (shortcode, block, or template)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:168
+msgid "Page header"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:169
 msgid "Page footer"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:153
+#: src/Admin/Settings/FieldMarkup.php:170
 msgid "Post content start"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:154
+#: src/Admin/Settings/FieldMarkup.php:171
 msgid "Post content end"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:157
-msgid "Choose where WakaLang should output the switcher automatically. Manual keeps the shortcode, block, and template function only; post start/end place the switcher before or after the post content."
-msgstr ""
-
-#: src/Admin/Settings/FieldMarkup.php:170
-msgid "Show only in the default language"
-msgstr ""
-
-#: src/Admin/Settings/FieldMarkup.php:171
-msgid "Show in every language"
-msgstr ""
-
-#: src/Admin/Settings/FieldMarkup.php:172
-msgid "Hide from every language"
-msgstr ""
-
-#: src/Admin/Settings/FieldMarkup.php:175
-msgid "Where posts that have not been assigned a language appear when listings are filtered by language."
+#: src/Admin/Settings/FieldMarkup.php:174
+msgid "Choose a placement, save changes, then check the public pages below."
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:188
-msgid "Language name"
+msgid "Show only in the default language"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:189
+msgid "Show in every language"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:190
+msgid "Hide from every language"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:193
+msgid "Where posts that have not been assigned a language appear when listings are filtered by language."
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:206
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:64
+msgid "Language name"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:207
 #: assets/blocks/language-switcher/src/edit.js:46
 msgid "Flag only"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:190
+#: src/Admin/Settings/FieldMarkup.php:208
 msgid "Flag and language name"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:193
+#: src/Admin/Settings/FieldMarkup.php:211
 msgid "Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance."
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:206
+#: src/Admin/Settings/FieldMarkup.php:224
 #: assets/blocks/language-switcher/src/edit.js:66
 msgid "List"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:207
+#: src/Admin/Settings/FieldMarkup.php:225
 #: assets/blocks/language-switcher/src/edit.js:68
 msgid "Dropdown"
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:210
+#: src/Admin/Settings/FieldMarkup.php:228
 msgid "Choose whether the switcher renders as an inline list or a native details dropdown. Shortcode, block, and template arguments can still override this per instance."
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:227
+#: src/Admin/Settings/FieldMarkup.php:245
 msgid "Posts and pages are always translatable. Check any additional public post types that should also use WakaLang meta boxes, list flags, and SEO output."
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:229
+#: src/Admin/Settings/FieldMarkup.php:247
 msgid "No additional public post types are currently available on this site."
 msgstr ""
 
-#: src/Admin/Settings/FieldMarkup.php:269
+#: src/Admin/Settings/FieldMarkup.php:287
 msgid "Absolute URL for the hreflang x-default entry. Leave empty to derive it automatically from each page's default-language version."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:106
-#: src/Admin/SettingsPage.php:876
+#: src/Admin/Settings/MenuAssignmentRenderer.php:126
+#: src/Admin/SettingsPage.php:968
 msgid "Navigation menus"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:110
+#: src/Admin/Settings/MenuAssignmentRenderer.php:130
 msgid "Assign a menu per language"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:116
+#: src/Admin/Settings/MenuAssignmentRenderer.php:136
 msgid "Show the menu you assign for each language at its theme location (e.g. /en/ shows the English menu). Only menus placed through a theme menu location are affected."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:122
+#: src/Admin/Settings/MenuAssignmentRenderer.php:142
 msgid "Menu by location and language"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:130
+#: src/Admin/Settings/MenuAssignmentRenderer.php:150
 msgid "Block navigation by language"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:147
+#: src/Admin/Settings/MenuAssignmentRenderer.php:158
+msgid "Synced patterns by language"
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:166
+msgid "Template parts by language"
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:183
 msgid "Create one menu per language under Appearance → Menus, then choose which menu appears at each theme location for each language. The default language always uses the theme's own assignment."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:148
+#: src/Admin/Settings/MenuAssignmentRenderer.php:184
 msgid "Block themes render their menus with Navigation blocks instead of theme locations. If your theme uses them, assign a Navigation block per language in the block table below."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:163
+#: src/Admin/Settings/MenuAssignmentRenderer.php:199
 msgid "The active theme registers no classic menu locations, so there is nothing to assign here. For block themes, use the Navigation block table below."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:173
-#: src/Admin/Settings/MenuAssignmentRenderer.php:316
+#: src/Admin/Settings/MenuAssignmentRenderer.php:209
+#: src/Admin/Settings/MenuAssignmentRenderer.php:352
+#: src/Admin/Settings/MenuAssignmentRenderer.php:681
 msgid "Per-language menu assignment is currently disabled above. Assignments below are saved but not applied until you enable it."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:187
+#: src/Admin/Settings/MenuAssignmentRenderer.php:223
 msgid "Location"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:210
+#: src/Admin/Settings/MenuAssignmentRenderer.php:246
 msgid "Only menus shown through a theme menu location are affected. Menus placed by a fixed menu id are left untouched."
 msgstr ""
 
 #. translators: %s: menu name currently assigned by the theme.
-#: src/Admin/Settings/MenuAssignmentRenderer.php:230
+#: src/Admin/Settings/MenuAssignmentRenderer.php:266
 #, php-format
 msgid "Theme default (%s)"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:231
+#: src/Admin/Settings/MenuAssignmentRenderer.php:267
 msgid "Theme default"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:259
+#: src/Admin/Settings/MenuAssignmentRenderer.php:295
 msgid "— Theme default —"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:302
+#: src/Admin/Settings/MenuAssignmentRenderer.php:338
 msgid "This site has no Navigation blocks yet. Add a Navigation block (Editor → Navigation), then return here to choose one per language."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:327
+#: src/Admin/Settings/MenuAssignmentRenderer.php:363
 msgid "No Navigation block on this site references a saved menu yet. In the Site Editor, select a menu on your Navigation block (header, footer, …); each one then appears below to map per language."
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:352
+#: src/Admin/Settings/MenuAssignmentRenderer.php:388
 msgid "Base navigation"
 msgstr ""
 
-#. translators: marks the default-language (base) navigation.
-#: src/Admin/Settings/MenuAssignmentRenderer.php:366
-msgid "(default)"
-msgstr ""
-
-#: src/Admin/Settings/MenuAssignmentRenderer.php:377
+#: src/Admin/Settings/MenuAssignmentRenderer.php:413
 msgid "Each row is a navigation your site uses (set the menu on the Navigation block in the Site Editor). The default language keeps that menu; for each other language, choose the menu to show in its place — or leave it the same as the default."
 msgstr ""
 
 #. translators: %d: wp_navigation post id.
-#: src/Admin/Settings/MenuAssignmentRenderer.php:415
-#: src/Admin/Settings/MenuAssignmentRenderer.php:466
+#: src/Admin/Settings/MenuAssignmentRenderer.php:451
+#: src/Admin/Settings/MenuAssignmentRenderer.php:502
 #, php-format
 msgid "Navigation #%d"
 msgstr ""
 
-#: src/Admin/Settings/MenuAssignmentRenderer.php:435
+#: src/Admin/Settings/MenuAssignmentRenderer.php:471
+#: src/Admin/Settings/MenuAssignmentRenderer.php:766
+#: src/Admin/Settings/MenuAssignmentRenderer.php:797
 msgid "— Same as default —"
 msgstr ""
 
+#: src/Admin/Settings/MenuAssignmentRenderer.php:524
+msgid "This site has no synced patterns yet. Create one under Appearance → Editor → Patterns, then return here to map it per language."
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:539
+msgid "No template references a synced pattern yet. Insert a Pattern block in the Site Editor; each referenced pattern then appears below to map per language."
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:558
+msgid "Base pattern"
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:586
+msgid "Each row is a synced pattern your theme references. Choose the pattern to show for each other language, or leave it the same as the default."
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:604
+msgid "This theme has no template parts yet."
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:619
+msgid "No template references a template part block yet. Template parts used in headers or footers appear here to map per language."
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:639
+msgid "Base template part"
+msgstr ""
+
+#: src/Admin/Settings/MenuAssignmentRenderer.php:667
+msgid "Each row is a template part your theme references. Choose the part slug to render for each other language."
+msgstr ""
+
+#. translators: %d: wp_block post id.
+#: src/Admin/Settings/MenuAssignmentRenderer.php:838
+#: src/Application/SyncedPatternDuplicateService.php:41
+#, php-format
+msgid "Pattern #%d"
+msgstr ""
+
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:49
-#: src/Admin/SettingsPage.php:843
+#: src/Admin/SettingsPage.php:935
 msgid "General"
 msgstr ""
 
@@ -1541,7 +2109,7 @@ msgid "Delete all WakaLang data on uninstall"
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:129
-#: src/Admin/SettingsPage.php:849
+#: src/Admin/SettingsPage.php:941
 msgid "Language switcher"
 msgstr ""
 
@@ -1574,7 +2142,7 @@ msgid "Show the current language in the WordPress admin bar, with a submenu link
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:188
-#: src/Admin/SettingsPage.php:855
+#: src/Admin/SettingsPage.php:947
 msgid "SEO & hreflang"
 msgstr ""
 
@@ -1603,7 +2171,7 @@ msgid "Output og:locale and og:locale:alternate meta tags for the current page's
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:240
-#: src/Admin/SettingsPage.php:861
+#: src/Admin/SettingsPage.php:953
 msgid "Content & queries"
 msgstr ""
 
@@ -1632,51 +2200,119 @@ msgid "Extend the language scope to secondary post queries such as Recent Posts 
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:284
+msgid "Untranslated page requests"
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:292
 msgid "Suggest another language on 404"
 msgstr ""
 
-#: src/Admin/Settings/SimpleSectionsRegistrar.php:290
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:298
 msgid "When a URL returns a 404 and the same content exists in another language, show a modest link to it. Never redirects automatically."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:235
+#: src/Admin/Settings/SwitcherPlacementGuide.php:63
+msgid "Manual: appears only where you insert a block, shortcode, or template function. A sidebar used by posts may be absent on the home page or pages."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:64
+msgid "Page header: targets all front-end pages, including the home page, pages, and posts. Your theme must call wp_body_open(); this is the start of the page body, not necessarily inside its navigation header."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:65
+msgid "Page footer: targets all front-end pages, including the home page, pages, and posts. Your theme must call wp_footer(); the theme controls the final position and visibility."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:66
+msgid "Post content start: appears before the content of individual posts and pages, including a static home page. Your template must render the content. Posts-list home pages, archives, and search results are excluded."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:67
+msgid "Post content end: appears after the content of individual posts and pages, including a static home page. Your template must render the content. Posts-list home pages, archives, and search results are excluded."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:78
+msgid "In the page, post, or Site Editor, insert the Language Switcher block. For a shared position, add it to a template part used by each page type you need."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:79
+msgid "Alternatively, insert a Shortcode block containing [wakalang_switcher]. In a classic theme, use a Shortcode widget in the relevant widget area."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:80
+msgid "Save the content or template, then check each public page below. A placement in one template does not add it to other templates."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:86
+msgid "Saving settings does not verify theme output or guarantee a switcher on every page. Keep Show language switcher enabled and check each page type and language after saving; language links also depend on your fallback settings and available translations."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:87
+msgid "Check public pages (opens in a new tab)"
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:89
+msgid "Open home page"
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:90
+msgid "Open a published page"
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:90
+msgid "No public page sample is available. Publish a page to check this page type."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:91
+msgid "Open a published post"
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:91
+msgid "No public post sample is available. Publish a post to check this page type."
+msgstr ""
+
+#: src/Admin/Settings/SwitcherPlacementGuide.php:123
+msgid "The selected published sample belongs to an unavailable language. Enable its language or check another public page or post from the content list."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:248
 msgid "WakaLang Settings"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:299
+#: src/Admin/SettingsPage.php:322
 msgid "Markdown Renderer for GitHub compatibility"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:334
+#: src/Admin/SettingsPage.php:357
 msgid "Open the WakaLang Guide for setup steps, FAQ, troubleshooting, and support information."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:356
+#: src/Admin/SettingsPage.php:379
 msgid "WakaLang settings sections"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:407
+#: src/Admin/SettingsPage.php:430
 msgid "This section has no settings to display."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:467
-#: src/Admin/SettingsPage.php:867
+#: src/Admin/SettingsPage.php:490
+#: src/Admin/SettingsPage.php:959
 msgid "Content schema"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:474
+#: src/Admin/SettingsPage.php:497
 msgid "Field policies"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:565
+#: src/Admin/SettingsPage.php:588
 msgid "Markdown Renderer for GitHub was detected. Keep these settings aligned so WakaLang can own routing, hreflang, and the site-wide language switcher while Markdown Renderer owns per-post content."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:566
+#: src/Admin/SettingsPage.php:589
 msgid "WakaLang suppresses Markdown Renderer's own language switcher output through its compatibility hook. Switcher placement stays on the General tab and applies whether WakaLang renders in theme chrome or inside post content."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:885
+#: src/Admin/SettingsPage.php:977
 msgid "Markdown Renderer"
 msgstr ""
 
@@ -1838,6 +2474,28 @@ msgstr ""
 msgid "Run \"wp wakalang doctor\" to check translation coverage and site health."
 msgstr ""
 
+#: src/Admin/SyncedPatternDuplicatePanel.php:67
+msgid "WakaLang language copy"
+msgstr ""
+
+#: src/Admin/SyncedPatternDuplicatePanel.php:98
+msgid "Add another enabled language to create a copy for it."
+msgstr ""
+
+#: src/Admin/SyncedPatternDuplicatePanel.php:102
+msgid "Duplicate this synced pattern, translate the copy, then map it under Settings → Navigation menus."
+msgstr ""
+
+#. translators: %s: language display name.
+#: src/Admin/SyncedPatternDuplicatePanel.php:114
+#, php-format
+msgid "Create %s copy"
+msgstr ""
+
+#: src/Admin/SyncedPatternDuplicatePanel.php:127
+msgid "You are not allowed to duplicate patterns."
+msgstr ""
+
 #. translators: %s: database table name, wrapped in <code>.
 #: src/Admin/TableInstallNotice.php:88
 #, php-format
@@ -1854,14 +2512,9 @@ msgstr ""
 msgid "You are not allowed to search for terms."
 msgstr ""
 
-#: src/Admin/TermTranslationFields.php:485
-#: src/Admin/TranslationHubPage.php:367
-msgid "Filter"
-msgstr ""
-
 #: src/Admin/TermTranslationFieldsRenderer.php:62
 #: src/Admin/TermTranslationFieldsRenderer.php:91
-#: assets/blocks/query-language-scope/src/index.js:116
+#: assets/blocks/query-language-scope/src/index.js:115
 msgid "WakaLang language"
 msgstr ""
 
@@ -2057,7 +2710,7 @@ msgid "Hungary"
 msgstr ""
 
 #: src/Admin/Tools/DefaultLanguageAssignmentPanel.php:47
-#: src/Admin/ToolsPage.php:592
+#: src/Admin/ToolsPage.php:558
 msgid "Existing content language assignment"
 msgstr ""
 
@@ -2089,8 +2742,45 @@ msgstr ""
 msgid "Assign default language"
 msgstr ""
 
+#: src/Admin/Tools/EdgeNegotiationPanel.php:98
+#: src/Admin/ToolsPage.php:584
+msgid "Edge negotiation"
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:100
+msgid "Answer the site root (/) at your web server or CDN instead of WordPress, so the root can be cached. WakaLang only generates text here: it writes no file and sends no request. Copy a snippet and apply it yourself."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:103
+msgid "Enable at least two languages to generate rules."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:109
+msgid "Order: preferred-language cookie, then Accept-Language, then the default language. The same order as WordPress root negotiation."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:110
+msgid "Only the bare root without a query string is handled. Apache and nginx rules use the first acceptable Accept-Language item in header order, which matches browsers because they send descending quality values. Filters on wakalang_root_language_detected are not applied at the edge."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:111
+msgid "After applying a snippet and checking it, you can turn off root language negotiation in Settings. The root is then answered at the edge and can be cached."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:114
+msgid "Apache (.htaccess)"
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:115
+msgid "nginx"
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:116
+msgid "Cloudflare Redirect Rules"
+msgstr ""
+
 #: src/Admin/Tools/MenuSyncPanel.php:74
-#: src/Admin/ToolsPage.php:610
+#: src/Admin/ToolsPage.php:576
 msgid "Menu sync"
 msgstr ""
 
@@ -2135,10 +2825,6 @@ msgstr ""
 msgid "Sync navigations"
 msgstr ""
 
-#: src/Admin/Tools/MenuSyncPanel.php:183
-msgid "Target languages"
-msgstr ""
-
 #: src/Admin/Tools/MenuSyncPanel.php:364
 msgid "Menu sync failed: the requested source or languages are not available."
 msgstr ""
@@ -2154,7 +2840,7 @@ msgstr ""
 
 #: src/Admin/Tools/MenuSyncPanel.php:378
 #: src/Admin/Tools/MenuSyncPanel.php:418
-#: src/Admin/Tools/ToolsNoticeRenderer.php:57
+#: src/Admin/Tools/ToolsNoticeRenderer.php:58
 msgid "Preview complete. Nothing was written."
 msgstr ""
 
@@ -2183,27 +2869,124 @@ msgid "Changes"
 msgstr ""
 
 #. translators: %d: number of items without a translation in this language.
-#: src/Admin/Tools/MenuSyncPanel.php:469
+#: src/Admin/Tools/MenuSyncPanel.php:472
 #, php-format
 msgid " %d item(s) have no translation here and keep their default-language link (the fallback policy applies at render time)."
 msgstr ""
 
-#: src/Admin/Tools/MenuSyncPanel.php:520
+#: src/Admin/Tools/MenuSyncPanel.php:511
+msgid "No items to preview."
+msgstr ""
+
+#. translators: 1: displayed items, 2: total items.
+#: src/Admin/Tools/MenuSyncPanel.php:517
+#, php-format
+msgid "Item details: showing %1$d of %2$d (maximum 100 per language)"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:523
+msgid "Block navigation matches by source position and parent path. Occupied positions follow the source; unrecorded target-only trailing blocks are kept."
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:525
+msgid "Item / operation"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:525
+#: src/Admin/Tools/SettingsTransferPanel.php:179
+msgid "Before"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:525
+#: src/Admin/Tools/SettingsTransferPanel.php:179
+msgid "After"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:528
+msgid "Delete"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:529
+msgid "Update"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:530
+msgid "Unchanged"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:531
+msgid "Keep"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:539
+msgid "Source item:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:542
+msgid "Source path:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:545
+#: src/Admin/Tools/MenuSyncPanel.php:553
+msgid "Order / parent changes"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:546
+msgid "Previous path:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:550
+msgid "Link destination changes"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:557
+msgid "No translation: keeps the default-language link."
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:560
+msgid "Hand-edited label kept."
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:563
+msgid "User-added item kept."
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:586
+msgid "Label:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:587
+msgid "Link:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:588
+msgid "Object ID:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:589
+msgid "Position:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:590
+msgid "Parent:"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:636
 msgid "This language could not be written."
 msgstr ""
 
-#: src/Admin/Tools/MenuSyncPanel.php:536
+#: src/Admin/Tools/MenuSyncPanel.php:652
 msgid "Suggested assignments (the theme locations the source menu is assigned to, per language):"
 msgstr ""
 
 #. translators: 1: theme location, 2: language code.
-#: src/Admin/Tools/MenuSyncPanel.php:543
+#: src/Admin/Tools/MenuSyncPanel.php:659
 #, php-format
 msgid "Assign the generated %2$s menu to the \"%1$s\" location."
 msgstr ""
 
 #: src/Admin/Tools/MigrationPanel.php:85
-#: src/Admin/ToolsPage.php:626
+#: src/Admin/ToolsPage.php:600
 msgid "Migrate from another plugin"
 msgstr ""
 
@@ -2388,7 +3171,7 @@ msgid "Not processed in this run; import again to continue"
 msgstr ""
 
 #: src/Admin/Tools/RewriteRulesPanel.php:29
-#: src/Admin/ToolsPage.php:582
+#: src/Admin/ToolsPage.php:548
 msgid "Rewrite rules"
 msgstr ""
 
@@ -2400,25 +3183,76 @@ msgstr ""
 msgid "Flush rewrite rules"
 msgstr ""
 
-#: src/Admin/Tools/SettingsTransferPanel.php:45
+#: src/Admin/Tools/SettingsTransferPanel.php:74
 msgid "Export settings"
 msgstr ""
 
-#: src/Admin/Tools/SettingsTransferPanel.php:47
+#: src/Admin/Tools/SettingsTransferPanel.php:76
 msgid "Copy this JSON to back up your languages and settings."
 msgstr ""
 
-#: src/Admin/Tools/SettingsTransferPanel.php:51
-#: src/Admin/Tools/SettingsTransferPanel.php:59
+#: src/Admin/Tools/SettingsTransferPanel.php:80
 msgid "Import settings"
 msgstr ""
 
-#: src/Admin/Tools/SettingsTransferPanel.php:53
-msgid "Paste a previously exported JSON to restore languages and settings."
+#: src/Admin/Tools/SettingsTransferPanel.php:82
+msgid "Paste a previously exported JSON, preview the changes, then confirm to apply them. Preview does not save settings."
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:87
+msgid "Settings JSON"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:89
+msgid "Preview settings"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:95
+msgid "I have reviewed these changes and want to apply them."
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:96
+msgid "Apply confirmed settings"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:126
+msgid "The input, current settings, or confirmation has changed or expired. Review this new preview and confirm again."
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:160
+msgid "Settings import preview"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:171
+msgid "No changes. Your settings and languages already match this import."
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:174
+msgid "URL impact: changes to default language, URL mode, enabled languages or URL prefixes can change public URLs. Check existing links and redirects after applying. Removing a language does not delete its content or translation links."
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:179
+msgid "Item / change"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:186
+msgid "Language order"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:197
+msgid "Added"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:197
+msgid "Removed"
+msgstr ""
+
+#: src/Admin/Tools/SettingsTransferPanel.php:197
+msgid "Changed"
 msgstr ""
 
 #: src/Admin/Tools/StringTranslationsPanel.php:91
-#: src/Admin/ToolsPage.php:602
+#: src/Admin/ToolsPage.php:568
 msgid "String translations"
 msgstr ""
 
@@ -2439,10 +3273,14 @@ msgid "Save string translations"
 msgstr ""
 
 #: src/Admin/Tools/StringTranslationsPanel.php:139
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:34
 msgid "Site title"
 msgstr ""
 
 #: src/Admin/Tools/StringTranslationsPanel.php:140
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:35
 msgid "Tagline"
 msgstr ""
 
@@ -2465,10 +3303,14 @@ msgid "Site icon"
 msgstr ""
 
 #: src/Admin/Tools/StringTranslationsPanel.php:200
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:36
 msgid "Date format"
 msgstr ""
 
 #: src/Admin/Tools/StringTranslationsPanel.php:201
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:37
 msgid "Time format"
 msgstr ""
 
@@ -2539,94 +3381,98 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/Admin/Tools/ToolsNoticeRenderer.php:54
-msgid "Settings imported."
+msgid "No changes. Settings were not modified."
 msgstr ""
 
 #: src/Admin/Tools/ToolsNoticeRenderer.php:55
-msgid "Import failed: the pasted text is not a valid WakaLang export."
+msgid "Settings imported."
 msgstr ""
 
 #: src/Admin/Tools/ToolsNoticeRenderer.php:56
+msgid "Import failed: settings could not be saved completely. Review the current export and preview again."
+msgstr ""
+
+#: src/Admin/Tools/ToolsNoticeRenderer.php:57
 msgid "String translations saved."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:58
+#: src/Admin/Tools/ToolsNoticeRenderer.php:59
 msgid "Translation relationships imported."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:59
+#: src/Admin/Tools/ToolsNoticeRenderer.php:60
 msgid "Import failed: the pasted text is not a WakaLang translation relationship export."
 msgstr ""
 
 #. translators: %d: number of translation links imported.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:62
+#: src/Admin/Tools/ToolsNoticeRenderer.php:63
 #, php-format
 msgid "Imported %d translation link."
 msgid_plural "Imported %d translation links."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:65
+#: src/Admin/Tools/ToolsNoticeRenderer.php:66
 msgid "Migration failed: the source plugin was not detected."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:66
-#: src/Cli/CutoverCommand.php:131
+#: src/Admin/Tools/ToolsNoticeRenderer.php:67
+#: src/Cli/CutoverCommand.php:134
 msgid "Settings and the language registry were restored from the pre-cutover backup."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:67
+#: src/Admin/Tools/ToolsNoticeRenderer.php:68
 msgid "Restore failed: no pre-cutover backup was found."
 msgstr ""
 
 #. translators: 1: assigned count, 2: skipped count, 3: failed count, 4: count left for a further run.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:71
+#: src/Admin/Tools/ToolsNoticeRenderer.php:72
 #, php-format
 msgid "Default-language assignment: assigned %1$d, skipped %2$d, failed %3$d. %4$d item(s) remain — run the assignment again to continue."
 msgstr ""
 
 #. translators: 1: assigned count, 2: skipped count, 3: failed count.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:79
+#: src/Admin/Tools/ToolsNoticeRenderer.php:80
 #, php-format
 msgid "Default-language assignment complete: assigned %1$d, skipped %2$d, failed %3$d."
 msgstr ""
 
-#. translators: 1: resolved count, 2: skipped count.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:86
+#. translators: 1: resolved count, 2: skipped count, 3: failed count.
+#: src/Admin/Tools/ToolsNoticeRenderer.php:87
 #, php-format
-msgid "Marked %1$d translation(s) as current (%2$d skipped)."
+msgid "Marked %1$d translation(s) as current (%2$d skipped, %3$d failed). Skipped items may have changed; review the current selection again."
 msgstr ""
 
 #. translators: 1: updated count, 2: undeterminable count, 3: count left for a further run.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:93
+#: src/Admin/Tools/ToolsNoticeRenderer.php:95
 #, php-format
 msgid "Source language backfill: updated %1$d, %2$d could not be determined. %3$d item(s) remain — run it again to continue."
 msgstr ""
 
 #. translators: 1: updated count, 2: undeterminable count.
-#: src/Admin/Tools/ToolsNoticeRenderer.php:100
+#: src/Admin/Tools/ToolsNoticeRenderer.php:102
 #, php-format
 msgid "Source language backfill complete: updated %1$d, %2$d could not be determined."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:104
+#: src/Admin/Tools/ToolsNoticeRenderer.php:106
 msgid "Menu sync preview complete. Nothing was written — the report is below."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:105
+#: src/Admin/Tools/ToolsNoticeRenderer.php:107
 msgid "Menu sync complete. See the report below."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:106
+#: src/Admin/Tools/ToolsNoticeRenderer.php:108
 msgid "Navigation sync preview complete. Nothing was written — the report is below."
 msgstr ""
 
-#: src/Admin/Tools/ToolsNoticeRenderer.php:107
+#: src/Admin/Tools/ToolsNoticeRenderer.php:109
 msgid "Navigation sync complete. See the report below."
 msgstr ""
 
 #: src/Admin/Tools/TranslationRecordsPanel.php:64
-#: src/Admin/ToolsPage.php:587
+#: src/Admin/ToolsPage.php:553
 msgid "Translation records"
 msgstr ""
 
@@ -2662,136 +3508,218 @@ msgstr ""
 msgid "Backfill source language"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:65
-#: src/Admin/ToolsPage.php:597
+#: src/Admin/ToolsCoveragePanel.php:84
+#: src/Admin/ToolsPage.php:563
 msgid "Translation coverage"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:67
+#: src/Admin/ToolsCoveragePanel.php:86
 msgid "Published posts and pages in the default language that have no translation yet. Use this to track manual translation progress."
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:68
+#: src/Admin/ToolsCoveragePanel.php:87
 msgid "Open the Translation Hub for the full matrix."
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:104
+#: src/Admin/ToolsCoveragePanel.php:123
 msgid "View untranslated"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:106
-#: src/Admin/ToolsCoveragePanel.php:113
+#: src/Admin/ToolsCoveragePanel.php:125
+#: src/Admin/ToolsCoveragePanel.php:132
 msgid "Open in Hub"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:108
+#: src/Admin/ToolsCoveragePanel.php:127
 msgid "All translated"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:111
+#: src/Admin/ToolsCoveragePanel.php:130
 msgid "View needs update"
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Admin/ToolsCoveragePanel.php:161
+#: src/Admin/ToolsCoveragePanel.php:180
 #, php-format
 msgid "Untranslated into %s"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:167
+#: src/Admin/ToolsCoveragePanel.php:186
 msgid "Nothing to translate."
 msgstr ""
 
 #. translators: %s: language name.
-#: src/Admin/ToolsCoveragePanel.php:205
+#: src/Admin/ToolsCoveragePanel.php:224
 #, php-format
 msgid "Translations needing update in %s"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:211
+#: src/Admin/ToolsCoveragePanel.php:230
 msgid "No translations need update."
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:225
-msgid "Mark selected as current"
+#: src/Admin/ToolsCoveragePanel.php:246
+msgid "Review selected translations"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:243
-msgid "(no title)"
+#: src/Admin/ToolsCoveragePanel.php:329
+msgid "Confirm translations as current"
 msgstr ""
 
-#: src/Admin/ToolsCoveragePanel.php:281
+#. translators: %d: selected translation count.
+#: src/Admin/ToolsCoveragePanel.php:330
+#, php-format
+msgid "Selected translations: %d"
+msgstr ""
+
+#. translators: %d: selected translation count.
+#: src/Admin/ToolsCoveragePanel.php:331
+msgid "Review the source changes before continuing. Translation content will not change."
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:333
+msgid "No eligible translations selected. Return to coverage and select the current page again."
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:344
+msgid "Review source changes in editor (opens in a new tab)"
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:347
+msgid "No source differences remain in the available revision comparison."
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:350
+msgid "Source comparison unavailable: the baseline revision is missing or revisions are disabled."
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:350
+msgid "Source comparison unavailable: the source post or source relationship is missing."
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:356
+msgid "Confirm and mark as current"
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:367
+msgid "Return to coverage"
+msgstr ""
+
+#: src/Admin/ToolsCoveragePanel.php:420
 msgid "&larr; Previous"
 msgstr ""
 
-#. translators: 1: current page number, 2: total page count.
-#. translators: 1: current page, 2: total pages
-#: src/Admin/ToolsCoveragePanel.php:286
-#: src/Admin/TranslationHubPage.php:728
-#, php-format
-msgid "Page %1$d of %2$d"
-msgstr ""
-
-#: src/Admin/ToolsCoveragePanel.php:295
+#: src/Admin/ToolsCoveragePanel.php:434
 msgid "Next &rarr;"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:51
-#: src/Admin/ToolsPage.php:618
+#: src/Admin/ToolsDoctorPanel.php:74
+#: src/Admin/ToolsPage.php:592
 msgid "Multilingual Doctor"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:53
+#: src/Admin/ToolsDoctorPanel.php:76
 msgid "Read-only checks of the multilingual setup: hreflang, canonical, indexing, sitemaps, menus, the front page, translation links, root redirects and locales. Critical and recommended items also appear on Tools → Site Health."
 msgstr ""
 
 #. translators: 1: critical count, 2: recommended count, 3: passed count.
-#: src/Admin/ToolsDoctorPanel.php:60
+#: src/Admin/ToolsDoctorPanel.php:83
 #, php-format
 msgid "%1$d critical, %2$d recommended, %3$d passed."
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:72
+#. translators: 1: unresolved count, 2: passed count.
+#: src/Admin/ToolsDoctorPanel.php:97
+#, php-format
+msgid "%1$d unresolved, %2$d passed."
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:105
+msgid "No unresolved issues found."
+msgstr ""
+
+#. translators: %s: diagnosis date and time in UTC.
+#: src/Admin/ToolsDoctorPanel.php:112
+#, php-format
+msgid "Diagnosed at %s UTC. Results are a snapshot; run the diagnosis again after making changes."
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:121
+msgid "Show findings"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:123
+msgid "All findings"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:124
+msgid "Unresolved only"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:126
+#: src/Admin/ToolsDoctorPanel.php:152
 msgid "Severity"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:73
+#: src/Admin/ToolsDoctorPanel.php:128
+msgid "All severities"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:133
+msgid "Apply filters"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:134
+msgid "Run diagnosis again"
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:136
+msgid "Use your browser Back button after following a fix link to return to these filters, then run the diagnosis again."
+msgstr ""
+
+#. translators: 1: visible finding count, 2: total finding count.
+#: src/Admin/ToolsDoctorPanel.php:142
+#, php-format
+msgid "Showing %1$d of %2$d findings."
+msgstr ""
+
+#: src/Admin/ToolsDoctorPanel.php:153
 msgid "Check"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:74
+#: src/Admin/ToolsDoctorPanel.php:154
 msgid "Finding"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:75
-msgid "Fix"
+#: src/Admin/ToolsDoctorPanel.php:160
+msgid "No findings match these filters."
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:111
+#: src/Admin/ToolsDoctorPanel.php:194
 msgid "Critical"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:113
+#: src/Admin/ToolsDoctorPanel.php:196
 msgid "Passed"
 msgstr ""
 
-#: src/Admin/ToolsDoctorPanel.php:115
+#: src/Admin/ToolsDoctorPanel.php:198
 msgid "Recommended"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:241
+#: src/Admin/ToolsPage.php:243
 msgid "WakaLang Tools"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:633
+#: src/Admin/ToolsPage.php:607
 msgid "Import and export settings"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:640
+#: src/Admin/ToolsPage.php:614
 msgid "Import and export translation relationships"
 msgstr ""
 
-#: src/Admin/ToolsPage.php:728
+#: src/Admin/ToolsPage.php:702
 msgid "WakaLang tools sections"
 msgstr ""
 
@@ -2799,121 +3727,18 @@ msgstr ""
 msgid "You are not allowed to search for posts."
 msgstr ""
 
-#: src/Admin/TranslationHubPage.php:187
-msgid "Rows per page"
+#: src/Application/SyncedPatternDuplicateService.php:30
+msgid "Synced pattern not found."
 msgstr ""
 
-#: src/Admin/TranslationHubPage.php:306
-msgid "Every piece of content and how translated it is, in one place."
+#: src/Application/SyncedPatternDuplicateService.php:34
+msgid "You are not allowed to duplicate this pattern."
 msgstr ""
 
-#: src/Admin/TranslationHubPage.php:312
-msgid "Export CSV"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:352
-#: src/Admin/TranslationHubPage.php:851
-msgid "Content type"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:352
-msgid "All types"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:354
-msgid "Status"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:356
-msgid "Search"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:360
-msgid "Updated since"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:364
-msgid "Updated until"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:369
-msgid "Clear filters"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:432
-#: src/Admin/TranslationHubPage.php:850
-msgid "Content"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:436
-#: src/Admin/TranslationHubPage.php:852
-msgid "Updated"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:441
-msgid "No content matches the current filters."
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:582
-msgid "View"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:591
-msgid "Select"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:628
-msgid "Create translations for selected"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:723
-msgid "Previous"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:734
-msgid "Next"
-msgstr ""
-
-#. translators: %s: language display name.
-#: src/Admin/TranslationHubPage.php:862
+#. translators: 1: original pattern title, 2: language code.
+#: src/Application/SyncedPatternDuplicateService.php:45
 #, php-format
-msgid "%s origin"
-msgstr ""
-
-#. translators: %s: language display name.
-#: src/Admin/TranslationHubPage.php:867
-#, php-format
-msgid "%s structure"
-msgstr ""
-
-#. translators: 1: number of translation drafts created, 2: number of selections skipped.
-#: src/Admin/TranslationHubPage.php:1119
-#, php-format
-msgid "Created %1$d translation draft(s); skipped %2$d."
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:1172
-#: assets/editor/translation-sidebar/src/index.js:32
-#: assets/editor/translation-sidebar/src/index.js:40
-msgid "Draft"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:1173
-#: assets/editor/translation-sidebar/src/index.js:33
-#: assets/editor/translation-sidebar/src/index.js:39
-msgid "Published"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:1206
-msgid "AI"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:1207
-msgid "AI (reviewed)"
-msgstr ""
-
-#: src/Admin/TranslationHubPage.php:1208
-msgid "Imported"
+msgid "%1$s (%2$s copy)"
 msgstr ""
 
 #: src/Application/TermTranslationDraftService.php:67
@@ -2962,17 +3787,36 @@ msgstr ""
 msgid "The translation draft was created, but its taxonomy terms could not be copied."
 msgstr ""
 
+#: src/Blocks/LanguageBinding.php:69
+#: assets/blocks/query-language-scope/src/index.js:80
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:55
+msgid "Current language"
+msgstr ""
+
+#: src/Blocks/SiteStringBinding.php:79
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:43
+msgid "Site string"
+msgstr ""
+
+#: src/Blocks/TranslationUrlBinding.php:163
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:204
+msgid "Translation link"
+msgstr ""
+
 #. translators: 1: imported link count, 2: imported group count, 3: registered language count.
-#: src/Cli/CutoverCommand.php:104
+#: src/Cli/CutoverCommand.php:107
 #, php-format
 msgid "Cut over %1$d link(s) into %2$d group(s); registered %3$d language(s). A pre-cutover backup was taken."
 msgstr ""
 
-#: src/Cli/CutoverCommand.php:111
+#: src/Cli/CutoverCommand.php:114
 msgid "Dry run: nothing was written. Re-run with --execute to cut over."
 msgstr ""
 
-#: src/Cli/CutoverCommand.php:128
+#: src/Cli/CutoverCommand.php:131
 msgid "No pre-cutover backup was found."
 msgstr ""
 
@@ -3107,7 +3951,6 @@ msgid "The configured x-default URL is on a different host than this site. Leave
 msgstr ""
 
 #: src/Diagnostics/Checks/HreflangCheck.php:137
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:99
 msgid "Open WakaLang Settings"
 msgstr ""
 
@@ -3265,32 +4108,38 @@ msgstr ""
 msgid "Open Translation records"
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:58
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:59
 msgid "Root language redirect"
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:73
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:74
 msgid "Root language negotiation is off"
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:74
-msgid "The site root serves the default language without per-visitor negotiation, so it is safe to cache."
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:75
+msgid "WakaLang root language negotiation adds no per-visitor redirect. Other plugins or server rules may still affect whether the root is cacheable."
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:83
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:86
 msgid "Root language negotiation is on"
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:84
-msgid "The site root negotiates language and sends Vary/no-store headers. No full-page cache was detected."
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:87
+msgid "WakaLang root negotiation uses Vary and private/no-store headers. No known local cache/CDN signals were found; a host cache or CDN may still exist. No root response was tested."
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:92
-msgid "Root negotiation may be cached"
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:95
+msgid "Review root cache/CDN configuration"
 msgstr ""
 
-#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:93
-msgid "The site root negotiates language per visitor, but a full-page cache appears active. Exclude the site root from full-page caching, or honour its Vary: Accept-Language, Cookie header, so visitors are not pinned to one language."
+#. translators: %s: fixed names of local cache/CDN signals, never their values.
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:98
+#, php-format
+msgid "Local cache/CDN signals: %s. These suggest a possible cache/CDN environment, not that the root is incorrectly cached. No root response was tested. Page caching may be disabled or the root already excluded. Request and response-cache headers on this request may be spoofed. Check that the site root bypasses shared caching and that its private/no-store and Vary: Accept-Language, Cookie headers are respected. Alternatively, disable root language negotiation if a fixed default-language entry is acceptable."
+msgstr ""
+
+#: src/Diagnostics/Checks/RootRedirectCacheCheck.php:106
+msgid "Open edge negotiation rules"
 msgstr ""
 
 #: src/Diagnostics/Checks/SearchVisibilityCheck.php:40
@@ -3375,6 +4224,20 @@ msgstr ""
 
 #: src/Diagnostics/Checks/SitemapCheck.php:122
 msgid "The WordPress core sitemap is enabled and WakaLang splits it into per-language sitemaps."
+msgstr ""
+
+#: src/Diagnostics/Checks/SourceFallbackCheck.php:65
+msgid "Untranslated source display"
+msgstr ""
+
+#: src/Diagnostics/Checks/SourceFallbackCheck.php:76
+msgid "Source display is disabled; existing 404 behavior is preserved."
+msgstr ""
+
+#. translators: %d: number of public source/target-language pairs.
+#: src/Diagnostics/Checks/SourceFallbackCheck.php:94
+#, php-format
+msgid "%d source/target-language pairs are candidates for translation-in-progress display. Counts published, unprotected default-language posts and pages without a published target, excluding front/posts pages. Exact path routing and integration overrides may reduce this count. This is not a visitor count."
 msgstr ""
 
 #: src/Diagnostics/Checks/StaticFrontPageCheck.php:72
@@ -3475,63 +4338,120 @@ msgstr ""
 msgid "Multilingual Doctor findings (read-only diagnostics)."
 msgstr ""
 
-#: src/Frontend/LanguageSuggestionBanner.php:215
+#: src/Frontend/LanguageSuggestionBanner.php:241
 msgid "Close"
 msgstr ""
 
-#: src/Frontend/LanguageSuggestionBanner.php:216
+#: src/Frontend/LanguageSuggestionBanner.php:242
 msgid "Language suggestion"
 msgstr ""
 
 #. translators: %s: target language's display name, e.g. "English".
 #. translators: %s: language name the content is available in, e.g. "Japanese".
-#: src/Frontend/LanguageSuggestionBanner.php:291
-#: src/Frontend/NotFoundLanguageFallbackNotice.php:111
+#: src/Frontend/LanguageSuggestionBanner.php:317
+#: src/Frontend/NotFoundLanguageFallbackNotice.php:112
 #, php-format
 msgid "This page is also available in %s."
 msgstr ""
 
 #. translators: %s: current language label.
-#: src/Frontend/LanguageSwitcher.php:463
+#: src/Frontend/LanguageSwitcher.php:529
 #, php-format
 msgid "Current language: %s"
 msgstr ""
 
+#: src/Frontend/SourceFallback.php:352
+msgid "Translation in progress"
+msgstr ""
+
+#: src/Frontend/SourceFallback.php:353
+msgid "Translation is in progress. The original text is shown below."
+msgstr ""
+
+#: src/Frontend/SourceFallback.php:354
+msgid "Read the original page"
+msgstr ""
+
+#: src/Infrastructure/SettingsImportPreview.php:32
+msgid "Paste a valid WakaLang settings export JSON object."
+msgstr ""
+
+#. translators: %s: input section or field path.
+#: src/Infrastructure/SettingsImportPreview.php:38
+#: src/Infrastructure/SettingsImportPreview.php:112
+#, php-format
+msgid "Ignored item: %s"
+msgstr ""
+
+#. translators: %s: input section or field path.
+#: src/Infrastructure/SettingsImportPreview.php:46
+#, php-format
+msgid "%s must be an object or array."
+msgstr ""
+
+#. translators: %s: input section or field path.
+#: src/Infrastructure/SettingsImportPreview.php:51
+#, php-format
+msgid "%s contains invalid value types. Use an exported configuration."
+msgstr ""
+
+#: src/Infrastructure/SettingsImportPreview.php:58
+msgid "Settings replace the exported configuration: omitted settings use importer defaults. Omitted sections stay unchanged."
+msgstr ""
+
+#. translators: 1: input field path, 2: effective JSON value.
+#: src/Infrastructure/SettingsImportPreview.php:117
+#, php-format
+msgid "Invalid or non-canonical value normalized: %1$s. Value to save: %2$s."
+msgstr ""
+
+#: src/Infrastructure/SettingsImportPreview.php:137
+msgid "Languages need valid unique codes and enabled languages need unique non-empty URL prefixes."
+msgstr ""
+
+#: src/Infrastructure/SettingsImportPreview.php:144
+msgid "Enabled language URL prefixes conflict after URL-prefix filters are applied."
+msgstr ""
+
+#: src/Infrastructure/SettingsImportPreview.php:153
+msgid "The default language must exist and be enabled in the resulting language registry."
+msgstr ""
+
 #. translators: %s: comma-separated language URL prefixes.
-#: src/Integrations/MarkdownRendererIntegration.php:218
+#: src/Integrations/MarkdownRendererIntegration.php:251
 #, php-format
 msgid "This post's languages (%s) are managed by Markdown Renderer for GitHub. WakaLang routes the matching URL prefixes to this post automatically."
 msgstr ""
 
-#: src/Integrations/MarkdownRendererIntegration.php:298
+#: src/Integrations/MarkdownRendererIntegration.php:356
 msgid "WakaLang and Markdown Renderer for GitHub have mismatched language settings, so per-post language cooperation is paused until they match:"
 msgstr ""
 
-#: src/Integrations/MarkdownRendererIntegration.php:352
+#: src/Integrations/MarkdownRendererIntegration.php:410
 msgid "Markdown Renderer for GitHub language settings are unavailable."
 msgstr ""
 
-#: src/Integrations/MarkdownRendererIntegration.php:358
+#: src/Integrations/MarkdownRendererIntegration.php:416
 msgid "Set Markdown Renderer for GitHub to path-based URL mode."
 msgstr ""
 
 #. translators: %s: language code.
-#: src/Integrations/MarkdownRendererIntegration.php:366
+#: src/Integrations/MarkdownRendererIntegration.php:424
 #, php-format
 msgid "Language %s needs a 2-letter URL prefix to match Markdown Renderer."
 msgstr ""
 
 #. translators: %s: two-letter language prefix.
-#: src/Integrations/MarkdownRendererIntegration.php:372
+#: src/Integrations/MarkdownRendererIntegration.php:430
 #, php-format
 msgid "Markdown Renderer is missing the %s language."
 msgstr ""
 
-#: src/Integrations/MarkdownRendererIntegration.php:378
+#: src/Integrations/MarkdownRendererIntegration.php:436
 msgid "Match the default language in both plugins."
 msgstr ""
 
-#: src/Integrations/MarkdownRendererIntegration.php:382
+#: src/Integrations/MarkdownRendererIntegration.php:440
 msgid "Match the hide-default-prefix setting in both plugins."
 msgstr ""
 
@@ -3541,6 +4461,44 @@ msgstr ""
 
 #: src/Language/LanguageValidator.php:109
 msgid "URL prefix must be a non-empty URL-safe slug."
+msgstr ""
+
+#: src/LaunchSet/LaunchReadinessEvaluator.php:240
+msgid "No translation exists yet."
+msgstr ""
+
+#: src/LaunchSet/LaunchReadinessEvaluator.php:259
+msgid "Translation is not published yet."
+msgstr ""
+
+#: src/LaunchSet/LaunchReadinessEvaluator.php:269
+msgid "Source changed since this translation was marked current."
+msgstr ""
+
+#: src/LaunchSet/LaunchReadinessEvaluator.php:351
+msgid "meta description"
+msgstr ""
+
+#. translators: %s: comma-separated field names.
+#: src/LaunchSet/LaunchReadinessEvaluator.php:363
+#, php-format
+msgid "Missing translated %s."
+msgstr ""
+
+#: src/LaunchSet/LaunchSetStore.php:165
+msgid "Too many launch sets. Delete one before adding another."
+msgstr ""
+
+#: src/LaunchSet/LaunchSetStore.php:173
+msgid "Launch set name is required."
+msgstr ""
+
+#: src/LaunchSet/LaunchSetStore.php:181
+msgid "Add at least one page to the launch set."
+msgstr ""
+
+#: src/LaunchSet/LaunchSetStore.php:189
+msgid "Select at least one target language."
 msgstr ""
 
 #: src/Licensing/LicenseManager.php:67
@@ -3611,28 +4569,40 @@ msgstr ""
 msgid "This user can only edit and publish translations in the languages checked above."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:114
+#: src/Rest/LanguagesController.php:115
 msgid "WordPress locale (e.g. \"ja\", \"en_US\")."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:119
+#: src/Rest/LanguagesController.php:120
 msgid "English display name."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:124
+#: src/Rest/LanguagesController.php:125
 msgid "Native display name."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:130
+#: src/Rest/LanguagesController.php:131
 msgid "Whether this language becomes the site default."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:136
+#: src/Rest/LanguagesController.php:137
 msgid "Text direction: \"ltr\", \"rtl\", or \"auto\" (derived from the code/locale). Omit to derive from the code."
 msgstr ""
 
-#: src/Rest/LanguagesController.php:151
+#: src/Rest/LanguagesController.php:152
 msgid "You are not allowed to manage languages."
+msgstr ""
+
+#: src/Rest/PostSeoMetaField.php:151
+msgid "WakaLang SEO title and meta description for this content."
+msgstr ""
+
+#: src/Rest/PostSeoMetaField.php:157
+msgid "SEO title (empty when not set)."
+msgstr ""
+
+#: src/Rest/PostSeoMetaField.php:161
+msgid "Meta description (empty when not set)."
 msgstr ""
 
 #: src/Rest/PostTranslationsField.php:279
@@ -3649,6 +4619,18 @@ msgstr ""
 
 #: src/Rest/PostTranslationsField.php:293
 msgid "Publicly viewable sibling translations, including this post."
+msgstr ""
+
+#: src/Rest/TermTranslationsField.php:207
+msgid "The term's own language code."
+msgstr ""
+
+#: src/Rest/TermTranslationsField.php:208
+msgid "Translation group id (empty when the term is not linked)."
+msgstr ""
+
+#: src/Rest/TermTranslationsField.php:209
+msgid "Publicly viewable sibling term translations, including this term."
 msgstr ""
 
 #: src/Schema/WpmlConfigReader.php:52
@@ -3833,6 +4815,8 @@ msgid "Label display"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/edit.js:25
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:69
 msgid "Language code"
 msgstr ""
 
@@ -3865,12 +4849,100 @@ msgstr ""
 msgid "The switcher is rendered on the front end using the current page language."
 msgstr ""
 
-#: assets/blocks/query-language-scope/src/index.js:81
-msgid "Current language"
+#: assets/blocks/query-language-scope/src/index.js:118
+msgid "Not available while “Inherit query from URL” is on — the block would otherwise reuse the already-filtered main query."
 msgstr ""
 
-#: assets/blocks/query-language-scope/src/index.js:119
-msgid "Not available while “Inherit query from URL” is on — the block would otherwise reuse the already-filtered main query."
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:38
+msgid "Week starts on (0–6)"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:44
+msgid "Site string field"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:45
+msgid "No site string binding"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:46
+msgid "Disconnect the existing text source before choosing a site string."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:50
+msgid "This site string is empty."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:56
+msgid "Language field"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:57
+msgid "No language binding"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:58
+msgid "Disconnect the existing text source before choosing a language field."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:62
+msgid "This language value is unavailable."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:67
+msgid "Native language name"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:72
+msgid "Text direction (text only)"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:197
+msgid "Public text follows the URL language. Preview language is temporary and shared across this editor."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:221
+msgid "Unavailable field"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:245
+msgid "Preview language"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:254
+msgid "The preview could not be loaded. Reload the editor to try again."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:261
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:174
+msgid "Loading preview…"
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:266
+msgid "Preview is shown in the block."
+msgstr ""
+
+#: assets/editor/site-string/build/index.js:1
+#: assets/editor/site-string/src/index.js:274
+msgid "Connecting or disconnecting clears the saved text. After disconnecting, enter new text manually."
 msgstr ""
 
 #: assets/editor/translation-sidebar/src/index.js:31
@@ -3969,6 +5041,91 @@ msgstr ""
 
 #: assets/editor/translation-sidebar/src/index.js:868
 msgid "Source"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:165
+msgid "No destination is available. Without a matching translation/fallback for the viewed page, this navigation item has no link."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:169
+msgid "No destination is available. Without a post context or a matching translation/fallback, this button has no link."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:177
+msgid "The preview could not be loaded. Choose another post or reload the editor."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:209
+msgid "Link this navigation item to the page being viewed, in another language. Pages without a single post follow the missing-translation setting."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:213
+msgid "Link this button to the current post in another language. In a Query Loop, each item uses its own post."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:220
+msgid "Disconnect the existing URL source before choosing a translation."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:227
+msgid "Destination language"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:232
+msgid "No translation binding"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:247
+msgid "Unavailable language"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:264
+msgid "Choose a published post to preview this template link. This choice is not saved; the public page supplies its own post."
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:270
+msgid "Preview post type"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:283
+msgid "Find a preview post"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:293
+msgid "Preview post"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:298
+msgid "Choose a post"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:321
+msgid "Previous preview posts"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:331
+msgid "Next preview posts"
+msgstr ""
+
+#: assets/editor/translation-url/build/index.js:1
+#: assets/editor/translation-url/src/index.js:340
+msgid "Preview destination"
 msgstr ""
 
 #: assets/blocks/language-switcher/src/block.json

@@ -39,7 +39,8 @@
 			"fontSize": true,
 			"lineHeight": true
 		},
-		"html": false
+		"html": false,
+		"interactivity": true
 	},
 	"editorScript": "file:./index.js"
 }

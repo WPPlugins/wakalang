@@ -278,6 +278,10 @@ class MenuSyncService {
 
 		$target_by_source = false === $menu ? array() : $this->synced_items_of( $menu_id );
 		$seen_sources     = array();
+		$source_by_target = array();
+		foreach ( $target_by_source as $source_id => $target_item ) {
+			$source_by_target[ isset( $target_item->ID ) ? (int) $target_item->ID : 0 ] = (int) $source_id;
+		}
 
 		foreach ( $source_items as $source_item ) {
 			$source_id = isset( $source_item->ID ) ? (int) $source_item->ID : 0;
@@ -295,6 +299,29 @@ class MenuSyncService {
 				$planning = 'unchanged';
 			}
 
+			$parent               = isset( $source_item->menu_item_parent ) ? (int) $source_item->menu_item_parent : 0;
+			$order                = isset( $source_item->menu_order ) ? (int) $source_item->menu_order : 0;
+			$old_parent           = null !== $target ? (int) ( isset( $target->menu_item_parent ) ? $target->menu_item_parent : 0 ) : 0;
+			$old_source_parent    = isset( $source_by_target[ $old_parent ] ) ? $source_by_target[ $old_parent ] : 0;
+			$action['before']     = null !== $target ? array(
+				'label'     => (string) ( isset( $target->title ) ? $target->title : '' ),
+				'url'       => (string) ( isset( $target->url ) ? $target->url : '' ),
+				'object_id' => 'custom' === $action['type'] ? 0 : (int) ( isset( $target->object_id ) ? $target->object_id : 0 ),
+				'position'  => (int) ( isset( $target->menu_order ) ? $target->menu_order : 0 ),
+				'parent'    => $old_source_parent,
+			) : array();
+			$action['label_kept'] = null !== $target && $this->label_was_hand_edited( $target, (string) $action['title'] );
+			$action['title']      = null !== $target ? $this->hand_kept_label( $target, (string) $action['title'] ) : $action['title'];
+			$action['after']      = array(
+				'label'     => $action['title'],
+				'url'       => '' !== $action['url'] ? $action['url'] : $this->object_url( $source_item, (int) $action['object_id'] ),
+				'object_id' => $action['object_id'],
+				'position'  => $order,
+				'parent'    => $parent,
+			);
+			if ( null !== $target && ( (int) ( isset( $target->menu_order ) ? $target->menu_order : 0 ) !== $order || $old_source_parent !== $parent || ( $old_parent > 0 && 0 === $old_source_parent ) ) ) {
+				$planning = 'update';
+			}
 			$action['action'] = $planning;
 
 			if ( false === $action['resolved'] ) {
@@ -317,7 +344,26 @@ class MenuSyncService {
 				'item_id'        => isset( $target_item->ID ) ? (int) $target_item->ID : 0,
 				'title'          => isset( $target_item->title ) ? (string) $target_item->title : '',
 				'resolved'       => true,
+				'before'         => array(
+					'label'    => (string) ( isset( $target_item->title ) ? $target_item->title : '' ),
+					'url'      => (string) ( isset( $target_item->url ) ? $target_item->url : '' ),
+					'position' => (int) ( isset( $target_item->menu_order ) ? $target_item->menu_order : 0 ),
+					'parent'   => (int) ( isset( $target_item->menu_item_parent ) ? $target_item->menu_item_parent : 0 ),
+				),
+				'after'          => array(),
 			);
+		}
+
+		foreach ( $menu_id > 0 ? (array) wp_get_nav_menu_items( $menu_id ) : array() as $item ) {
+			if ( (int) get_post_meta( (int) $item->ID, self::SOURCE_META, true ) <= 0 ) {
+				$plan['items'][] = array(
+					'action'     => 'keep',
+					'title'      => (string) $item->title,
+					'user_added' => true,
+					'before'     => array( 'url' => (string) $item->url ),
+					'after'      => array( 'url' => (string) $item->url ),
+				);
+			}
 		}
 
 		return $plan;
@@ -341,6 +387,8 @@ class MenuSyncService {
 			'source_item_id' => $source_id,
 			'item_id'        => null !== $target_item && isset( $target_item->ID ) ? (int) $target_item->ID : 0,
 			'title'          => $label,
+			'type'           => $type,
+			'object'         => isset( $source_item->object ) ? (string) $source_item->object : '',
 			'resolved'       => true,
 		);
 
@@ -368,6 +416,18 @@ class MenuSyncService {
 	}
 
 	/**
+	 * Resolve a planned object link without changing the menu item.
+	 *
+	 * @param object $source Source item.
+	 * @param int    $id Object id.
+	 * @return string
+	 */
+	private function object_url( $source, $id ) {
+		$url = isset( $source->type ) && 'taxonomy' === (string) $source->type ? get_term_link( $id, isset( $source->object ) ? (string) $source->object : '' ) : get_permalink( $id );
+		return is_wp_error( $url ) ? '' : (string) $url;
+	}
+
+	/**
 	 * Whether a target item already matches the planned resolution.
 	 *
 	 * @param object              $target_item Current target item.
@@ -375,13 +435,16 @@ class MenuSyncService {
 	 * @return bool
 	 */
 	private function item_is_unchanged( $target_item, array $action ) {
+		if ( ( isset( $target_item->type ) ? (string) $target_item->type : '' ) !== $action['type'] || ( isset( $target_item->object ) ? (string) $target_item->object : '' ) !== $action['object'] ) {
+			return false;
+		}
 		$label = $this->hand_kept_label( $target_item, (string) $action['title'] );
 
 		if ( (string) ( isset( $target_item->title ) ? $target_item->title : '' ) !== $label ) {
 			return false;
 		}
 
-		if ( isset( $action['object_id'] ) && ( isset( $target_item->object_id ) ? (int) $target_item->object_id : 0 ) !== (int) $action['object_id'] ) {
+		if ( 'custom' !== $action['type'] && isset( $action['object_id'] ) && ( isset( $target_item->object_id ) ? (int) $target_item->object_id : 0 ) !== (int) $action['object_id'] ) {
 			return false;
 		}
 
@@ -764,7 +827,7 @@ class MenuSyncService {
 			return false;
 		}
 
-		if ( (int) ( isset( $target_item->object_id ) ? $target_item->object_id : 0 ) !== (int) $args['menu-item-object-id'] ) {
+		if ( 'custom' !== (string) $args['menu-item-type'] && (int) ( isset( $target_item->object_id ) ? $target_item->object_id : 0 ) !== (int) $args['menu-item-object-id'] ) {
 			return false;
 		}
 

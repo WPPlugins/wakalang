@@ -129,8 +129,10 @@ class PublicApiCatalog {
 	 */
 	public static function graphql_types() {
 		return array(
-			'WakaLangLanguage'    => array( 'code', 'locale', 'name', 'nativeName', 'urlPrefix', 'isDefault' ),
-			'WakaLangTranslation' => array( 'language', 'postId', 'url' ),
+			'WakaLangLanguage'        => array( 'code', 'locale', 'name', 'nativeName', 'urlPrefix', 'isDefault', 'homeUrl' ),
+			'WakaLangTranslation'     => array( 'language', 'postId', 'url' ),
+			'WakaLangTermTranslation' => array( 'language', 'termId', 'url' ),
+			'WakaLangAlternate'       => array( 'hreflang', 'language', 'url' ),
 		);
 	}
 
@@ -149,7 +151,26 @@ class PublicApiCatalog {
 	 * @return string[]
 	 */
 	public static function graphql_node_fields() {
-		return array( 'language', 'translationGroupId', 'translations' );
+		return array( 'language', 'translationGroupId', 'translations', 'alternates', 'xDefaultUrl' );
+	}
+
+	/**
+	 * Frozen WPGraphQL fields on translatable, GraphQL-exposed post types only
+	 * (not terms).
+	 *
+	 * @return string[]
+	 */
+	public static function graphql_post_node_fields() {
+		return array( 'seoTitle', 'seoMetaDescription' );
+	}
+
+	/**
+	 * Frozen arguments added to WPGraphQL root connection `where` inputs.
+	 *
+	 * @return string[]
+	 */
+	public static function graphql_connection_where_args() {
+		return array( 'language' );
 	}
 
 	/**

@@ -16,9 +16,11 @@ defined( 'ABSPATH' ) || exit;
  * result, with one cell per enabled language showing that language's translation
  * status.
  *
- * A page load issues exactly three queries regardless of row count: the anchor
+ * A populated page issues exactly three queries regardless of row count: the anchor
  * row COUNT, the anchor row LIST, and one batched {@see TranslationRepository::find_for_groups()}
- * covering every row's group. Every post referenced by the page — anchors and
+ * covering every row's group. Empty pages additionally probe for unassigned
+ * published content for administrators, using a bounded existence query.
+ * Every post referenced by the page — anchors and
  * siblings alike — is primed into WordPress's post object cache (and post meta,
  * so Issue #715's `_wakalang_structure_check` reads stay in that same batch) so
  * cell resolution here *and* the admin page's per-cell action links
@@ -125,11 +127,12 @@ class TranslationHubMatrix {
 		}
 
 		return array(
-			'rows'      => $rows,
-			'total'     => $total,
-			'page'      => $page,
-			'per_page'  => $per_page,
-			'languages' => $enabled_languages,
+			'rows'           => $rows,
+			'total'          => $total,
+			'page'           => $page,
+			'per_page'       => $per_page,
+			'languages'      => $enabled_languages,
+			'has_unassigned' => empty( $rows ) && $this->query->has_unassigned_content(),
 		);
 	}
 

@@ -81,6 +81,11 @@ class SettingsSchema {
 				'choices' => array( 'hide', 'default_language', 'language_home' ),
 				'default' => 'hide',
 			),
+			'missing_translation_mode'            => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'not_found', 'show_source' ),
+				'default' => 'not_found',
+			),
 			'enable_x_default'                    => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,

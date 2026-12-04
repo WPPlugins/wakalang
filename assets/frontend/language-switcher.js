@@ -11,44 +11,6 @@
 ( () => {
 	'use strict';
 
-	const config = window.wakalangSwitcherCookie || {};
-	const codes = config.codes || [];
-	const allowed = {};
-
-	for ( let i = 0; i < codes.length; i++ ) {
-		allowed[ String( codes[ i ] ).toLowerCase() ] = true;
-	}
-
-	function persist( rawCode ) {
-		const code = String( rawCode || '' ).toLowerCase();
-
-		if ( ! config.cookieName || ! allowed[ code ] ) {
-			return;
-		}
-
-		const attributes = [
-			config.cookieName + '=' + encodeURIComponent( code ),
-			'path=' + ( config.cookiePath || '/' ),
-		];
-
-		if ( config.cookieDomain ) {
-			attributes.push( 'domain=' + config.cookieDomain );
-		}
-
-		const lifetime = parseInt( config.lifetime, 10 );
-		if ( lifetime > 0 ) {
-			attributes.push( 'max-age=' + lifetime );
-		}
-
-		if ( config.secure ) {
-			attributes.push( 'secure' );
-		}
-
-		attributes.push( 'samesite=lax' );
-
-		document.cookie = attributes.join( '; ' );
-	}
-
 	document.addEventListener(
 		'click',
 		( event ) => {
@@ -59,11 +21,14 @@
 			}
 
 			const link = target.closest(
-				'.wakalang-switcher a[data-wakalang-language]'
+				'.wakalang-switcher a[data-wakalang-language], .wakalang-suggestion-banner a[data-wakalang-language]'
 			);
 
 			if ( link ) {
-				persist( link.getAttribute( 'data-wakalang-language' ) );
+				window.wakalangLanguagePreferences.persist(
+					link.getAttribute( 'data-wakalang-language' ),
+					window.wakalangSwitcherCookie
+				);
 			}
 		},
 		false

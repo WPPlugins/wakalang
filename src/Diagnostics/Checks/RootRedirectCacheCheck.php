@@ -9,6 +9,7 @@ namespace WakaLang\Diagnostics\Checks;
 
 use WakaLang\Diagnostics\AbstractCheck;
 use WakaLang\Diagnostics\Finding;
+use WakaLang\Diagnostics\PageCacheDetector;
 use WakaLang\Infrastructure\Options;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,8 +20,8 @@ defined( 'ABSPATH' ) || exit;
  * When root language negotiation is on, `/` redirects by Accept-Language / cookie
  * and {@see \WakaLang\Frontend\RedirectController} sends `Vary: Accept-Language,
  * Cookie` with no-store. A full-page cache or CDN that ignores those headers can
- * pin the site root to one language for everyone. Bounded: reads the setting and
- * a couple of cache signals.
+ * pin the site root to one language for everyone. Reads only the setting and
+ * bounded local cache/hosting signals without testing a response.
  */
 class RootRedirectCacheCheck extends AbstractCheck {
 
@@ -71,17 +72,19 @@ class RootRedirectCacheCheck extends AbstractCheck {
 				$this->good(
 					'negotiation_off',
 					__( 'Root language negotiation is off', 'wakalang' ),
-					__( 'The site root serves the default language without per-visitor negotiation, so it is safe to cache.', 'wakalang' )
+					__( 'WakaLang root language negotiation adds no per-visitor redirect. Other plugins or server rules may still affect whether the root is cacheable.', 'wakalang' )
 				),
 			);
 		}
 
-		if ( ! $this->full_page_cache_signal() ) {
+		$signals = $this->cache_signals();
+
+		if ( empty( $signals ) ) {
 			return array(
 				$this->good(
 					'negotiation_uncached',
 					__( 'Root language negotiation is on', 'wakalang' ),
-					__( 'The site root negotiates language and sends Vary/no-store headers. No full-page cache was detected.', 'wakalang' )
+					__( 'WakaLang root negotiation uses Vary and private/no-store headers. No known local cache/CDN signals were found; a host cache or CDN may still exist. No root response was tested.', 'wakalang' )
 				),
 			);
 		}
@@ -89,29 +92,32 @@ class RootRedirectCacheCheck extends AbstractCheck {
 		return array(
 			$this->recommended(
 				'negotiation_cached',
-				__( 'Root negotiation may be cached', 'wakalang' ),
-				__( 'The site root negotiates language per visitor, but a full-page cache appears active. Exclude the site root from full-page caching, or honour its Vary: Accept-Language, Cookie header, so visitors are not pinned to one language.', 'wakalang' ),
+				__( 'Review root cache/CDN configuration', 'wakalang' ),
+				sprintf(
+					/* translators: %s: fixed names of local cache/CDN signals, never their values. */
+					__( 'Local cache/CDN signals: %s. These suggest a possible cache/CDN environment, not that the root is incorrectly cached. No root response was tested. Page caching may be disabled or the root already excluded. Request and response-cache headers on this request may be spoofed. Check that the site root bypasses shared caching and that its private/no-store and Vary: Accept-Language, Cookie headers are respected. Alternatively, disable root language negotiation if a fixed default-language entry is acceptable.', 'wakalang' ),
+					implode( ', ', $signals )
+				),
 				array(
 					'type'  => 'setting',
 					'value' => 'detect_browser_language_on_root',
 				),
 				array(
-					'label' => __( 'Open WakaLang Settings', 'wakalang' ),
-					'url'   => admin_url( 'admin.php?page=wakalang-settings' ),
+					'label' => __( 'Open edge negotiation rules', 'wakalang' ),
+					'url'   => admin_url( 'admin.php?page=wakalang-tools&tab=edge' ),
 				)
 			),
 		);
 	}
 
 	/**
-	 * Whether a full-page cache is likely active.
+	 * Page-cache / CDN signals for this site.
 	 *
-	 * Uses the `WP_CACHE` advanced-cache flag as the portable signal; object
-	 * caches are not full-page caches, so they are not treated as a signal here.
+	 * Overridable seam for tests; the default reads local facts only.
 	 *
-	 * @return bool
+	 * @return string[]
 	 */
-	private function full_page_cache_signal() {
-		return defined( 'WP_CACHE' ) && WP_CACHE;
+	protected function cache_signals() {
+		return PageCacheDetector::detect_current();
 	}
 }

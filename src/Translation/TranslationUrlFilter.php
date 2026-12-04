@@ -67,6 +67,13 @@ class TranslationUrlFilter {
 	private $builder;
 
 	/**
+	 * Post language scope (null keeps unlinked posts on the prefix swap).
+	 *
+	 * @var PostLanguageScope|null
+	 */
+	private $scope;
+
+	/**
 	 * Whether a resolution is in progress (re-entrancy guard).
 	 *
 	 * @var bool
@@ -92,12 +99,14 @@ class TranslationUrlFilter {
 	 * @param Options             $options    Options gateway.
 	 * @param LanguageRepository  $repository Language registry.
 	 * @param UrlBuilder          $builder    URL builder (language-home URLs).
+	 * @param PostLanguageScope   $scope      Post language scope (Issue #878).
 	 */
-	public function __construct( TranslationResolver $resolver, Options $options, LanguageRepository $repository, UrlBuilder $builder ) {
+	public function __construct( TranslationResolver $resolver, Options $options, LanguageRepository $repository, UrlBuilder $builder, ?PostLanguageScope $scope = null ) {
 		$this->resolver   = $resolver;
 		$this->options    = $options;
 		$this->repository = $repository;
 		$this->builder    = $builder;
+		$this->scope      = $scope;
 	}
 
 	/**
@@ -107,6 +116,7 @@ class TranslationUrlFilter {
 	 */
 	public function register() {
 		add_filter( 'wakalang_translate_post_url', array( $this, 'filter_translate_post_url' ), 10, 3 );
+		add_filter( 'wakalang_translate_term_url', array( $this, 'filter_translate_term_url' ), 10, 3 );
 		add_filter( 'wakalang_localized_url', array( $this, 'filter_localized_url' ), 10, 4 );
 		add_filter( 'wakalang_localized_term_url', array( $this, 'filter_localized_term_url' ), 10, 4 );
 		add_filter( 'the_posts', array( $this, 'prime_query_posts' ), 10, 2 );
@@ -135,8 +145,45 @@ class TranslationUrlFilter {
 				? $this->resolver->resolve_term_url( $object_id, (string) $target_language )
 				: $this->resolver->resolve_post_url( 'post', $object_id, (string) $target_language );
 
-			// null → not linked: keep the prefix-swap default. '' → linked but no
+			// null → not linked: keep the prefix-swap default, unless the post is
+			// not served in that language (Issue #878). '' → linked but no
 			// translation: signal "missing". URL → the real translation.
+			if ( null === $resolved ) {
+				return $this->is_unlinked_post_served_in( $object_id, (string) $target_language ) ? (string) $url : '';
+			}
+
+			return $resolved;
+		} finally {
+			$this->resolving = false;
+		}
+	}
+
+	/**
+	 * Resolve a known term's archive URL in a target language (Issue #740).
+	 *
+	 * The term counterpart of {@see filter_translate_post_url()} for callers
+	 * that already hold a term id and have no queried term archive — the REST
+	 * and GraphQL term translation graph. Runs inside the same re-entrancy
+	 * guard, so the `term_link` localization that get_term_link() triggers
+	 * cannot rewrite the member's URL into the request's current language.
+	 *
+	 * @param string $url             Default URL ('' from the graph builder).
+	 * @param int    $term_id         Term id.
+	 * @param string $target_language Target language code.
+	 * @return string Real term URL, '' (linked but excluded/missing), or $url.
+	 */
+	public function filter_translate_term_url( $url, $term_id, $target_language ) {
+		$term_id = (int) $term_id;
+
+		if ( $this->resolving || $term_id <= 0 ) {
+			return (string) $url;
+		}
+
+		$this->resolving = true;
+
+		try {
+			$resolved = $this->resolver->resolve_term_url( $term_id, (string) $target_language );
+
 			return null === $resolved ? (string) $url : $resolved;
 		} finally {
 			$this->resolving = false;
@@ -331,7 +378,10 @@ class TranslationUrlFilter {
 			$resolved = $this->resolver->resolve_post_url( 'post', (int) $post_id, (string) $target_language );
 
 			if ( null === $resolved ) {
-				return (string) $url;
+				// Not linked. An unassigned post belongs to the default language
+				// and 404s under another prefix (Issue #878), so keep the link
+				// on its own valid URL there instead of the prefix swap.
+				return $this->is_unlinked_post_served_in( (int) $post_id, (string) $target_language ) ? (string) $url : (string) $original_url;
 			}
 
 			if ( '' !== $resolved ) {
@@ -342,6 +392,17 @@ class TranslationUrlFilter {
 		} finally {
 			$this->resolving = false;
 		}
+	}
+
+	/**
+	 * Whether an unlinked post is served under the target language's prefix.
+	 *
+	 * @param int    $post_id         Post id.
+	 * @param string $target_language Target language code.
+	 * @return bool
+	 */
+	private function is_unlinked_post_served_in( $post_id, $target_language ) {
+		return null === $this->scope || $this->scope->is_served_in( (int) $post_id, $target_language );
 	}
 
 	/**

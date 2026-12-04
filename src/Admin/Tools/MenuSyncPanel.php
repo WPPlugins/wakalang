@@ -209,7 +209,7 @@ class MenuSyncPanel {
 	 * @return void
 	 */
 	public function handle_menu( $tab, $execute ) {
-		$report = $this->run_menu( $execute );
+		$report = $this->bounded_report( $this->run_menu( $execute ), $execute );
 
 		set_transient( self::MENU_REPORT_KEY . get_current_user_id(), $report, self::REPORT_TTL );
 
@@ -232,7 +232,7 @@ class MenuSyncPanel {
 	 * @return void
 	 */
 	public function handle_navigation( $tab, $execute ) {
-		$report = $this->run_navigation( $execute );
+		$report = $this->bounded_report( $this->run_navigation( $execute ), $execute );
 
 		set_transient( self::NAV_REPORT_KEY . get_current_user_id(), $report, self::REPORT_TTL );
 
@@ -462,6 +462,9 @@ class MenuSyncPanel {
 						<td>
 							<?php
 							$this->render_language_changes( $plan, $executed );
+							if ( ! $executed ) {
+								$this->render_item_preview( $plan, $mode );
+							}
 
 							if ( isset( $plan['unresolved'] ) && (int) $plan['unresolved'] > 0 ) {
 								printf(
@@ -477,6 +480,119 @@ class MenuSyncPanel {
 			</tbody>
 		</table>
 		<?php
+	}
+
+	/**
+	 * Bound transient payloads while leaving service plans available to callers.
+	 *
+	 * @param array<string,mixed> $report Full report.
+	 * @param bool                $executed Whether the report is applied.
+	 * @return array<string,mixed>
+	 */
+	private function bounded_report( array $report, $executed ) {
+		foreach ( isset( $report['languages'] ) ? $report['languages'] : array() as $index => $plan ) {
+			$items                                       = isset( $plan['items'] ) ? (array) $plan['items'] : array();
+			$report['languages'][ $index ]['item_total'] = count( $items );
+			$report['languages'][ $index ]['items']      = $executed ? array() : array_slice( $items, 0, 100 );
+		}
+		return $report;
+	}
+
+	/**
+	 * Bounded item-level dry-run detail for either synchronization engine.
+	 *
+	 * @param array<string,mixed> $plan Language plan.
+	 * @param string              $mode Menu or navigation.
+	 * @return void
+	 */
+	private function render_item_preview( array $plan, $mode ) {
+		$items = isset( $plan['items'] ) && is_array( $plan['items'] ) ? $plan['items'] : array();
+		if ( empty( $items ) ) {
+			echo '<p>' . esc_html__( 'No items to preview.', 'wakalang' ) . '</p>';
+			return;
+		}
+		echo '<details class="wakalang-sync-preview"><summary>';
+		printf(
+			/* translators: 1: displayed items, 2: total items. */
+			esc_html__( 'Item details: showing %1$d of %2$d (maximum 100 per language)', 'wakalang' ),
+			(int) min( 100, count( $items ) ),
+			isset( $plan['item_total'] ) ? (int) $plan['item_total'] : count( $items )
+		);
+		echo '</summary>';
+		if ( 'navigation' === $mode ) {
+			echo '<p>' . esc_html__( 'Block navigation matches by source position and parent path. Occupied positions follow the source; unrecorded target-only trailing blocks are kept.', 'wakalang' ) . '</p>';
+		}
+		echo '<table class="widefat striped"><thead><tr><th scope="col">' . esc_html__( 'Item / operation', 'wakalang' ) . '</th><th scope="col">' . esc_html__( 'Before', 'wakalang' ) . '</th><th scope="col">' . esc_html__( 'After', 'wakalang' ) . '</th></tr></thead><tbody>';
+		$labels = array(
+			'add'       => __( 'Add', 'wakalang' ),
+			'delete'    => __( 'Delete', 'wakalang' ),
+			'update'    => __( 'Update', 'wakalang' ),
+			'unchanged' => __( 'Unchanged', 'wakalang' ),
+			'keep'      => __( 'Keep', 'wakalang' ),
+		);
+		foreach ( array_slice( $items, 0, 100 ) as $item ) {
+			$action = isset( $item['action'] ) ? (string) $item['action'] : 'unchanged';
+			$before = isset( $item['before'] ) ? (array) $item['before'] : array();
+			$after  = isset( $item['after'] ) ? (array) $item['after'] : array();
+			echo '<tr><td><strong>' . esc_html( isset( $item['title'] ) ? (string) $item['title'] : '' ) . '</strong><br>' . esc_html( isset( $labels[ $action ] ) ? $labels[ $action ] : $labels['unchanged'] );
+			if ( isset( $item['source_item_id'] ) ) {
+				printf( '<br>%s #%d', esc_html__( 'Source item:', 'wakalang' ), (int) $item['source_item_id'] );
+			}
+			if ( isset( $item['path'] ) ) {
+				printf( '<br>%s %s', esc_html__( 'Source path:', 'wakalang' ), esc_html( (string) $item['path'] ) );
+			}
+			if ( ! empty( $item['order_changed'] ) ) {
+				echo '<br>' . esc_html__( 'Order / parent changes', 'wakalang' );
+				printf( '<br>%s %s', esc_html__( 'Previous path:', 'wakalang' ), esc_html( (string) $item['previous_path'] ) );
+			}
+			if ( 'update' === $action ) {
+				if ( ( isset( $before['url'] ) ? $before['url'] : '' ) !== ( isset( $after['url'] ) ? $after['url'] : '' ) || ( isset( $before['object_id'] ) ? $before['object_id'] : 0 ) !== ( isset( $after['object_id'] ) ? $after['object_id'] : 0 ) ) {
+					echo '<br>' . esc_html__( 'Link destination changes', 'wakalang' );
+				}
+				if ( ( isset( $before['position'] ) ? $before['position'] : '' ) !== ( isset( $after['position'] ) ? $after['position'] : '' ) || ( isset( $before['parent'] ) ? $before['parent'] : '' ) !== ( isset( $after['parent'] ) ? $after['parent'] : '' ) || ( isset( $before['kind'] ) ? $before['kind'] : '' ) !== ( isset( $after['kind'] ) ? $after['kind'] : '' ) ) {
+					echo '<br>' . esc_html__( 'Order / parent changes', 'wakalang' );
+				}
+			}
+			if ( isset( $item['resolved'] ) && false === $item['resolved'] ) {
+				echo '<br>' . esc_html__( 'No translation: keeps the default-language link.', 'wakalang' );
+			}
+			if ( ! empty( $item['label_kept'] ) ) {
+				echo '<br>' . esc_html__( 'Hand-edited label kept.', 'wakalang' );
+			}
+			if ( ! empty( $item['user_added'] ) ) {
+				echo '<br>' . esc_html__( 'User-added item kept.', 'wakalang' );
+			}
+			echo '</td><td>';
+			$this->render_item_state( $before );
+			echo '</td><td>';
+			$this->render_item_state( $after );
+			echo '</td></tr>';
+		}
+		echo '</tbody></table></details>';
+	}
+
+	/**
+	 * Render escaped link and hierarchy data, without opening stored URLs.
+	 *
+	 * @param array<string,mixed> $state Item state.
+	 * @return void
+	 */
+	private function render_item_state( array $state ) {
+		if ( empty( $state ) ) {
+			echo '—';
+			return;
+		}
+		foreach ( array(
+			'label'     => __( 'Label:', 'wakalang' ),
+			'url'       => __( 'Link:', 'wakalang' ),
+			'object_id' => __( 'Object ID:', 'wakalang' ),
+			'position'  => __( 'Position:', 'wakalang' ),
+			'parent'    => __( 'Parent:', 'wakalang' ),
+		) as $key => $label ) {
+			if ( isset( $state[ $key ] ) ) {
+				echo '<div>' . esc_html( $label ) . ' <span style="overflow-wrap:anywhere">' . esc_html( (string) $state[ $key ] ) . '</span></div>';
+			}
+		}
 	}
 
 	/**

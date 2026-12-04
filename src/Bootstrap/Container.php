@@ -25,6 +25,7 @@ use WakaLang\Diagnostics\HealthReport;
 use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Migration\CutoverGuard;
 use WakaLang\Migration\Migrator;
+use WakaLang\Migration\BogoReader;
 use WakaLang\Migration\PolylangReader;
 use WakaLang\Migration\RelationshipTransfer;
 use WakaLang\Migration\WpmlReader;
@@ -98,6 +99,7 @@ use WakaLang\Translation\TermDeletionHandler;
 use WakaLang\Translation\TranslationFreshnessTracker;
 use WakaLang\Translation\TranslationRepository;
 use WakaLang\Translation\TranslationResolver;
+use WakaLang\Translation\PostLanguageScope;
 use WakaLang\Translation\TranslationUrlFilter;
 use WakaLang\Plugin;
 use WakaLang\Translation\NotFoundLanguageResolver;
@@ -637,6 +639,20 @@ class Container {
 	}
 
 	/**
+	 * Which language a single post is served in (Issue #878).
+	 *
+	 * @return PostLanguageScope
+	 */
+	public function post_language_scope() {
+		return $this->once(
+			'post_language_scope',
+			function () {
+				return new PostLanguageScope( $this->translations() );
+			}
+		);
+	}
+
+	/**
 	 * 404 cross-language resolver.
 	 *
 	 * @return NotFoundLanguageResolver
@@ -731,7 +747,7 @@ class Container {
 	}
 
 	/**
-	 * Migration importer (Polylang / WPML → WakaLang).
+	 * Migration importer (Polylang / WPML / Bogo → WakaLang).
 	 *
 	 * @return Migrator
 	 */
@@ -758,6 +774,7 @@ class Container {
 				return array(
 					new \WakaLang\Migration\PolylangReader(),
 					new \WakaLang\Migration\WpmlReader( $wpdb ),
+					new BogoReader(),
 				);
 			}
 		);

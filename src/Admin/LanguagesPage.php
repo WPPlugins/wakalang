@@ -7,6 +7,8 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Infrastructure\Database;
+use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguagePresets;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageValidator;
@@ -30,6 +32,27 @@ class LanguagesPage {
 	 * @var LanguageRepository
 	 */
 	private $repository;
+
+	/**
+	 * Validated action awaiting confirmation in this request.
+	 *
+	 * @var string
+	 */
+	private $pending_action = '';
+
+	/**
+	 * Add form values, held only in this request.
+	 *
+	 * @var array<string,string>
+	 */
+	private $add_values = array();
+
+	/**
+	 * Add form field errors.
+	 *
+	 * @var array<string,string>
+	 */
+	private $add_errors = array();
 
 	/**
 	 * Constructor.
@@ -96,7 +119,31 @@ class LanguagesPage {
 
 		$action = sanitize_key( wp_unslash( $_POST['wakalang_action'] ) );
 
+		if ( in_array( $action, array( 'disable', 'remove', 'set_default' ), true ) ) {
+			$language = $this->repository->get( $this->posted_code() );
+			if ( null === $language ) {
+				$this->redirect_error( 'wakalang_language_not_found' );
+			}
+			if ( $language->is_default() && 'set_default' !== $action ) {
+				$this->redirect_error( 'disable' === $action ? 'wakalang_cannot_disable_default' : 'wakalang_cannot_remove_default' );
+			}
+			if ( ! isset( $_POST['wakalang_confirm'] ) ) {
+				$this->pending_action = $action;
+				return;
+			}
+			$snapshot = isset( $_POST['wakalang_snapshot'] ) ? sanitize_text_field( wp_unslash( $_POST['wakalang_snapshot'] ) ) : '';
+			check_admin_referer( self::NONCE . ':' . $action . ':' . $language->code() . ':' . $snapshot, 'wakalang_confirmation_nonce' );
+			if ( ! hash_equals( $this->impact_snapshot(), $snapshot ) ) {
+				$this->redirect_error( 'wakalang_language_impact_changed' );
+			}
+		}
+
 		if ( 'add' === $action ) {
+			$this->read_add_values();
+			if ( isset( $_POST['wakalang_fill_preset'] ) ) {
+				$this->fill_preset();
+				return;
+			}
 			// Add goes through the shared LanguageRepository::create() so it enforces
 			// the same code AND url_prefix uniqueness as the REST/CLI/ability paths
 			// (the old hand-rolled add only checked the code, letting a duplicate URL
@@ -104,7 +151,7 @@ class LanguagesPage {
 			// not also replace_all() below.
 			$error = $this->apply_add();
 			if ( '' !== $error ) {
-				$this->redirect_error( $error );
+				return;
 			}
 		} elseif ( 'remove' === $action ) {
 			$rows = $this->current_rows();
@@ -145,7 +192,7 @@ class LanguagesPage {
 	 * localized message, so no untrusted text is reflected.
 	 *
 	 * @param string $code Error code from {@see LanguageRepository::create()}.
-	 * @return void
+	 * @return never
 	 */
 	private function redirect_error( $code ) {
 		wp_safe_redirect(
@@ -164,13 +211,18 @@ class LanguagesPage {
 			return;
 		}
 
+		if ( '' !== $this->pending_action ) {
+			$this->render_confirmation();
+			return;
+		}
+
 		$languages = $this->repository->all();
 		?>
 		<div class="wrap">
 			<?php ( new AdminHeader() )->render( self::MENU_SLUG ); ?>
 			<h1><?php esc_html_e( 'Languages', 'wakalang' ); ?></h1>
 
-			<?php if ( isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+			<?php if ( ! $this->add_values && isset( $_GET['updated'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 				<div class="notice notice-success is-dismissible">
 					<p><?php esc_html_e( 'Languages updated.', 'wakalang' ); ?></p>
 				</div>
@@ -179,7 +231,7 @@ class LanguagesPage {
 			<?php
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only error code (GET), mapped to a fixed message below.
 			$error_code = isset( $_GET['wakalang_error'] ) ? sanitize_key( wp_unslash( $_GET['wakalang_error'] ) ) : '';
-			$error_text = $this->error_message( $error_code );
+			$error_text = $this->add_errors ? __( 'Please correct the highlighted fields. Your entries have been kept.', 'wakalang' ) : $this->error_message( $error_code );
 			?>
 			<?php if ( '' !== $error_text ) : ?>
 				<div class="notice notice-error is-dismissible">
@@ -237,8 +289,7 @@ class LanguagesPage {
 									$this->action_button(
 										'remove',
 										$language->code(),
-										__( 'Remove', 'wakalang' ),
-										__( 'Remove this language? Its URL prefix and switcher entry disappear immediately and this cannot be undone here.', 'wakalang' )
+										__( 'Remove', 'wakalang' )
 									);
 									?>
 								<?php endif; ?>
@@ -308,39 +359,57 @@ class LanguagesPage {
 				</form>
 			<?php else : ?>
 				<h2><?php esc_html_e( 'Add language', 'wakalang' ); ?></h2>
-				<form method="post" action="">
+				<form method="post" action="<?php echo esc_url( menu_page_url( self::MENU_SLUG, false ) ); ?>" id="wakalang-add-language">
 					<?php wp_nonce_field( self::NONCE ); ?>
 					<input type="hidden" name="wakalang_action" value="add" />
+					<p>
+						<label for="wakalang-preset"><?php esc_html_e( 'Language preset', 'wakalang' ); ?></label>
+						<select id="wakalang-preset" name="wakalang_preset" aria-describedby="wakalang-preset-help">
+							<option value=""><?php esc_html_e( 'Choose a preset (optional)', 'wakalang' ); ?></option>
+							<?php foreach ( LanguagePresets::all() as $preset ) : ?>
+								<?php $preset['url_prefix'] = $preset['code']; ?>
+								<option value="<?php echo esc_attr( $preset['code'] ); ?>" data-preset="<?php echo esc_attr( (string) wp_json_encode( $preset ) ); ?>" <?php selected( $this->add_value( 'wakalang_preset' ), $preset['code'] ); ?>><?php echo esc_html( $preset['name'] . ' / ' . $preset['native_name'] . ' (' . $preset['code'] . ')' ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</p>
+					<p id="wakalang-preset-help" class="description"><?php esc_html_e( 'Presets fill empty fields only. Clear a field to use a different preset value, or enter any language manually.', 'wakalang' ); ?></p>
 					<table class="form-table" role="presentation">
-						<tr>
-							<th scope="row"><label for="wakalang-code"><?php esc_html_e( 'Code', 'wakalang' ); ?></label></th>
-							<td><input name="code" id="wakalang-code" type="text" class="regular-text" list="wakalang-code-presets" placeholder="fr" required /></td>
-						</tr>
-						<tr>
-							<th scope="row"><label for="wakalang-locale"><?php esc_html_e( 'Locale', 'wakalang' ); ?></label></th>
-							<td><input name="locale" id="wakalang-locale" type="text" class="regular-text" list="wakalang-locale-presets" placeholder="fr_FR" /></td>
-						</tr>
-						<tr>
-							<th scope="row"><label for="wakalang-name"><?php esc_html_e( 'Name', 'wakalang' ); ?></label></th>
-							<td><input name="name" id="wakalang-name" type="text" class="regular-text" list="wakalang-name-presets" placeholder="French" /></td>
-						</tr>
-						<tr>
-							<th scope="row"><label for="wakalang-native"><?php esc_html_e( 'Native name', 'wakalang' ); ?></label></th>
-							<td><input name="native_name" id="wakalang-native" type="text" class="regular-text" list="wakalang-native-presets" placeholder="Français" /></td>
-						</tr>
-						<tr>
-							<th scope="row"><label for="wakalang-prefix"><?php esc_html_e( 'URL prefix', 'wakalang' ); ?></label></th>
-							<td><input name="url_prefix" id="wakalang-prefix" type="text" class="regular-text" placeholder="fr" required /></td>
-						</tr>
+						<?php
+						$fields = array(
+							'code'        => array( __( 'Code', 'wakalang' ), 'fr' ),
+							'locale'      => array( __( 'Locale', 'wakalang' ), 'fr_FR' ),
+							'name'        => array( __( 'Name', 'wakalang' ), 'French' ),
+							'native_name' => array( __( 'Native name', 'wakalang' ), 'Français' ),
+							'url_prefix'  => array( __( 'URL prefix', 'wakalang' ), 'fr' ),
+						);
+						foreach ( $fields as $field => $details ) :
+							$id = 'wakalang-' . str_replace( array( 'native_name', 'url_prefix' ), array( 'native', 'prefix' ), $field );
+							?>
+							<tr>
+								<th scope="row"><label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $details[0] ); ?></label></th>
+								<td>
+									<input name="<?php echo esc_attr( $field ); ?>" id="<?php echo esc_attr( $id ); ?>" type="text" class="regular-text" value="<?php echo esc_attr( $this->add_value( $field ) ); ?>" placeholder="<?php echo esc_attr( $details[1] ); ?>"
+									<?php
+									if ( 'code' === $field || 'url_prefix' === $field ) :
+										?>
+										required<?php endif; ?>
+										<?php
+										if ( isset( $this->add_errors[ $field ] ) ) :
+											?>
+										aria-invalid="true" aria-describedby="<?php echo esc_attr( $id . '-error' ); ?>"<?php endif; ?> />
+									<?php if ( isset( $this->add_errors[ $field ] ) ) : ?>
+										<p id="<?php echo esc_attr( $id . '-error' ); ?>" role="alert"><?php echo esc_html( $this->add_errors[ $field ] ); ?></p>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
 						<tr>
 							<th scope="row"><label for="wakalang-direction"><?php esc_html_e( 'Text direction', 'wakalang' ); ?></label></th>
-							<td>
-								<?php $this->render_text_direction_select( 'wakalang-direction', 'auto' ); ?>
-								<p class="description"><?php esc_html_e( '"Auto" derives the direction from the language code (e.g. Arabic and Hebrew resolve to RTL).', 'wakalang' ); ?></p>
-							</td>
+							<td><?php $this->render_text_direction_select( 'wakalang-direction', $this->add_value( 'text_direction' ) ); ?></td>
 						</tr>
 					</table>
 					<?php submit_button( __( 'Add language', 'wakalang' ) ); ?>
+						<button type="submit" class="button" name="wakalang_fill_preset" value="1" formnovalidate><?php esc_html_e( 'Fill empty fields', 'wakalang' ); ?></button>
 				</form>
 			<?php endif; ?>
 
@@ -366,6 +435,9 @@ class LanguagesPage {
 		);
 		?>
 		<select name="text_direction" id="<?php echo esc_attr( $id ); ?>">
+			<?php if ( 'wakalang-direction' === $id ) : ?>
+				<option value="" <?php selected( $selected, '' ); ?>><?php esc_html_e( 'Use preset or language default', 'wakalang' ); ?></option>
+			<?php endif; ?>
 			<?php foreach ( $options as $value => $label ) : ?>
 				<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $selected, $value ); ?>><?php echo esc_html( $label ); ?></option>
 			<?php endforeach; ?>
@@ -429,12 +501,9 @@ class LanguagesPage {
 	 * @param string $action  Action key.
 	 * @param string $code    Target language code.
 	 * @param string $label   Button label.
-	 * @param string $confirm Confirmation message for a destructive action, or ''
-	 *                        to submit without asking (issue #444). Read by
-	 *                        assets/admin/admin-actions.js.
 	 * @return void
 	 */
-	private function action_button( $action, $code, $label, $confirm = '' ) {
+	private function action_button( $action, $code, $label ) {
 		?>
 		<form method="post" action="" style="display:inline">
 			<?php wp_nonce_field( self::NONCE ); ?>
@@ -443,9 +512,115 @@ class LanguagesPage {
 			<button
 				type="submit"
 				class="button button-small"
-				<?php echo '' !== $confirm ? 'data-wakalang-confirm="' . esc_attr( $confirm ) . '"' : ''; ?>
 			><?php echo esc_html( $label ); ?></button>
 		</form>
+		<?php
+	}
+
+	/**
+	 * Bind confirmation to the registry and URL mode that were reviewed.
+	 *
+	 * @return string
+	 */
+	private function impact_snapshot() {
+		return hash( 'sha256', (string) wp_json_encode( array( $this->current_rows(), ( new Options() )->url_mode() ) ) );
+	}
+
+	/**
+	 * Aggregate existing assigned objects without loading content or per-row queries.
+	 * Only called after manage_options and nonce checks on the preview request.
+	 *
+	 * @param string $code Target language code.
+	 * @return array<string,int>|null Counts, or null on a database error.
+	 */
+	private function impact_counts( $code ) {
+		global $wpdb;
+
+		$table = Database::table( $wpdb );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- one fresh aggregate, trusted table identifiers; language is prepared.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(p.ID) AS posts, COUNT(tm.term_id) AS terms
+				FROM {$table} t
+				LEFT JOIN {$wpdb->posts} p ON t.object_type = 'post' AND t.object_id = p.ID
+				LEFT JOIN {$wpdb->terms} tm ON t.object_type = 'term' AND t.object_id = tm.term_id
+				WHERE t.language_code = %s",
+				$code
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return is_array( $row ) ? array(
+			'posts' => (int) $row['posts'],
+			'terms' => (int) $row['terms'],
+		) : null;
+	}
+
+	/**
+	 * Show the impact before any registry write, with a separate signed POST.
+	 *
+	 * @return void
+	 */
+	private function render_confirmation() {
+		$action   = $this->pending_action;
+		$language = $this->repository->get( $this->posted_code() );
+		if ( null === $language ) {
+			return;
+		}
+		$counts   = $this->impact_counts( $language->code() );
+		$snapshot = $this->impact_snapshot();
+		$labels   = array(
+			'disable'     => __( 'Disable language', 'wakalang' ),
+			'remove'      => __( 'Remove language', 'wakalang' ),
+			'set_default' => __( 'Change default language', 'wakalang' ),
+		);
+		?>
+		<div class="wrap">
+			<?php ( new AdminHeader() )->render( self::MENU_SLUG ); ?>
+			<h1><?php echo esc_html( $labels[ $action ] ); ?></h1>
+			<hr class="wp-header-end" />
+			<div class="wakalang-shell__content">
+				<h2><?php esc_html_e( 'Review language impact', 'wakalang' ); ?></h2>
+				<p><strong><?php echo esc_html( $language->name() ); ?></strong> (<code><?php echo esc_html( $language->code() ); ?></code>) &mdash; <code>/<?php echo esc_html( $language->url_prefix() ); ?>/</code></p>
+				<?php if ( null === $counts ) : ?>
+					<p role="alert"><?php esc_html_e( 'Content counts could not be loaded. Cancel and try again before making this change.', 'wakalang' ); ?></p>
+				<?php else : ?>
+					<ul>
+						<li><?php printf( /* translators: %d: assigned post count, including pages and custom post types. */ esc_html__( 'Assigned posts and pages (all statuses, including trash): %d', 'wakalang' ), (int) $counts['posts'] ); ?></li>
+						<li><?php printf( /* translators: %d: assigned taxonomy term count. */ esc_html__( 'Assigned taxonomy terms: %d', 'wakalang' ), (int) $counts['terms'] ); ?></li>
+					</ul>
+				<?php endif; ?>
+				<p><?php esc_html_e( 'Posts, pages, terms and translation relationships are kept. This action does not delete or reassign content.', 'wakalang' ); ?></p>
+				<?php if ( 'set_default' === $action ) : ?>
+					<p><?php printf( /* translators: %s: current default language code. */ esc_html__( 'Current default language: %s. The selected language becomes the default and is enabled if necessary.', 'wakalang' ), esc_html( $this->repository->default_code() ) ); ?></p>
+					<?php if ( 'hide_default_prefix' === ( new Options() )->url_mode() ) : ?>
+						<p><?php esc_html_e( 'URL mode: hide default prefix. The selected language loses its prefix; the previous default gains its prefix. Existing public links for both languages may change. Review internal links, bookmarks and redirects.', 'wakalang' ); ?></p>
+					<?php else : ?>
+						<p><?php esc_html_e( 'URL mode: prefix all languages. Language prefixes remain unchanged. Root visits and content without a language assignment use the new default.', 'wakalang' ); ?></p>
+					<?php endif; ?>
+					<p><?php esc_html_e( 'Enabled languages remain in the switcher. If the selected language was disabled, it returns to the switcher and routing. Root language detection and fallback behavior may use the new default.', 'wakalang' ); ?></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'The language is excluded from routing, the language switcher and hreflang. Its prefixed public URLs may stop resolving; existing content remains in WordPress.', 'wakalang' ); ?></p>
+					<?php if ( 'disable' === $action ) : ?>
+						<p><?php esc_html_e( 'Disabling keeps the language definition. Enable it again here to restore its prefix and switcher entry.', 'wakalang' ); ?></p>
+					<?php else : ?>
+						<p><?php esc_html_e( 'Removing deletes the language definition, unlike disabling. There is no undo button here. To restore the language, add it again with the same code and URL prefix; its existing translation relationships remain stored.', 'wakalang' ); ?></p>
+					<?php endif; ?>
+				<?php endif; ?>
+				<?php if ( null !== $counts ) : ?>
+					<form method="post" action="<?php echo esc_url( menu_page_url( self::MENU_SLUG, false ) ); ?>">
+						<?php wp_nonce_field( self::NONCE ); ?>
+						<?php wp_nonce_field( self::NONCE . ':' . $action . ':' . $language->code() . ':' . $snapshot, 'wakalang_confirmation_nonce' ); ?>
+						<input type="hidden" name="wakalang_action" value="<?php echo esc_attr( $action ); ?>" />
+						<input type="hidden" name="code" value="<?php echo esc_attr( $language->code() ); ?>" />
+						<input type="hidden" name="wakalang_snapshot" value="<?php echo esc_attr( $snapshot ); ?>" />
+						<?php submit_button( $labels[ $action ], 'primary', 'wakalang_confirm' ); ?>
+					</form>
+				<?php endif; ?>
+				<a class="button" href="<?php echo esc_url( menu_page_url( self::MENU_SLUG, false ) ); ?>"><?php esc_html_e( 'Cancel', 'wakalang' ); ?></a>
+			</div>
+		</div>
 		<?php
 	}
 
@@ -478,35 +653,72 @@ class LanguagesPage {
 	 *
 	 * Routes through {@see LanguageRepository::create()} (which persists on its own)
 	 * so the admin screen enforces the same code + URL-prefix uniqueness as the
-	 * REST / CLI / ability surfaces. Returns the conflict error code, or '' on
-	 * success. An empty code stays a silent no-op (the form marks it required).
+	 * REST / CLI / ability surfaces. Invalid or conflicting values remain in
+	 * this request with field errors, without persisting a shared draft.
 	 *
-	 * @return string Error code from create(), or '' when added (or a no-op).
+	 * @return string Error code, or '' when added.
 	 */
 	private function apply_add() {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- nonce verified in handle_actions() before dispatching here.
-		$code = isset( $_POST['code'] ) ? LanguageValidator::sanitize_code( wp_unslash( $_POST['code'] ) ) : '';
-
-		if ( '' === $code ) {
-			return '';
+		$row               = $this->add_values;
+		$row['code']       = LanguageValidator::sanitize_code( $row['code'] );
+		$row['url_prefix'] = LanguageValidator::sanitize_prefix( $row['url_prefix'] );
+		foreach ( array( 'code', 'url_prefix' ) as $field ) {
+			$valid = 'code' === $field ? LanguageValidator::validate_code( $row[ $field ] ) : LanguageValidator::validate_prefix( $row[ $field ] );
+			if ( is_wp_error( $valid ) ) {
+				$this->add_errors[ $field ] = $valid->get_error_message();
+			}
 		}
+		if ( $this->add_errors ) {
+			return 'invalid';
+		}
+		unset( $row['wakalang_preset'] );
+		$row['enabled'] = true;
+		$result         = $this->repository->create( $row );
+		if ( is_wp_error( $result ) ) {
+			$field                      = 'wakalang_prefix_exists' === $result->get_error_code() ? 'url_prefix' : 'code';
+			$this->add_errors[ $field ] = $result->get_error_message();
+			return $result->get_error_code();
+		}
+		return '';
+	}
 
-		$prefix = isset( $_POST['url_prefix'] ) ? LanguageValidator::sanitize_prefix( wp_unslash( $_POST['url_prefix'] ) ) : '';
+	/** Read only nonce-verified POST input; never persist drafts across requests.
+	 *
+	 * @return void
+	 */
+	private function read_add_values() {
+		foreach ( array( 'code', 'locale', 'name', 'native_name', 'url_prefix', 'text_direction', 'wakalang_preset' ) as $field ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in handle_actions().
+			$this->add_values[ $field ] = isset( $_POST[ $field ] ) && is_string( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
+		}
+	}
 
-		$result = $this->repository->create(
-			array(
-				'code'           => $code,
-				'locale'         => isset( $_POST['locale'] ) ? sanitize_text_field( wp_unslash( $_POST['locale'] ) ) : '',
-				'name'           => isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '',
-				'native_name'    => isset( $_POST['native_name'] ) ? sanitize_text_field( wp_unslash( $_POST['native_name'] ) ) : '',
-				'url_prefix'     => '' !== $prefix ? $prefix : $code,
-				'enabled'        => true,
-				'text_direction' => isset( $_POST['text_direction'] ) ? LanguageValidator::sanitize_text_direction( wp_unslash( $_POST['text_direction'] ) ) : '',
-			)
-		);
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
+	/** Fill blank fields from the existing local preset catalog.
+	 *
+	 * @return void
+	 */
+	private function fill_preset() {
+		foreach ( LanguagePresets::all() as $preset ) {
+			if ( $preset['code'] !== $this->add_value( 'wakalang_preset' ) ) {
+				continue;
+			}
+			$preset['url_prefix'] = $preset['code'];
+			foreach ( $preset as $field => $value ) {
+				if ( '' === $this->add_value( $field ) ) {
+					$this->add_values[ $field ] = $value;
+				}
+			}
+			break;
+		}
+	}
 
-		return is_wp_error( $result ) ? $result->get_error_code() : '';
+	/** Read a request-local add value.
+	 *
+	 * @param string $field Field name.
+	 * @return string
+	 */
+	private function add_value( $field ) {
+		return isset( $this->add_values[ $field ] ) ? $this->add_values[ $field ] : '';
 	}
 
 	/**
@@ -517,10 +729,12 @@ class LanguagesPage {
 	 */
 	private function error_message( $code ) {
 		$messages = array(
-			'wakalang_language_exists'        => __( 'A language with this code already exists.', 'wakalang' ),
-			'wakalang_prefix_exists'          => __( 'A language with this URL prefix already exists.', 'wakalang' ),
-			'wakalang_language_not_found'     => __( 'The selected language could not be updated because it no longer exists.', 'wakalang' ),
-			'wakalang_cannot_disable_default' => __( 'The default language cannot be disabled.', 'wakalang' ),
+			'wakalang_cannot_remove_default'   => __( 'The default language cannot be removed.', 'wakalang' ),
+			'wakalang_language_impact_changed' => __( 'Language settings changed while you were reviewing. Review the impact again before continuing.', 'wakalang' ),
+			'wakalang_language_exists'         => __( 'A language with this code already exists.', 'wakalang' ),
+			'wakalang_prefix_exists'           => __( 'A language with this URL prefix already exists.', 'wakalang' ),
+			'wakalang_language_not_found'      => __( 'The selected language could not be updated because it no longer exists.', 'wakalang' ),
+			'wakalang_cannot_disable_default'  => __( 'The default language cannot be disabled.', 'wakalang' ),
 		);
 
 		return isset( $messages[ $code ] ) ? $messages[ $code ] : '';

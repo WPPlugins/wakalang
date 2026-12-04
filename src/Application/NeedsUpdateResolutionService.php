@@ -12,16 +12,14 @@ use WakaLang\Translation\TranslationRepository;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The "Mark as current" action ({@see \WakaLang\Translation\TranslationFreshnessTracker})
- * only ever clears one post at a time from the editor meta box; resolving N stale
- * translations otherwise costs N editor visits (issue #439). This is the shared
- * bulk-resolve implementation for a caller-supplied selection — the Tools
- * coverage drill-down (#439) today — mirroring {@see DefaultLanguageAssignmentService::assign_ids()}'s
- * shape: sanitize/dedupe the ids, batch-fetch existing links once, then act.
+ * Resolves explicitly selected stale translations without changing their body.
  *
- * Capability and post-type-in-scope checks are the caller's admin-boundary
- * concern, the same split {@see DefaultLanguageAssignmentService::assign_ids()}
- * documents.
+ * The Tools coverage confirmation uses confirmation_for() to inspect accessible
+ * source state and resolve_confirmed() to validate a signed snapshot before an
+ * atomic source-guarded write. Revision/diff work remains in the shared locator.
+ *
+ * resolve_ids() retains the original direct bulk contract for callers that own
+ * their capability and scope boundary, mirroring DefaultLanguageAssignmentService.
  */
 class NeedsUpdateResolutionService {
 
@@ -39,6 +37,66 @@ class NeedsUpdateResolutionService {
 	 */
 	public function __construct( TranslationRepository $translations ) {
 		$this->translations = $translations;
+	}
+
+	/**
+	 * Inspect an editable stale translation without exposing inaccessible sources.
+	 *
+	 * @param int    $post_id Translation post id.
+	 * @param string $language Selected report language.
+	 * @param bool   $include_diff Whether display-only comparison data is needed.
+	 * @return array<string,mixed>|null Confirmation data, or null outside scope.
+	 */
+	public function confirmation_for( $post_id, $language, $include_diff = true ) {
+		$link       = $this->translations->find_for_object( 'post', $post_id );
+		$post       = get_post( $post_id );
+		$languages  = new \WakaLang\Language\LanguageRepository( new \WakaLang\Infrastructure\Options() );
+		$reportable = false;
+		foreach ( $languages->enabled() as $enabled ) {
+			if ( $enabled->code() === $language && $language !== $languages->default_code() ) {
+				$reportable = true;
+			}
+		}
+		if ( ! $reportable || null === $link || ! $link->needs_update() || $link->language_code() !== $language || ! $post || ! in_array( $post->post_type, get_post_types( array( 'public' => true ), 'names' ), true ) || 'attachment' === $post->post_type || 'publish' !== $post->post_status || ! current_user_can( 'edit_post', $post_id ) ) {
+			return null;
+		}
+		$locator   = new \WakaLang\Translation\SourceChangeDiffLocator( $this->translations, $languages->default_code() );
+		$source_id = $locator->source_id_for_link( $link );
+		$source    = $source_id ? get_post( $source_id ) : null;
+		if ( $source_id && ! current_user_can( 'edit_post', $source_id ) ) {
+			return null;
+		}
+		$state = array( $link->to_row(), $link->id(), $post->post_type, $post->post_title, $source_id, $source ? $source->post_title : null, $source ? $source->post_content : null, $source ? $source->post_modified_gmt : null );
+		$diff  = $include_diff ? $locator->for_link( $link ) : null;
+		return array(
+			'link'             => $link,
+			'source'           => $source,
+			'source_language'  => $languages->default_code(),
+			'target_type'      => $post->post_type,
+			'diff_empty'       => null !== $diff && empty( $diff['title'] ) && empty( $diff['content'] ),
+			'id'               => (int) $post_id,
+			'title'            => (string) $post->post_title,
+			'language'         => $language,
+			'fingerprint'      => hash( 'sha256', (string) wp_json_encode( $state ) ),
+			'diff_available'   => null !== $diff,
+			'source_available' => (bool) $source,
+		);
+	}
+
+	/**
+	 * Apply only a still-current, user/session-bound confirmation.
+	 *
+	 * @param int    $post_id Translation id.
+	 * @param string $language Report language.
+	 * @param string $token Confirmation nonce.
+	 * @return string Resolved, skipped or failed.
+	 */
+	public function resolve_confirmed( $post_id, $language, $token ) {
+		$row = $this->confirmation_for( $post_id, $language, false );
+		if ( null === $row || ! wp_verify_nonce( $token, 'wakalang_resolve_' . $post_id . '_' . $row['fingerprint'] ) ) {
+			return 'skipped';
+		}
+		return $this->translations->clear_confirmed_needs_update( $row['link'], $row['source'], $row['source_language'], $row['target_type'] );
 	}
 
 	/**

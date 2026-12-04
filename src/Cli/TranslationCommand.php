@@ -283,7 +283,7 @@ class TranslationCommand {
 			array(
 				'found'     => null !== $resolved_id,
 				'object_id' => null === $resolved_id ? 0 : (int) $resolved_id,
-				'url'       => (string) $this->resolver->resolve_permalink( $object_type, $object_id, $target ),
+				'url'       => (string) $this->resolver->resolve_permalink( $object_type, $object_id, $target, false ),
 			)
 		);
 	}

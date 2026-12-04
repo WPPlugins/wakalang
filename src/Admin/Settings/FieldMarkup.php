@@ -110,6 +110,23 @@ class FieldMarkup {
 	 *
 	 * @return void
 	 */
+	public function render_missing_translation_mode_field() {
+		$this->render_select_field(
+			'missing_translation_mode',
+			array(
+				'not_found'   => __( 'Keep the existing 404 behavior', 'wakalang' ),
+				'show_source' => __( 'Show the public source with a translation notice (noindex)', 'wakalang' ),
+			),
+			'not_found'
+		);
+		echo '<p class="description">' . esc_html__( 'Only exact source paths under another language prefix qualify. Link fallback settings are separate. Purge page caches after changing this setting or publishing a translation.', 'wakalang' ) . '</p>';
+	}
+
+	/**
+	 * Render the link fallback select.
+	 *
+	 * @return void
+	 */
 	public function render_fallback_field() {
 		$this->render_select_field(
 			'fallback_mode',
@@ -154,8 +171,9 @@ class FieldMarkup {
 				'post_end'   => __( 'Post content end', 'wakalang' ),
 			),
 			'manual',
-			__( 'Choose where WakaLang should output the switcher automatically. Manual keeps the shortcode, block, and template function only; post start/end place the switcher before or after the post content.', 'wakalang' )
+			__( 'Choose a placement, save changes, then check the public pages below.', 'wakalang' )
 		);
+		( new SwitcherPlacementGuide( $this->options ) )->render();
 	}
 
 	/**

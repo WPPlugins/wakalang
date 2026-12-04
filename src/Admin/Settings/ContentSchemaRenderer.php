@@ -9,6 +9,7 @@ namespace WakaLang\Admin\Settings;
 
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Schema\ContentSchemaProvider;
+use WakaLang\Schema\ContentSchemaRegistry;
 use WakaLang\Schema\FieldRule;
 use WakaLang\Schema\SchemaValidator;
 use WakaLang\Schema\UiSchemaOption;
@@ -41,6 +42,13 @@ class ContentSchemaRenderer {
 	 * @var ContentSchemaProvider
 	 */
 	private $schema;
+
+	/**
+	 * Read-only choice previews, built once per render.
+	 *
+	 * @var array<string,\WakaLang\Schema\ContentSchema>
+	 */
+	private $previews = array();
 
 	/**
 	 * Upper bound on the meta keys rendered per post type.
@@ -96,7 +104,8 @@ class ContentSchemaRenderer {
 	 * @return void
 	 */
 	public function render_definitions_field() {
-		$stored    = UiSchemaOption::read();
+		$stored = UiSchemaOption::read();
+		$this->prepare_previews( $stored );
 		$ui_meta   = isset( $stored[ FieldRule::KIND_META ] ) ? $stored[ FieldRule::KIND_META ] : array();
 		$ui_blocks = isset( $stored[ FieldRule::KIND_BLOCK ] ) ? $stored[ FieldRule::KIND_BLOCK ] : array();
 
@@ -147,7 +156,7 @@ class ContentSchemaRenderer {
 			<thead>
 				<tr>
 					<th scope="col"><?php esc_html_e( 'Meta key', 'wakalang' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'When creating a translation draft', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Chosen declaration (translation draft)', 'wakalang' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -178,11 +187,11 @@ class ContentSchemaRenderer {
 		$origin    = $this->resolved_origin( FieldRule::KIND_META, $key );
 
 		if ( $sensitive ) {
-			$this->render_locked_ignore_row( $key, $origin );
+			$this->render_locked_ignore_row( $key, 'sensitive-guard' );
 			return;
 		}
 
-		// Effective action in the UI: an explicit UI declaration, else the
+		// Chosen action in the UI: an explicit UI declaration, else the
 		// resolved action (which is `ignore` for anything undeclared).
 		$effective = '' !== $declared
 			? $declared
@@ -196,8 +205,88 @@ class ContentSchemaRenderer {
 			</td>
 			<td>
 				<?php $this->render_action_select( sprintf( '%s[%s][%s]', UiSchemaOption::OPTION, FieldRule::KIND_META, $name_key ), $effective, false ); ?>
+				<?php if ( '' === $declared ) : ?>
+					<p><?php esc_html_e( 'No saved UI declaration. The selection starts with the current rule.', 'wakalang' ); ?></p>
+				<?php endif; ?>
+				<?php $this->render_effective_rule( FieldRule::KIND_META, $key ); ?>
 			</td>
 		</tr>
+		<?php
+	}
+
+	/**
+	 * Compute all displayed choices through the existing resolver in three builds.
+	 *
+	 * Rules resolve independently per identifier; changing all displayed identifiers
+	 * together yields the same per-row result without repeated config-file reads.
+	 *
+	 * @param array<string,mixed> $stored Stored declarations.
+	 * @return void
+	 */
+	private function prepare_previews( array $stored ) {
+		if ( ! ( $this->schema instanceof ContentSchemaRegistry ) ) {
+			return;
+		}
+		$keys = $this->detected_key_index();
+		foreach ( array_keys( $stored[ FieldRule::KIND_META ] ?? array() ) as $key ) {
+			$keys[ $key ] = true;
+		}
+		$blocks = $this->detected_block_rows();
+		foreach ( $stored[ FieldRule::KIND_BLOCK ] ?? array() as $block => $attributes ) {
+			foreach ( $attributes as $attribute => $action ) {
+				$blocks[ $block . '::' . $attribute ] = array( $block, $attribute );
+			}
+		}
+		foreach ( array_keys( $this->action_choices() ) as $choice ) {
+			$ui = $stored;
+			foreach ( array_keys( $keys ) as $key ) {
+				$ui[ FieldRule::KIND_META ][ $key ] = $choice;
+			}
+			foreach ( $blocks as $pair ) {
+				$ui[ FieldRule::KIND_BLOCK ][ $pair[0] ][ $pair[1] ] = $choice;
+			}
+			$this->previews[ $choice ] = $this->schema->build( $ui );
+		}
+	}
+
+	/**
+	 * Show the live rule and read-only outcomes using the runtime resolver.
+	 *
+	 * @param string      $kind Kind of declaration.
+	 * @param string      $key Key or block name.
+	 * @param string|null $attribute Block attribute.
+	 * @return void
+	 */
+	private function render_effective_rule( $kind, $key, $attribute = null ) {
+		$choices = $this->action_choices();
+		$action  = $this->resolved_action( $kind, $key, $attribute );
+		$origin  = $this->resolved_origin( $kind, $key, $attribute );
+		?>
+		<p><strong><?php esc_html_e( 'Current effective rule:', 'wakalang' ); ?></strong>
+			<?php echo esc_html( $choices[ $action ] ); ?>
+			<?php echo esc_html( '' !== $origin ? '(' . $origin . ')' : __( '(default)', 'wakalang' ) ); ?>
+		</p>
+		<?php
+		if ( ! ( $this->schema instanceof ContentSchemaRegistry ) ) {
+			return;
+		}
+		?>
+		<details><summary><?php esc_html_e( 'Before saving: effective rule for each choice', 'wakalang' ); ?></summary>
+		<p><?php esc_html_e( 'The most restrictive declaration wins. These outcomes do not save your changes.', 'wakalang' ); ?></p>
+		<ul>
+		<?php
+		foreach ( $choices as $choice => $label ) {
+			$preview = $this->previews[ $choice ];
+			$result  = FieldRule::KIND_META === $kind ? $preview->meta_action( $key ) : $preview->block_attribute_action( $key, (string) $attribute );
+			$view    = $preview->to_array();
+			$id      = FieldRule::KIND_META === $kind ? $key : $key . '::' . $attribute;
+			$source  = isset( $view[ $kind ][ $id ]['origin'] ) ? $view[ $kind ][ $id ]['origin'] : '';
+			?>
+			<li><?php echo esc_html( $label . ' → ' . $choices[ $result ] . ' (' . $source . ')' ); ?></li>
+			<?php
+		}
+		?>
+		</ul></details>
 		<?php
 	}
 
@@ -240,6 +329,10 @@ class ContentSchemaRenderer {
 			return;
 		}
 
+		if ( 'ui' === $origin ) {
+			return;
+		}
+
 		if ( '' !== $origin && self::ORIGIN_BUILT_IN !== $origin ) {
 			?>
 			<span class="wakalang-schema-origin">
@@ -270,7 +363,7 @@ class ContentSchemaRenderer {
 			<thead>
 				<tr>
 					<th scope="col"><?php esc_html_e( 'Meta key', 'wakalang' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'When creating a translation draft', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Chosen declaration (translation draft)', 'wakalang' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -339,6 +432,7 @@ class ContentSchemaRenderer {
 						</td>
 						<td>
 							<?php $this->render_action_select( sprintf( '%s[%s][%s][%s]', UiSchemaOption::OPTION, FieldRule::KIND_BLOCK, $block, $attribute ), $effective, false ); ?>
+							<?php $this->render_effective_rule( FieldRule::KIND_BLOCK, $block, $attribute ); ?>
 						</td>
 					</tr>
 					<?php
@@ -361,7 +455,7 @@ class ContentSchemaRenderer {
 			<thead>
 				<tr>
 					<th scope="col"><?php esc_html_e( 'Block name :: attribute', 'wakalang' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'When creating a translation draft', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Chosen declaration (translation draft)', 'wakalang' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -436,7 +530,7 @@ class ContentSchemaRenderer {
 			<thead>
 				<tr>
 					<th scope="col"><?php esc_html_e( 'Meta key', 'wakalang' ); ?></th>
-					<th scope="col"><?php esc_html_e( 'When creating a translation draft', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Chosen declaration (translation draft)', 'wakalang' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -633,7 +727,7 @@ class ContentSchemaRenderer {
 			$rule = isset( $view[ FieldRule::KIND_BLOCK ][ (string) $key_a . '::' . (string) $key_b ] ) ? $view[ FieldRule::KIND_BLOCK ][ (string) $key_a . '::' . (string) $key_b ] : null;
 		}
 
-		if ( null === $rule || FieldRule::ACTION_IGNORE === $rule['action'] ) {
+		if ( null === $rule ) {
 			return '';
 		}
 

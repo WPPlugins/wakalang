@@ -12,16 +12,14 @@ use WakaLang\Translation\CoverageReport;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Renders the untranslated-content coverage report on the Tools screen
- * (PRODUCT_SPEC §9.6 / §2.2). Split out of {@see ToolsPage}: this is a
- * self-contained, GET-driven view over {@see CoverageReport}. It never handles a
- * POST itself — the "Mark selected as current" bulk-resolve form in
- * {@see render_stale_detail()} (#439) still posts to {@see ToolsPage::handle_actions()}'s
- * single dispatch, built from {@see ToolsPage::render_form_action_fields()} and
- * {@see ToolsPage::COVERAGE_TAB} rather than re-deriving the nonce/action/tab
- * wiring here — so extracting this panel still shrinks the Tools screen without
- * touching its action dispatch. The drill-down URL keeps using
- * {@see ToolsPage::PAGE_SLUG} so the screen address is unchanged.
+ * Renders the translation coverage report and confirms stale selections.
+ *
+ * GET requests read the bounded report. ToolsPage owns the shared capability
+ * and admin nonce boundary, then dispatches preview/apply POSTs to handle().
+ * Preview binds the visible page and source state to user/session nonces;
+ * application delegates permission/state checks and guarded writes to
+ * NeedsUpdateResolutionService. The shared action fields and COVERAGE_TAB keep
+ * the Tools screen's form and redirect contracts in one place.
  *
  * ## Role split with the Translation Hub (issue #284)
  * This panel stays the quick, cheap-to-load "how many are left" summary (one
@@ -40,11 +38,28 @@ class ToolsCoveragePanel {
 	private $coverage;
 
 	/**
+	 * Confirmation and resolution service.
+	 *
+	 * @var \WakaLang\Application\NeedsUpdateResolutionService|null
+	 */
+	private $resolver;
+
+	/**
+	 * Selected confirmation rows for this request.
+	 *
+	 * @var array<int,array<string,mixed>>|null
+	 */
+	private $confirmation;
+
+
+	/**
 	 * Constructor.
 	 *
-	 * @param CoverageReport $coverage Untranslated-content coverage report.
+	 * @param CoverageReport                                          $coverage Untranslated-content coverage report.
+	 * @param \WakaLang\Application\NeedsUpdateResolutionService|null $resolver Confirmation service.
 	 */
-	public function __construct( CoverageReport $coverage ) {
+	public function __construct( CoverageReport $coverage, ?\WakaLang\Application\NeedsUpdateResolutionService $resolver = null ) {
+		$this->resolver = $resolver;
 		$this->coverage = $coverage;
 	}
 
@@ -59,6 +74,10 @@ class ToolsCoveragePanel {
 	 * @return void
 	 */
 	public function render() {
+		if ( null !== $this->confirmation ) {
+			$this->render_confirmation();
+			return;
+		}
 		$summary = $this->coverage->summary();
 
 		?>
@@ -214,18 +233,138 @@ class ToolsCoveragePanel {
 		endif;
 		?>
 		<form method="post">
-			<?php ToolsPage::render_form_action_fields( 'resolve_needs_update' ); ?>
+			<?php ToolsPage::render_form_action_fields( 'preview_needs_update' ); ?>
 			<input type="hidden" name="wakalang_coverage_stale" value="<?php echo esc_attr( $code ); ?>" />
 			<input type="hidden" name="tab" value="<?php echo esc_attr( ToolsPage::COVERAGE_TAB ); ?>" />
+			<input type="hidden" name="coverage_stale_paged" value="<?php echo esc_attr( (string) $current ); ?>" />
+			<input type="hidden" name="wakalang_coverage_scope" value="<?php echo esc_attr( wp_create_nonce( $this->scope_action( $code, $current, $rows ) ) ); ?>" />
 			<ul class="ul-disc">
 				<?php foreach ( $rows as $row ) : ?>
 					<?php $this->render_post_row( $row, true ); ?>
 				<?php endforeach; ?>
 			</ul>
-			<?php submit_button( __( 'Mark selected as current', 'wakalang' ), 'secondary', 'submit', false ); ?>
+			<?php submit_button( __( 'Review selected translations', 'wakalang' ), 'secondary', 'submit', false ); ?>
 		</form>
 		<?php
 		$this->render_pagination( $code, $current, $pages, true );
+	}
+
+	/**
+	 * Handle the nonce-checked Tools dispatch for preview or application.
+	 *
+	 * @param bool $apply Whether to apply a confirmed selection.
+	 * @return void
+	 */
+	public function handle( $apply ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- ToolsPage verifies its shared admin nonce before dispatch; scope and state nonces are checked below.
+		$language           = isset( $_POST['wakalang_coverage_stale'] ) ? sanitize_key( wp_unslash( $_POST['wakalang_coverage_stale'] ) ) : '';
+		$page               = isset( $_POST['coverage_stale_paged'] ) ? max( 1, absint( $_POST['coverage_stale_paged'] ) ) : 1;
+		$ids                = isset( $_POST['wakalang_resolve_ids'] ) && is_array( $_POST['wakalang_resolve_ids'] ) ? array_values( array_unique( array_map( 'absint', array_filter( wp_unslash( $_POST['wakalang_resolve_ids'] ), 'is_scalar' ) ) ) ) : array();
+		$ids                = array_slice( $ids, 0, CoverageReport::PER_PAGE );
+		$counts             = array(
+			'resolved' => 0,
+			'skipped'  => 0,
+			'failed'   => 0,
+		);
+		$this->confirmation = array();
+		if ( null === $this->resolver ) {
+			return;
+		}
+		if ( ! $apply ) {
+			$rows  = $this->coverage->list_needs_update_for( $language, CoverageReport::PER_PAGE, ( $page - 1 ) * CoverageReport::PER_PAGE );
+			$scope = isset( $_POST['wakalang_coverage_scope'] ) ? sanitize_text_field( wp_unslash( $_POST['wakalang_coverage_scope'] ) ) : '';
+			if ( ! wp_verify_nonce( $scope, $this->scope_action( $language, $page, $rows ) ) ) {
+				return;
+			}
+			$ids = array_intersect( $ids, array_column( $rows, 'ID' ) );
+		}
+		foreach ( $ids as $id ) {
+			if ( $apply ) {
+				$token = isset( $_POST['wakalang_confirmed'][ $id ] ) && is_string( $_POST['wakalang_confirmed'][ $id ] ) ? sanitize_text_field( wp_unslash( $_POST['wakalang_confirmed'][ $id ] ) ) : '';
+				++$counts[ $this->resolver->resolve_confirmed( $id, $language, $token ) ];
+			} else {
+				$row = $this->resolver->confirmation_for( $id, $language );
+				if ( null !== $row ) {
+					$this->confirmation[] = $row;
+				}
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		if ( $apply ) {
+			ToolsPage::redirect_with_args(
+				array_merge(
+					$counts,
+					array(
+						'wakalang_tools'          => 'needs_update_resolved',
+						'wakalang_coverage_stale' => $language,
+					)
+				),
+				ToolsPage::COVERAGE_TAB
+			);
+		}
+	}
+
+	/**
+	 * Bind a selection to the rendered report page.
+	 *
+	 * @param string                $language Report language.
+	 * @param int                   $page Page number.
+	 * @param array<string,mixed>[] $rows Visible report rows.
+	 * @return string
+	 */
+	private function scope_action( $language, $page, array $rows ) {
+		return 'wakalang_coverage_' . $language . '_' . $page . '_' . implode( ',', array_column( $rows, 'ID' ) );
+	}
+
+	/**
+	 * Render a read-only preview and explicit confirmation form.
+	 *
+	 * @return void
+	 */
+	private function render_confirmation() {
+		$confirmation = $this->confirmation;
+		if ( null === $confirmation ) {
+			return;
+		}
+		echo '<h2>' . esc_html__( 'Confirm translations as current', 'wakalang' ) . '</h2>';
+		printf( '<p>%s</p>', esc_html( sprintf( /* translators: %d: selected translation count. */ __( 'Selected translations: %d', 'wakalang' ), count( $confirmation ) ) ) );
+		echo '<p>' . esc_html__( 'Review the source changes before continuing. Translation content will not change.', 'wakalang' ) . '</p>';
+		if ( empty( $confirmation ) ) {
+			echo '<p>' . esc_html__( 'No eligible translations selected. Return to coverage and select the current page again.', 'wakalang' ) . '</p>';
+		} else {
+			echo '<form method="post">';
+			ToolsPage::render_form_action_fields( 'resolve_needs_update' );
+			echo '<input type="hidden" name="tab" value="coverage" />';
+			echo '<input type="hidden" name="wakalang_coverage_stale" value="' . esc_attr( $confirmation[0]['language'] ) . '" />';
+			echo '<ul class="ul-disc">';
+			foreach ( $confirmation as $row ) {
+				echo '<li>' . esc_html( '' !== $row['title'] ? $row['title'] : __( '(no title)', 'wakalang' ) ) . ' (' . esc_html( $row['language'] ) . ') ';
+				$edit = get_edit_post_link( $row['id'], 'raw' );
+				if ( null !== $edit ) {
+					echo '<a target="_blank" rel="noopener" href="' . esc_url( $edit ) . '">' . esc_html__( 'Review source changes in editor (opens in a new tab)', 'wakalang' ) . '</a>';
+				}
+				if ( $row['diff_empty'] ) {
+					echo '<p class="description">' . esc_html__( 'No source differences remain in the available revision comparison.', 'wakalang' ) . '</p>';
+				}
+				if ( ! $row['diff_available'] ) {
+					echo '<p class="description">' . esc_html( $row['source_available'] ? __( 'Source comparison unavailable: the baseline revision is missing or revisions are disabled.', 'wakalang' ) : __( 'Source comparison unavailable: the source post or source relationship is missing.', 'wakalang' ) ) . '</p>';
+				}
+				echo '<input type="hidden" name="wakalang_resolve_ids[]" value="' . esc_attr( (string) $row['id'] ) . '" />';
+				echo '<input type="hidden" name="wakalang_confirmed[' . esc_attr( (string) $row['id'] ) . ']" value="' . esc_attr( wp_create_nonce( 'wakalang_resolve_' . $row['id'] . '_' . $row['fingerprint'] ) ) . '" /></li>';
+			}
+			echo '</ul>';
+			submit_button( __( 'Confirm and mark as current', 'wakalang' ), 'primary', 'submit', false );
+			echo '</form>';
+		}
+		echo '<p><a href="' . esc_url(
+			add_query_arg(
+				array(
+					'page' => ToolsPage::PAGE_SLUG,
+					'tab'  => ToolsPage::COVERAGE_TAB,
+				),
+				admin_url( 'admin.php' )
+			)
+		) . '">' . esc_html__( 'Return to coverage', 'wakalang' ) . '</a></p>';
 	}
 
 	/**

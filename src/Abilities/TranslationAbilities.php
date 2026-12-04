@@ -490,7 +490,7 @@ class TranslationAbilities {
 				$target      = isset( $input['target_language'] ) ? sanitize_key( (string) $input['target_language'] ) : '';
 
 				$resolved_id = $resolver->resolve_object_id( $object_type, $object_id, $target );
-				$url         = $resolver->resolve_permalink( $object_type, $object_id, $target );
+				$url         = $resolver->resolve_permalink( $object_type, $object_id, $target, false );
 
 				return array(
 					'found'     => null !== $resolved_id,

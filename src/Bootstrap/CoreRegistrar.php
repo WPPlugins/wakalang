@@ -18,9 +18,13 @@ use WakaLang\Frontend\StringTranslationFilter;
 use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatableTaxonomies;
 use WakaLang\Integrations\MarkdownRendererIntegration;
 use WakaLang\Rest\LanguagesController;
+use WakaLang\Rest\PostLinkLanguageFilter;
+use WakaLang\Rest\PostSeoMetaField;
 use WakaLang\Rest\PostTranslationsField;
+use WakaLang\Rest\TermTranslationsField;
 use WakaLang\Rest\QueryLoopLanguageScopeRestFilter;
 use WakaLang\Translation\PostDeletionHandler;
 use WakaLang\Translation\PostTermSync;
@@ -126,7 +130,10 @@ class CoreRegistrar {
 		// directly (not on `init`) so the option filters are in place before any
 		// early `get_bloginfo()` call; resolution is by URL prefix, independent of
 		// the locale switch above.
-		( new StringTranslationFilter( $c->repository(), $c->parser(), $c->string_translations() ) )->register();
+		$site_strings = new StringTranslationFilter( $c->repository(), $c->parser(), $c->string_translations() );
+		$site_strings->register();
+		( new \WakaLang\Blocks\SiteStringBinding( $c->repository(), $site_strings ) )->register();
+		( new \WakaLang\Blocks\LanguageBinding( $c->repository(), $c->parser() ) )->register();
 
 		// Finalise the current-language context once the request is parsed.
 		add_action( 'wp', array( $c->context(), 'boot' ) );
@@ -135,7 +142,7 @@ class CoreRegistrar {
 		// target (object-id based) rather than a naive prefix swap. Internal links
 		// with no translation defer to the configured fallback policy.
 		( new RequestGraphPrimer( $c->translation_resolver() ) )->register();
-		( new TranslationUrlFilter( $c->translation_resolver(), $c->options(), $c->repository(), $c->builder() ) )->register();
+		( new TranslationUrlFilter( $c->translation_resolver(), $c->options(), $c->repository(), $c->builder(), $c->post_language_scope() ) )->register();
 
 		// Root-language negotiation and explicit switch cookie persistence.
 		add_action( 'init', array( $c->redirect_controller(), 'register' ) );
@@ -151,6 +158,7 @@ class CoreRegistrar {
 		// the block editor needs the block type on admin screens and the render
 		// callback serves the front end.
 		add_action( 'init', array( new \WakaLang\Blocks\LanguageSwitcherBlock( $c->switcher() ), 'register' ) );
+		( new \WakaLang\Blocks\TranslationUrlBinding( $c->repository(), $c->translation_resolver(), $c->fallback_resolver(), $c->builder(), $c->translatable_post_types() ) )->register();
 
 		// Markdown Renderer for GitHub cooperation. Registered on init:0 (not the
 		// default priority used above) so its filters are in place before GFMR
@@ -160,7 +168,7 @@ class CoreRegistrar {
 		add_action(
 			'init',
 			array(
-				new MarkdownRendererIntegration( $c->repository(), $c->options(), $c->builder(), $c->resolver(), $c->context() ),
+				new MarkdownRendererIntegration( $c->repository(), $c->options(), $c->builder(), $c->resolver(), $c->context(), $c->translations() ),
 				'register',
 			),
 			0
@@ -180,6 +188,17 @@ class CoreRegistrar {
 		// `wakalang_translate_post_url` filter (TranslationResolver + URL-prefix
 		// SSOT), never a fabricated fallback.
 		( new PostTranslationsField( $c->translations(), $c->repository(), $c->translatable_post_types() ) )->register();
+
+		// The same read-only graph on the core term REST responses (Issue #740),
+		// built through `wakalang_translate_term_url`.
+		( new TermTranslationsField( $c->translations(), $c->repository(), new TranslatableTaxonomies() ) )->register();
+
+		// WakaLang's own SEO title / meta description, read-only (Issue #740).
+		( new PostSeoMetaField( $c->translatable_post_types() ) )->register();
+
+		// The REST `link` / `permalink_template` follow the post's own language, not the
+		// (always default-language) request URL (Issue #921).
+		( new PostLinkLanguageFilter( $c->translatable_post_types(), $c->translations(), $c->builder() ) )->register();
 
 		// The block editor's Query Loop preview is a REST request
 		// (query_loop_block_query_vars does not reach the block editor), so the

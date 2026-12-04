@@ -57,13 +57,16 @@ class CutoverCommand {
 	 * ## OPTIONS
 	 *
 	 * <source>
-	 * : The plugin to cut over from. Accepts `polylang` or `wpml`.
+	 * : The plugin to cut over from. Accepts `polylang`, `wpml`, or `bogo`.
 	 *
 	 * [--execute]
 	 * : Perform the cutover. Without this flag the command only previews it.
 	 *
 	 * [--no-languages]
-	 * : Do not register the source plugin's languages (import relationships only).
+	 * : Do not register the source plugin's languages (import relationships only). Links to languages that are not already registered are reported as `unknown_language` and skipped.
+	 *
+	 * [--languages]
+	 * : Register the source plugin's languages (default). WP-CLI reads `--no-languages` as `--languages=false`, so this flag has to be declared for the negation to be accepted.
 	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run.
@@ -151,6 +154,8 @@ class CutoverCommand {
 			'links_already_linked'        => (int) $result['links']['already_linked'],
 			'links_unknown_language'      => (int) $result['links']['unknown_language'],
 			'links_unsupported'           => (int) $result['links']['unsupported'],
+			'links_skipped'               => (int) $result['links']['skipped'],
+			'links_conflicts'             => (int) $result['links']['conflicts'],
 			'links_failed'                => (int) $result['links']['failed'],
 			'links_remaining'             => (int) $result['links']['remaining'],
 			'url_diffs_changed'           => (int) $result['url_diffs_changed'],

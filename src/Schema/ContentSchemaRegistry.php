@@ -58,9 +58,10 @@ class ContentSchemaRegistry implements ContentSchemaProvider {
 	/**
 	 * Gather, validate and resolve every source into a fresh schema.
 	 *
+	 * @param array<string,mixed>|null $ui Replacement UI declarations for read-only preview.
 	 * @return ContentSchema
 	 */
-	public function build() {
+	public function build( ?array $ui = null ) {
 		$warnings = array();
 
 		$rules = ContentSchema::built_in_rules();
@@ -69,7 +70,7 @@ class ContentSchemaRegistry implements ContentSchemaProvider {
 		// The Settings UI source (issue #717) is deliberately merged last: it sits
 		// below the filter and wpml-config.xml in priority, and conflicts still
 		// resolve to the most restrictive action regardless of source order.
-		$rules = array_merge( $rules, $this->normalize( $this->stored_schema_raw(), 'ui', $warnings ) );
+		$rules = array_merge( $rules, $this->normalize( null !== $ui ? $ui : $this->stored_schema_raw(), 'ui', $warnings ) );
 
 		$resolved = $this->resolve( $rules, $warnings );
 		$resolved = $this->guard_sensitive( $resolved, $warnings );

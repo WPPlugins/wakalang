@@ -49,7 +49,7 @@ class MigrationSourceResolver {
 	 */
 	public static function opts_from_args( array $assoc_args ) {
 		$opts = array(
-			'import_languages' => ! isset( $assoc_args['no-languages'] ),
+			'import_languages' => ! self::languages_disabled( $assoc_args ),
 		);
 
 		if ( isset( $assoc_args['limit'] ) ) {
@@ -57,5 +57,23 @@ class MigrationSourceResolver {
 		}
 
 		return $opts;
+	}
+
+	/**
+	 * Whether `--no-languages` was passed.
+	 *
+	 * WP-CLI rewrites `--no-languages` to `languages => false` before the command
+	 * runs; the literal `no-languages` key is kept for direct callers.
+	 *
+	 * @param array<string,mixed> $assoc_args WP-CLI associative args.
+	 * @return bool
+	 */
+	private static function languages_disabled( array $assoc_args ) {
+		if ( isset( $assoc_args['no-languages'] ) ) {
+			return true;
+		}
+
+		return array_key_exists( 'languages', $assoc_args )
+			&& ( false === $assoc_args['languages'] || 'false' === $assoc_args['languages'] );
 	}
 }

@@ -20,6 +20,21 @@
 		return;
 	}
 
+	const placement = form.querySelector(
+		'select[name="wakalang_settings[switcher_location]"]'
+	);
+	if ( placement ) {
+		const guidance = form.querySelectorAll( '[data-wakalang-placement]' );
+		const updatePlacement = function () {
+			guidance.forEach( function ( item ) {
+				item.hidden =
+					item.dataset.wakalangPlacement !== placement.value;
+			} );
+		};
+		placement.addEventListener( 'change', updatePlacement );
+		updatePlacement();
+	}
+
 	let dirty = false;
 	let submitting = false;
 

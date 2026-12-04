@@ -232,8 +232,8 @@ class PostTranslationMetaBox {
 
 		printf( '<input type="hidden" name="wakalang_group_id" value="%s" />', esc_attr( $group_id ) );
 
-		if ( '' !== $group_id ) {
-			if ( $link && $link->needs_update() ) {
+		if ( null !== $link && '' !== $group_id ) {
+			if ( $link->needs_update() ) {
 				$this->render_needs_update_notice( $post_id, $link );
 			}
 			$this->render_structure_mismatch_notice( $post_id );

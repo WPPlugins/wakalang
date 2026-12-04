@@ -184,13 +184,13 @@ function SourcePanel( { source, onCopy, onHeadings, busy } ) {
 		diff && hasChangedSegments( diff.content )
 			? diff.content.filter(
 					( segment ) => segment && 'unchanged' !== segment.status
-			  )
+				)
 			: [];
 	const changedTitle =
 		diff && hasChangedSegments( diff.title )
 			? diff.title.filter(
 					( segment ) => segment && 'unchanged' !== segment.status
-			  )
+				)
 			: [];
 	const headings = blocks.reduce( ( result, block ) => {
 		if ( ! block || ! block.serialized ) {

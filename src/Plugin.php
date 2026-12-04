@@ -190,6 +190,7 @@ class Plugin {
 		$features['locale_switch']     = true;
 		$features['query_filter']      = true;
 		$features['ai_translation']    = false;
+		$features['source_fallback']   = true;
 
 		return $features;
 	}

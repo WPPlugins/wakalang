@@ -101,8 +101,10 @@ class WpmlReader implements MigrationSource {
 	 */
 	public function relationships() {
 		$by_trid = array();
+		$rows    = $this->fetch_translation_rows();
+		$terms   = $this->resolve_term_taxonomy_ids( $rows );
 
-		foreach ( $this->fetch_translation_rows() as $row ) {
+		foreach ( $rows as $row ) {
 			$row  = (array) $row;
 			$trid = isset( $row['trid'] ) ? (string) $row['trid'] : '';
 			if ( '' === $trid ) {
@@ -113,16 +115,95 @@ class WpmlReader implements MigrationSource {
 				isset( $row['element_type'] ) ? (string) $row['element_type'] : ''
 			);
 
-			$by_trid[ $trid ][] = array(
+			$member = array(
 				'object_type'          => $object_type,
 				'object_subtype'       => $object_subtype,
 				'object_id'            => isset( $row['element_id'] ) ? (int) $row['element_id'] : 0,
 				'language_code'        => isset( $row['language_code'] ) ? (string) $row['language_code'] : '',
 				'source_language_code' => isset( $row['source_language_code'] ) ? (string) $row['source_language_code'] : '',
 			);
+
+			if ( 'term' === $object_type ) {
+				$member = $this->resolve_term_member( $member, $terms );
+			}
+
+			$by_trid[ $trid ][] = $member;
 		}
 
 		return array_values( $by_trid );
+	}
+
+	/**
+	 * Convert a WPML taxonomy member from `term_taxonomy_id` to the real `term_id`.
+	 *
+	 * For taxonomy elements WPML's `element_id` is a `term_taxonomy_id`, which only
+	 * coincides with `term_id` on sites where the two sequences happen to line up.
+	 * An unresolvable row is returned with `object_id` 0 and a `skip_reason`
+	 * (`term_not_found`, or `taxonomy_mismatch` when WPML's `tax_<taxonomy>` and
+	 * the real taxonomy disagree) so the importer reports it instead of linking a
+	 * wrong term. The original id is kept as `source_element_id` for evidence.
+	 *
+	 * @param array<string,mixed>                           $member Normalised member.
+	 * @param array<int,array{term_id:int,taxonomy:string}> $terms  term_taxonomy_id => real term.
+	 * @return array<string,mixed>
+	 */
+	private function resolve_term_member( array $member, array $terms ) {
+		$ttid                        = (int) $member['object_id'];
+		$member['source_element_id'] = $ttid;
+
+		if ( $ttid <= 0 || ! isset( $terms[ $ttid ] ) ) {
+			$member['object_id']   = 0;
+			$member['skip_reason'] = 'term_not_found';
+			return $member;
+		}
+
+		$actual = $terms[ $ttid ];
+
+		if ( '' !== $member['object_subtype'] && $actual['taxonomy'] !== $member['object_subtype'] ) {
+			$member['object_id']       = 0;
+			$member['skip_reason']     = 'taxonomy_mismatch';
+			$member['actual_taxonomy'] = $actual['taxonomy'];
+			return $member;
+		}
+
+		$member['object_id'] = $actual['term_id'];
+
+		return $member;
+	}
+
+	/**
+	 * Resolve every taxonomy row's `term_taxonomy_id` in one batched lookup.
+	 *
+	 * @param array<int,array<string,mixed>> $rows icl_translations rows.
+	 * @return array<int,array{term_id:int,taxonomy:string}>
+	 */
+	private function resolve_term_taxonomy_ids( array $rows ) {
+		$ids = array();
+
+		foreach ( $rows as $row ) {
+			$row  = (array) $row;
+			$ttid = isset( $row['element_id'] ) ? (int) $row['element_id'] : 0;
+			if ( $ttid > 0 && 0 === strpos( isset( $row['element_type'] ) ? (string) $row['element_type'] : '', 'tax_' ) ) {
+				$ids[ $ttid ] = $ttid;
+			}
+		}
+
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$map = array();
+		foreach ( $this->fetch_term_taxonomy_rows( array_values( $ids ) ) as $row ) {
+			$row = (array) $row;
+			if ( isset( $row['term_taxonomy_id'], $row['term_id'], $row['taxonomy'] ) ) {
+				$map[ (int) $row['term_taxonomy_id'] ] = array(
+					'term_id'  => (int) $row['term_id'],
+					'taxonomy' => (string) $row['taxonomy'],
+				);
+			}
+		}
+
+		return $map;
 	}
 
 	/**
@@ -239,6 +320,32 @@ class WpmlReader implements MigrationSource {
 			ARRAY_A
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $rows;
+	}
+
+	/**
+	 * `term_taxonomy` rows for the given term_taxonomy_ids (overridable for tests).
+	 *
+	 * @param int[] $ttids term_taxonomy_ids.
+	 * @return array<int,array<string,mixed>> Rows with term_taxonomy_id, term_id, taxonomy.
+	 */
+	protected function fetch_term_taxonomy_rows( array $ttids ) {
+		$table = $this->wpdb->term_taxonomy;
+		$ttids = array_map( 'intval', $ttids );
+		$rows  = array();
+
+		foreach ( array_chunk( $ttids, 500 ) as $chunk ) {
+			$id_list = implode( ',', $chunk ); // Already cast to int above.
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core table; one-off migration read, ids are integer-cast.
+			$found = $this->wpdb->get_results(
+				"SELECT term_taxonomy_id, term_id, taxonomy FROM {$table} WHERE term_taxonomy_id IN ({$id_list})",
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			$rows = array_merge( $rows, (array) $found );
+		}
 
 		return $rows;
 	}

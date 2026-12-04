@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.25
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -124,6 +124,9 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 
 == Upgrade Notice ==
 
+= 0.7.0 =
+Highlights: Bind Navigation Link and Navigation Submenu URLs to the viewed page's translation on WordPress 6.9+; Expose the translation graph for taxonomy terms; Add a language connection argument in the WPGraphQL adapter: posts / pages / contentNodes. Plus 11 more; see the Changelog.
+
 = 0.6.0 =
 Maintenance and test-coverage release. No action needed: language routing, translation links and your existing settings are unchanged.
 
@@ -143,6 +146,42 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.7.0 =
+* Bind Navigation Link and Navigation Submenu URLs to the viewed page's translation on WordPress 6.9+, and site strings or current-language labels to List Item text on WordPress 7.1+ (Issue #742). Support follows core's own bindings table, so older versions keep their existing behavior.
+* Expose the translation graph for taxonomy terms (Issue #740): a read-only `wakalang` field on core term REST responses with the same keys as the post field, and, in the WPGraphQL adapter, `language` / `translationGroupId` / `translations` on term types with the new `WakaLangTermTranslation` type. Additive only; the new `wakalang_translate_term_url` filter resolves member URLs, and existing post fields are unchanged.
+* Add a `language` connection argument in the WPGraphQL adapter (Issue #740): `posts` / `pages` / `contentNodes` and term connections accept `where: { language: "en" }` and return only that language's content, using the same SQL and unassigned-content policy as the language archives.
+* Add hreflang `alternates` / `xDefaultUrl` on translatable post and term types and `homeUrl` on `WakaLangLanguage` in the WPGraphQL adapter (Issue #740), derived from the same translation graph and x-default settings as the HTML hreflang output.
+* Expose WakaLang's SEO title and meta description to headless front ends (Issue #740): a read-only `wakalang_seo` field (`title`, `description`) on core post REST responses, and `seoTitle` / `seoMetaDescription` on translatable post types in the WPGraphQL adapter.
+* Add a qTranslate-XT importer (Issue #739): `wp wakalang migrate qtranslate` splits each post that holds `[:ja]…[:en]…[:]` content into one post per language. The original keeps the default language and its URL, each other language becomes a new linked post with the slug `<slug>-<code>`, and the dry run reports the planned posts and slug collisions. Languages are registered from qTranslate-XT's options, and the original tagged fields are kept in post meta.
+* Add a language impact review (Issue #972): disabling, removing or changing the default language first shows how many posts and terms are assigned and what happens to public URLs and the switcher, and changes nothing until you confirm.
+* Add safe language presets to the Languages screen (Issue #982) that fill only empty fields and keep your input when validation fails.
+* Preview Tools settings imports before applying them (Issue #971), and show item-level changes in the menu sync preview (Issue #974).
+* Confirm source changes before clearing stale translations in the coverage report (Issue #988), and filter Multilingual Doctor findings.
+* Guide empty states in the Translation Hub, explain language switcher placement and public page checks, and select launch set pages by title.
+* Point the canonical URL of a Markdown Renderer for GitHub post that carries several languages at the viewed language (Issue #1053). Its `/en/<slug>/` view advertised itself in hreflang while the canonical from Rank Math, Yoast or WordPress core pointed at the default-language URL. WakaLang now moves that canonical to the current language prefix and prints no extra tag.
+* Include same-second source revisions when picking the stale diff baseline, and skip a revision that already matches the live content.
+* Skip the term archive swap during GraphQL requests.
+
+= 0.6.26 =
+* Add a Bogo import reader and cutover path in Migration tools (Issue #739): reads Bogo locale assignments and translation links, maps them into WakaLang's language and translation model, and supports dry-run preview before cutover.
+* Add contextual translation URL bindings for block editor content (Issue #931).
+* Bind site identity strings, current language labels, and language direction or site formats to core text blocks (Issues #934, #936, #942).
+* Share language switcher and related front-end interactions with the core data store (Issue #940).
+* Detect more page-cache plugins and generate edge root negotiation rules in diagnostics (Issue #923).
+* Add opt-in public source display for exact untranslated post/page URLs, with a translation notice, source language attributes, noindex and a source canonical (Issue #712). The additive `missing_translation_mode` setting defaults to `not_found`; existing link fallback modes and normal canonical ownership stay unchanged. Virtual source views alone use the documented canonical exception.
+* Add opt-in Pro provider batches and Anthropic prompt caching, dated model/cache cost snapshots, atomic discounted budget settlement, and waiting-job controls across UI, WP-CLI and Abilities (Issue #731). The retry-translation-job ability and optional batch provider interface are additive; synchronous extensions and manual single translations keep their existing contract.
+* Resolve WPML `term_taxonomy_id` values to `term_id` during import so taxonomy rows map correctly.
+* Separate Markdown Renderer for GitHub language-variant rendering from WakaLang translation ownership so each plugin keeps its own URL contract.
+* Return each post's own language URL (for example `/en/...`) in the REST `link` and `permalink_template`. They used the request language, so English posts advertised the un-prefixed default-language URL (Issue #921).
+* Look up every database row that shares a tag or category slug when resolving an archive, so the URL language's term is not dropped when core only sees the lowest term id (Issue #890).
+* Show the URL language's term name, title and description on a tag or category archive when two terms share a slug. The archive heading and SEO meta read the term core picked by slug, so English archives showed the Japanese term.
+* Resolve a tag or category archive to the term of the URL's language when two terms share a slug but are not linked as translations. Core picked the lowest term id for every language, so one language's archive was empty and could even show the other language's term name and description.
+* Make the current language's locale reach `get_locale()` callers and the default-language pages. With the default language's prefix hidden, pages at the site root no longer report the site locale, and `og:locale` and other locale-dependent SEO output from plugins that call `get_locale()` (such as Rank Math) now follow the URL language.
+* Answer 404 for a post requested under another language's URL prefix. An untranslated Japanese post no longer renders at `/en/<slug>/` with an English hreflang and an English switcher link; hreflang, the switcher and internal links now treat a post as served only in its own language (posts with no language assigned are unaffected). Posts that Markdown Renderer for GitHub translates itself keep working under each of their language prefixes, and the new `wakalang_post_served_in_language` filter lets other integrations do the same.
+* Stop advertising unpublished translations. A translation that is a draft, scheduled, pending or private no longer appears in hreflang, `x-default`, `og:locale:alternate`, the language switcher, or localized links and menus for visitors; the switcher and links follow `fallback_mode` as if the translation did not exist. The translation reappears as soon as it is published. Logged-in users who can read the draft still see it.
+* Read Markdown Renderer for GitHub language variants through the public filter instead of reaching into plugin internals.
+* Elevate the translation provider contract (Issue #736, first slice): output-token cap, capabilities, model id, and model list are required methods. Shared request support supplies the defaults, and a provider that cannot list models returns an explicit unsupported error. Recorded HTTP fixtures cover the OpenAI success, 401, 429, disconnect, and missing-usage shapes. Azure OpenAI, the settings model-verify button, and a nightly catalog job stay deferred.
 
 = 0.6.24 =
 * Add a public API compatibility policy (Issue #723): `docs/COMPATIBILITY_POLICY.md` defines hooks / REST / Abilities / GraphQL / WP-CLI as versioned public API (semver, two-minor deprecation via `_deprecated_hook()`, Abilities schema rules). New stable hooks: `wakalang_root_language_detected`, `wakalang_language_url_prefix`, `wakalang_language_switcher_items`, `wakalang_translation_unlinked`, `wakalang_settings_schema`. `wakalang_hreflang_entries` is now stable (`wakalang_canonical_url` already was, Issue #711). Track A pins the surface in `tests/Fixtures/public-api-snapshot.json`. WakaLang Pro cancels automation jobs on unlink; WPGraphQL `urlPrefix` uses the public prefix filter.
@@ -236,10 +275,4 @@ Maintenance update for the plugin details link.
 * Remove residual WakaLang data.
 * Verify critical write results.
 * Localize GFMR and CLI notices.
-
-= 0.4.0 =
-* Add site-to-site export and import of translation relationships, so language assignments and translation groups survive a WordPress (WXR) content move.
-
-= 0.3.2 =
-* Add cross-language 404 fallback resolution.
 

@@ -62,11 +62,7 @@ class UrlResolver {
 	 * @return string
 	 */
 	public function current_url() {
-		$request = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
-			: '/';
-
-		return home_url( $request );
+		return home_url( RequestUri::current( '/' ) );
 	}
 
 	/**

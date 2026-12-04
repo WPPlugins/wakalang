@@ -256,7 +256,28 @@ class HubListTable extends \WP_List_Table {
 	 * @return void
 	 */
 	public function no_items() {
-		esc_html_e( 'No content matches the current filters.', 'wakalang' );
+		foreach ( array( 'post_type', 'language', 'status', 'search', 'updated_since', 'updated_until' ) as $key ) {
+			if ( ! empty( $this->filters[ $key ] ) || ( isset( $this->filters['paged'] ) && $this->filters['paged'] > 1 ) ) {
+				esc_html_e( 'No content matches the current filters.', 'wakalang' );
+				echo '<p><a class="button" href="' . esc_url( $this->urls->filtered_url( array(), array(), array() ) ) . '">' . esc_html__( 'Clear filters', 'wakalang' ) . '</a></p>';
+				return;
+			}
+		}
+
+		if ( ! empty( $this->result['has_unassigned'] ) && current_user_can( 'manage_options' ) ) {
+			esc_html_e( 'Assign a language to existing content to start translating it here.', 'wakalang' );
+			echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=wakalang-tools&tab=assign' ) ) . '">' . esc_html__( 'Assign languages', 'wakalang' ) . '</a></p>';
+			return;
+		}
+
+		esc_html_e( 'No source content is available in Translation Hub yet. The Hub lists content assigned to the default language.', 'wakalang' );
+		foreach ( ( new \WakaLang\Infrastructure\TranslatablePostTypes( new \WakaLang\Infrastructure\Options() ) )->all() as $type ) {
+			$object = get_post_type_object( $type );
+			if ( $object && isset( $object->cap->create_posts ) && current_user_can( $object->cap->create_posts ) ) {
+				echo '<p><a class="button" href="' . esc_url( add_query_arg( 'post_type', $type, admin_url( 'post-new.php' ) ) ) . '">' . esc_html__( 'Create content', 'wakalang' ) . '</a></p>';
+				break;
+			}
+		}
 	}
 
 	/**

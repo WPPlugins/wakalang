@@ -27,7 +27,7 @@ trait HeadAlternatesScopeTrait {
 	 * @return bool
 	 */
 	private function head_alternates_apply() {
-		if ( count( $this->repository->enabled() ) < 2 ) {
+		if ( get_query_var( SourceFallback::QUERY_VAR ) || count( $this->repository->enabled() ) < 2 ) {
 			return false;
 		}
 

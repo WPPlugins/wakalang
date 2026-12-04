@@ -260,7 +260,7 @@ class TranslationRepository {
 	 * The links for several objects of the same type, keyed by object id.
 	 *
 	 * Cache hits are returned directly; cache misses are fetched in one query and
-	 * the resulting rows prime the per-object cache entries so follow-up reads do
+	 * the resulting rows prime the per-object cache entries so later reads do
 	 * not re-query. Missing ids are cached as negative lookups.
 	 *
 	 * @param string $object_type Object type.
@@ -856,6 +856,71 @@ class TranslationRepository {
 		}
 
 		return $count;
+	}
+
+	/**
+	 * Atomically clear only the confirmed source/link state.
+	 *
+	 * A joined UPDATE uses current locked rows, closing the gap between the
+	 * application's nonce check and a concurrent source save. A later source
+	 * save raises its marker after this update; an earlier save fails the guard.
+	 *
+	 * @param TranslationLink $expected Confirmed stale link.
+	 * @param \WP_Post|null   $source Confirmed source post.
+	 * @param string          $source_language Source language code.
+	 * @param string          $target_type Confirmed live target post type.
+	 * @return string Resolved, skipped or failed.
+	 */
+	public function clear_confirmed_needs_update( TranslationLink $expected, $source, $source_language, $target_type ) {
+		if ( null === $source ) {
+			return 'skipped';
+		}
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- trusted table identifiers only; values are prepared.
+		$sql = $this->wpdb->prepare(
+			"UPDATE %i t
+			INNER JOIN %i s ON s.group_id = t.group_id AND s.object_type = t.object_type AND s.language_code = %s
+			INNER JOIN %i p ON p.ID = s.object_id
+			INNER JOIN %i target ON target.ID = t.object_id
+			SET t.needs_update = 0, t.needs_update_since = NULL, t.updated_at = %s
+			WHERE t.id = %d AND t.object_type = 'post' AND t.object_id = %d
+			AND t.group_id = %s AND t.language_code = %s AND t.needs_update = 1
+			AND t.needs_update_since = %s AND COALESCE(t.content_hash, '') = %s
+			AND s.object_id = %d AND BINARY p.post_title = BINARY %s AND BINARY p.post_content = BINARY %s
+			AND p.post_modified_gmt = %s AND target.post_status = 'publish' AND target.post_type = %s",
+			$this->table,
+			$this->table,
+			$source_language,
+			$this->wpdb->posts,
+			$this->wpdb->posts,
+			current_time( 'mysql', true ),
+			$expected->id(),
+			$expected->object_id(),
+			$expected->group_id(),
+			$expected->language_code(),
+			$expected->needs_update_since(),
+			(string) $expected->content_hash(),
+			$source->ID,
+			$source->post_title,
+			$source->post_content,
+			$source->post_modified_gmt,
+			$target_type
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( null === $sql ) {
+			return 'failed';
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- prepared above; invalidate caches on success below.
+		$updated = $this->wpdb->query( $sql );
+		if ( false === $updated ) {
+			return 'failed';
+		}
+		if ( 0 === $updated ) {
+			return 'skipped';
+		}
+		$this->forget_object( 'post', $expected->object_id() );
+		$this->forget_group( $expected->group_id() );
+		$this->invalidate_map_cache();
+		return 'resolved';
 	}
 
 	/**

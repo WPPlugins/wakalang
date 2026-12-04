@@ -9,6 +9,7 @@ namespace WakaLang\Cli;
 
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
+use WakaLang\Migration\QTranslateImporter;
 use WP_CLI;
 
 defined( 'ABSPATH' ) || exit;
@@ -36,14 +37,23 @@ class MigrateCommand {
 	private $sources;
 
 	/**
+	 * The qTranslate-XT post-splitting importer (Issue #739), or null.
+	 *
+	 * @var QTranslateImporter|null
+	 */
+	private $qtranslate;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Migrator                   $migrator Import coordinator.
-	 * @param array<int,MigrationSource> $sources  Candidate migration sources.
+	 * @param Migrator                   $migrator   Import coordinator.
+	 * @param array<int,MigrationSource> $sources    Candidate migration sources.
+	 * @param QTranslateImporter|null    $qtranslate qTranslate-XT importer, or null to omit `qtranslate`.
 	 */
-	public function __construct( Migrator $migrator, array $sources ) {
-		$this->migrator = $migrator;
-		$this->sources  = array();
+	public function __construct( Migrator $migrator, array $sources, ?QTranslateImporter $qtranslate = null ) {
+		$this->migrator   = $migrator;
+		$this->qtranslate = $qtranslate;
+		$this->sources    = array();
 		foreach ( $sources as $source ) {
 			$this->sources[ $source->id() ] = $source;
 		}
@@ -55,16 +65,19 @@ class MigrateCommand {
 	 * ## OPTIONS
 	 *
 	 * <source>
-	 * : The plugin to import from. Accepts `polylang` or `wpml`.
+	 * : The plugin to import from. Accepts `polylang`, `wpml`, `bogo`, or `qtranslate`. `qtranslate` splits each multilingual post into one post per language (the original keeps the default language) instead of linking existing posts.
 	 *
 	 * [--execute]
 	 * : Perform the import. Without this flag the command only previews the plan.
 	 *
 	 * [--no-languages]
-	 * : Do not register the source plugin's languages (import relationships only).
+	 * : Do not register the source plugin's languages (import relationships only). Links to languages that are not already registered are reported as `unknown_language` and skipped.
+	 *
+	 * [--languages]
+	 * : Register the source plugin's languages (default). WP-CLI reads `--no-languages` as `--languages=false`, so this flag has to be declared for the negation to be accepted.
 	 *
 	 * [--limit=<n>]
-	 * : Maximum translation links to import in this run.
+	 * : Maximum translation links to import in this run (`qtranslate`: maximum posts to split, default 200).
 	 *
 	 * [--format=<format>]
 	 * : Output format. Accepts `table` (default) or `json`.
@@ -74,7 +87,13 @@ class MigrateCommand {
 	 * @return void
 	 */
 	public function run( $args, $assoc_args ) {
-		$id     = isset( $args[0] ) ? (string) $args[0] : '';
+		$id = isset( $args[0] ) ? (string) $args[0] : '';
+
+		if ( null !== $this->qtranslate && $this->qtranslate->id() === $id ) {
+			$this->run_qtranslate( $assoc_args );
+			return;
+		}
+
 		$source = MigrationSourceResolver::resolve( $this->sources, $id );
 		$opts   = MigrationSourceResolver::opts_from_args( $assoc_args );
 
@@ -103,6 +122,64 @@ class MigrateCommand {
 	}
 
 	/**
+	 * `wp wakalang migrate qtranslate`: split multilingual posts (Issue #739).
+	 *
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return void
+	 */
+	private function run_qtranslate( array $assoc_args ) {
+		$importer = $this->qtranslate;
+		if ( null === $importer ) {
+			return;
+		}
+
+		if ( ! $importer->is_available() ) {
+			WP_CLI::error( 'qTranslate-XT data was not detected on this site.' );
+		}
+
+		$opts    = MigrationSourceResolver::opts_from_args( $assoc_args );
+		$execute = isset( $assoc_args['execute'] );
+		$result  = $execute ? $importer->migrate( $opts ) : $importer->plan( $opts );
+
+		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		if ( 'json' === $format ) {
+			WP_CLI::line( (string) wp_json_encode( $result ) );
+		} else {
+			CliOutput::map(
+				'table',
+				array(
+					'source'               => $result['source'],
+					'mode'                 => $result['executed'] ? 'import' : 'dry-run',
+					'default_language'     => $result['default_language'],
+					'languages_existing'   => count( $result['languages']['existing'] ),
+					'languages_imported'   => count( $result['languages']['imported'] ),
+					'languages_conflicts'  => count( $result['languages']['conflicts'] ),
+					'posts_total'          => (int) $result['posts']['total'],
+					'posts_split'          => (int) $result['posts']['split'],
+					'posts_created'        => (int) $result['posts']['created'],
+					'posts_skipped'        => (int) $result['posts']['skipped'],
+					'posts_failed'         => (int) $result['posts']['failed'],
+					'posts_remaining'      => (int) $result['posts']['remaining'],
+					'posts_slug_conflicts' => (int) $result['posts']['slug_conflicts'],
+				)
+			);
+		}
+
+		if ( $execute ) {
+			WP_CLI::success(
+				sprintf(
+					'Split %d post(s) and created %d translation post(s); registered %d language(s).',
+					(int) $result['posts']['split'],
+					(int) $result['posts']['created'],
+					count( $result['languages']['imported'] )
+				)
+			);
+		} else {
+			WP_CLI::line( 'Dry run: nothing was written. Re-run with --execute to split the posts.' );
+		}
+	}
+
+	/**
 	 * Flatten a migration result into a readable key=value summary.
 	 *
 	 * @param array<string,mixed> $result Migration result.
@@ -122,6 +199,8 @@ class MigrateCommand {
 			'links_already_linked'   => (int) $result['links']['already_linked'],
 			'links_unknown_language' => (int) $result['links']['unknown_language'],
 			'links_unsupported'      => (int) $result['links']['unsupported'],
+			'links_skipped'          => (int) $result['links']['skipped'],
+			'links_conflicts'        => (int) $result['links']['conflicts'],
 			'links_failed'           => (int) $result['links']['failed'],
 			'links_remaining'        => (int) $result['links']['remaining'],
 		);

@@ -187,6 +187,22 @@ class StringTranslationFilter {
 			return $value;
 		}
 
+		return $this->resolve_for_language( $field, $value, $code );
+	}
+
+	/**
+	 * Resolve an explicit editor preview with the same fallback as the front end.
+	 *
+	 * @param string $field Site field.
+	 * @param mixed  $value Original core value.
+	 * @param string $code Preview language.
+	 * @return mixed
+	 */
+	public function resolve_for_language( $field, $value, $code ) {
+		$language = $this->repository->get( $code );
+		if ( ! $language || ! $language->is_enabled() || $code === $this->repository->default_code() ) {
+			return $value;
+		}
 		$translation = $this->store->get( $code, $field );
 
 		return null !== $translation ? $translation : $value;

@@ -86,6 +86,10 @@ class AdminAssets {
 			return;
 		}
 
+		if ( LanguagesPage::MENU_SLUG === $page ) {
+			wp_enqueue_script( 'wakalang-language-presets', plugins_url( 'assets/admin/language-presets.js', WAKALANG_PLUGIN_FILE ), array(), self::asset_version( 'assets/admin/language-presets.js' ), true );
+		}
+
 		wp_enqueue_style(
 			self::HANDLE,
 			plugins_url( 'assets/admin/admin-header.css', WAKALANG_PLUGIN_FILE ),

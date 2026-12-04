@@ -9,6 +9,7 @@ namespace WakaLang\Frontend;
 
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageContext;
+use WakaLang\Routing\RequestUri;
 use WakaLang\Translation\NotFoundLanguageResolver;
 
 defined( 'ABSPATH' ) || exit;
@@ -136,8 +137,6 @@ class NotFoundLanguageFallbackNotice {
 	 * @return string
 	 */
 	private function request_path() {
-		return isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
-			: '/';
+		return RequestUri::current( '/' );
 	}
 }

@@ -42,6 +42,13 @@ class LanguageSuggestionBanner {
 	const STYLE_HANDLE = 'wakalang-suggestion-banner';
 
 	/**
+	 * Whether this page has an interactive banner root to emit.
+	 *
+	 * @var bool
+	 */
+	private $interactive = false;
+
+	/**
 	 * Front-end script performing the browser-side candidate matching.
 	 */
 	const SCRIPT_HANDLE = 'wakalang-suggestion-banner';
@@ -124,6 +131,7 @@ class LanguageSuggestionBanner {
 		}
 
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'wp_footer', array( $this, 'render_interactive_root' ), 5 );
 	}
 
 	/**
@@ -176,15 +184,33 @@ class LanguageSuggestionBanner {
 		);
 		wp_enqueue_style( self::STYLE_HANDLE );
 
+		if ( LanguageInteractivity::available() ) {
+			LanguageInteractivity::configure( 'banner', $data );
+			$this->interactive = true;
+			return;
+		}
+		LanguageInteractivity::enqueue_helper();
+
 		wp_register_script(
 			self::SCRIPT_HANDLE,
 			plugins_url( 'assets/frontend/suggestion-banner.js', WAKALANG_PLUGIN_FILE ),
-			array(),
+			array( LanguageInteractivity::HELPER_HANDLE ),
 			defined( 'WAKALANG_VERSION' ) ? WAKALANG_VERSION : false,
 			true
 		);
 		wp_localize_script( self::SCRIPT_HANDLE, self::CONFIG_NAME, $data );
 		wp_enqueue_script( self::SCRIPT_HANDLE );
+	}
+
+	/**
+	 * No visitor data or visible banner is rendered by the server.
+	 *
+	 * @return void
+	 */
+	public function render_interactive_root() {
+		if ( $this->interactive ) {
+			echo '<div hidden data-wp-interactive="wakalang/frontend" data-wp-init="callbacks.suggest" data-wp-on--click="actions.rememberLanguage" data-wp-bind--hidden="state.bannerHidden"></div>';
+		}
 	}
 
 	/**

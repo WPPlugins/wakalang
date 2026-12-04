@@ -9,6 +9,7 @@ namespace WakaLang\Bootstrap;
 
 defined( 'ABSPATH' ) || exit;
 
+use WakaLang\Frontend\BareSlugLanguageRedirect;
 use WakaLang\Frontend\BlockLinkFilter;
 use WakaLang\Frontend\HomeUrlFilter;
 use WakaLang\Frontend\HreflangRenderer;
@@ -21,9 +22,14 @@ use WakaLang\Frontend\NavigationRefFilter;
 use WakaLang\Frontend\NotFoundLanguageFallbackNotice;
 use WakaLang\Frontend\OpenGraphLocaleRenderer;
 use WakaLang\Frontend\QueryLanguageFilter;
+use WakaLang\Frontend\TermArchiveLanguageResolver;
+use WakaLang\Frontend\TermArchiveExclusionGuard;
 use WakaLang\Frontend\QueryLoopLanguageScopeFilter;
 use WakaLang\Frontend\RobotsTxtSitemapFilter;
+use WakaLang\Frontend\RankMathSitemapLanguageFilter;
 use WakaLang\Frontend\SitemapLanguageFilter;
+use WakaLang\Frontend\SingularLanguageGuard;
+use WakaLang\Frontend\SingularSlugLanguageResolver;
 use WakaLang\Frontend\StaticPageFilter;
 use WakaLang\Frontend\LanguageSwitcher;
 use WakaLang\Seo\SeoMetaRenderer;
@@ -94,9 +100,28 @@ class FrontendRegistrar {
 		// WakaLang-owned SEO title / meta description for translated posts.
 		( new SeoMetaRenderer( $c->seo_meta_repository() ) )->register();
 
+		add_action( 'init', array( new \WakaLang\Frontend\SourceFallback( $c->options(), $c->repository(), $c->parser(), $c->builder(), $c->translations(), $c->post_language_scope() ), 'register' ) );
+
+		// A post requested under another language's URL prefix is a 404, not the
+		// other language's content under that prefix (Issue #878).
+		add_action( 'init', array( new SingularLanguageGuard( $c->parser(), $c->post_language_scope(), $c->translatable_post_types() ), 'register' ) );
+
+		// A non-default-language post at a bare URL redirects (301) to its
+		// default-language translation, as WPML did (Issue #903).
+		add_action( 'init', array( new BareSlugLanguageRedirect( $c->translations(), $c->parser(), $c->repository(), $c->options(), $c->translatable_post_types() ), 'register' ) );
+
+		// Posts that share a post_name resolve to the URL language's post, so the
+		// guard above never 404s the right one (Issue #884).
+		add_action( 'init', array( new SingularSlugLanguageResolver( $c->translations(), $c->parser(), $c->repository(), $c->translatable_post_types() ), 'register' ) );
+
 		// Scope front-end post listings (blog index / archives / search) to the
 		// current language.
 		add_action( 'init', array( new QueryLanguageFilter( $c->query_clauses(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
+
+		// Point a tag / category / taxonomy archive at the URL language's term, so
+		// /en/tag/<slug>/ lists the English term's posts (Issue #879).
+		add_action( 'init', array( new TermArchiveExclusionGuard(), 'register' ) );
+		add_action( 'init', array( new TermArchiveLanguageResolver( $c->translations(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
 
 		// Let a single Query Loop block override the language scope above
 		// (current / all / a specific language) without touching the main query
@@ -112,6 +137,10 @@ class FrontendRegistrar {
 		$sitemap_language_filter = new SitemapLanguageFilter( $c->query_clauses(), $c->parser(), $c->repository(), $c->options() );
 		$sitemap_language_filter->register_early();
 		add_action( 'init', array( $sitemap_language_filter, 'register' ) );
+
+		// Rank Math builds its own sitemaps, so the core filter above never sees
+		// them; drop other languages' entries there too (Issue #891).
+		add_action( 'init', array( new RankMathSitemapLanguageFilter( $c->translations(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
 
 		// Keep internal links, classic + block nav-menu URLs and home_url() output
 		// on the current language.

@@ -280,6 +280,14 @@ class SimpleSectionsRegistrar {
 		);
 
 		add_settings_field(
+			'missing_translation_mode',
+			__( 'Untranslated page requests', 'wakalang' ),
+			array( $this->fields, 'render_missing_translation_mode_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
 			'not_found_language_fallback_enabled',
 			__( 'Suggest another language on 404', 'wakalang' ),
 			array( $this->fields, 'render_checkbox_field' ),

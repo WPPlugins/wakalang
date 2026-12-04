@@ -74,11 +74,7 @@ class UrlPrefixParser {
 	 * @return string|null Language code, or null when no known prefix is present.
 	 */
 	public function parse_from_request() {
-		$uri = isset( $_SERVER['REQUEST_URI'] )
-			? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) )
-			: '';
-
-		return $this->parse( $uri );
+		return $this->parse( RequestUri::current( '' ) );
 	}
 
 	/**

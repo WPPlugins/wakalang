@@ -31,6 +31,16 @@ class LocaleSwitcher {
 	use FrontRequestGuard;
 
 	/**
+	 * When true, {@see filter_get_locale()} passes the site locale through.
+	 *
+	 * Set while the site's own locale is being read (see
+	 * {@see LanguageRepository::main_code()}), which must not follow the URL.
+	 *
+	 * @var bool
+	 */
+	public static $site_locale_read = false;
+
+	/**
 	 * Language registry.
 	 *
 	 * @var LanguageRepository
@@ -78,14 +88,42 @@ class LocaleSwitcher {
 		}
 
 		add_filter( 'determine_locale', array( $this, 'filter_locale' ) );
+
+		// `get_locale()` never runs `determine_locale`, so plugins that read it
+		// directly (Rank Math's og:locale and its locale-dependent SEO text, Issue
+		// #890) would keep the site locale without this second seam.
+		add_filter( 'locale', array( $this, 'filter_get_locale' ) );
+	}
+
+	/**
+	 * Return the current language's locale to `get_locale()` callers.
+	 *
+	 * An explicit `switch_to_locale()` (e.g. an email rendered in a user's
+	 * locale) wins over the URL language, so it is left untouched.
+	 *
+	 * @param string $locale Locale WordPress has resolved so far.
+	 * @return string
+	 */
+	public function filter_get_locale( $locale ) {
+		if ( self::$site_locale_read ) {
+			return $locale;
+		}
+
+		// `get_locale()` can run before core creates the locale switcher (e.g. during
+		// early bootstrap), when `is_locale_switched()` would fatal.
+		if ( ! empty( $GLOBALS['wp_locale_switcher'] ) && function_exists( 'is_locale_switched' ) && is_locale_switched() ) {
+			return $locale;
+		}
+
+		return $this->filter_locale( $locale );
 	}
 
 	/**
 	 * Return the current language's locale for front-end page requests.
 	 *
 	 * Admin, AJAX, cron and REST/JSON requests pass through untouched so the
-	 * dashboard and API responses keep WordPress's own locale. An unknown or
-	 * absent prefix, or a language with no configured locale, also passes the
+	 * dashboard and API responses keep WordPress's own locale. An unknown
+	 * prefix (or an absent one while the default prefix is shown), or a language with no configured locale, also passes the
 	 * incoming locale through unchanged.
 	 *
 	 * @param string $locale Locale WordPress has determined so far.
@@ -99,7 +137,14 @@ class LocaleSwitcher {
 		$code = $this->parser->parse_from_request();
 
 		if ( null === $code ) {
-			return $locale;
+			// With the default prefix hidden, an unprefixed page *is* the default
+			// language (Issue #890): leaving the site locale in place made every
+			// bare-root ja page report en_US.
+			if ( ! $this->options->hides_default_prefix() ) {
+				return $locale;
+			}
+
+			$code = $this->repository->default_code();
 		}
 
 		$language = $this->repository->get( $code );

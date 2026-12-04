@@ -10,6 +10,9 @@ namespace WakaLang\Admin;
 use WakaLang\Admin\AdminHeader;
 use WakaLang\Admin\HelpTabs;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Infrastructure\Database;
+use WakaLang\Infrastructure\Options;
+use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\LaunchSet\LaunchReadinessEvaluator;
 use WakaLang\LaunchSet\LaunchSetStore;
 use WakaLang\Seo\SeoMetaRepository;
@@ -51,6 +54,33 @@ class LaunchSetPage {
 	private $languages;
 
 	/**
+	 * Submitted form retained on validation errors.
+	 *
+	 * @var array<string,mixed>|null
+	 */
+	private $submitted = null;
+
+	/**
+	 * Shared repository for batched picker lookups.
+	 *
+	 * @var TranslationRepository|null
+	 */
+	private $picker_translations;
+
+	/**
+	 * Resolve the repository lazily so menu registration performs no queries.
+	 *
+	 * @return TranslationRepository
+	 */
+	private function picker_translations() {
+		if ( null === $this->picker_translations ) {
+			global $wpdb;
+			$this->picker_translations = new TranslationRepository( $wpdb, Database::table( $wpdb ) );
+		}
+		return $this->picker_translations;
+	}
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LaunchSetStore|null           $store     Set persistence.
@@ -82,6 +112,8 @@ class LaunchSetPage {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_init', array( $this, 'handle_post' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'wp_ajax_wakalang_launch_set_search', array( $this, 'search_posts' ) );
 	}
 
 	/**
@@ -136,15 +168,32 @@ class LaunchSetPage {
 			return;
 		}
 
-		$result = $this->store->save(
-			array(
-				'id'        => isset( $_POST['set_id'] ) ? sanitize_key( (string) wp_unslash( $_POST['set_id'] ) ) : '',
-				'name'      => isset( $_POST['set_name'] ) ? sanitize_text_field( wp_unslash( $_POST['set_name'] ) ) : '',
-				'post_ids'  => isset( $_POST['post_ids'] ) ? sanitize_textarea_field( wp_unslash( $_POST['post_ids'] ) ) : '',
-				'languages' => isset( $_POST['languages'] ) && is_array( $_POST['languages'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['languages'] ) ) : array(),
-				'checks'    => isset( $_POST['checks'] ) && is_array( $_POST['checks'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['checks'] ) ) : array(),
-			)
+		$input                       = array(
+			'id'        => isset( $_POST['set_id'] ) ? sanitize_key( (string) wp_unslash( $_POST['set_id'] ) ) : '',
+			'name'      => isset( $_POST['set_name'] ) ? sanitize_text_field( wp_unslash( $_POST['set_name'] ) ) : '',
+			'post_ids'  => isset( $_POST['post_ids'] ) ? sanitize_textarea_field( wp_unslash( $_POST['post_ids'] ) ) : '',
+			'languages' => isset( $_POST['languages'] ) && is_array( $_POST['languages'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['languages'] ) ) : array(),
+			'checks'    => isset( $_POST['checks'] ) && is_array( $_POST['checks'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['checks'] ) ) : array(),
 		);
+		$this->submitted             = $input;
+		$ids                         = preg_split( '/[\s,]+/', (string) $input['post_ids'], -1, PREG_SPLIT_NO_EMPTY );
+		$ids                         = array_values( array_unique( array_filter( array_map( 'absint', $ids ? $ids : array() ) ) ) );
+		$this->submitted['post_ids'] = $ids;
+		$existing                    = $this->store->get( $input['id'] );
+		$previous                    = is_array( $existing ) && isset( $existing['post_ids'] ) ? (array) $existing['post_ids'] : array();
+		if ( count( $ids ) > LaunchSetStore::MAX_POSTS ) {
+			add_settings_error( self::PAGE_SLUG, 'wakalang_launch_set', __( 'A launch set can contain up to 100 pages.', 'wakalang' ), 'error' );
+			return;
+		}
+		$this->picker_translations()->find_for_objects( 'post', $ids );
+		foreach ( array_diff( $ids, $previous ) as $id ) {
+			$item = $this->describe_post( $id );
+			if ( '' !== $item['reason'] ) {
+				add_settings_error( self::PAGE_SLUG, 'wakalang_launch_set', $item['reason'], 'error' );
+				return;
+			}
+		}
+		$result = $this->store->save( $input );
 
 		if ( is_wp_error( $result ) ) {
 			add_settings_error( self::PAGE_SLUG, 'wakalang_launch_set', $result->get_error_message(), 'error' );
@@ -157,6 +206,133 @@ class LaunchSetPage {
 				self::SAVED_VAR => '1',
 			)
 		);
+	}
+
+	/**
+	 * Load the page picker only on this screen.
+	 *
+	 * @param string $hook Current screen hook.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook ) {
+		if ( 'wakalang_page_' . self::PAGE_SLUG !== $hook ) {
+			return;
+		}
+		wp_enqueue_script( 'wakalang-launch-set-picker', plugins_url( 'assets/admin/launch-set-picker.js', WAKALANG_PLUGIN_FILE ), array(), WAKALANG_VERSION, true );
+	}
+
+	/**
+	 * Authenticated, local title search. No unreadable metadata leaves PHP.
+	 *
+	 * @return void
+	 */
+	public function search_posts() {
+		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array(), 403 );
+		}
+		$search = isset( $_POST['search'] ) && is_string( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+		$page   = isset( $_POST['search_page'] ) ? max( 1, absint( $_POST['search_page'] ) ) : 1;
+		$posts  = '' !== trim( $search ) ? get_posts(
+			array(
+				's'              => $search,
+				'search_columns' => array( 'post_title' ),
+				'post_type'      => ( new TranslatablePostTypes( new Options() ) )->all(),
+				'post_status'    => array( 'publish', 'draft', 'pending', 'private', 'future' ),
+				'posts_per_page' => 20,
+				'paged'          => min( 1000, $page ),
+				'orderby'        => 'ID',
+				'order'          => 'DESC',
+			)
+		) : array(); // get_posts() skips query filters by default, so no explicit suppress_filters.
+		$this->picker_translations()->find_for_objects( 'post', array_map( 'intval', wp_list_pluck( $posts, 'ID' ) ) );
+		$items = array();
+		foreach ( $posts as $post ) {
+			if ( current_user_can( 'edit_post', $post->ID ) ) {
+				$items[] = $this->describe_post( (int) $post->ID );
+			}
+		}
+		wp_send_json_success(
+			array(
+				'items' => $items,
+				'more'  => 20 === count( $posts ) && $page < 1000,
+			)
+		);
+	}
+
+	/**
+	 * Describe a saved ID without silently discarding unavailable entries.
+	 *
+	 * @param int $id Post ID.
+	 * @return array<string,mixed>
+	 */
+	public function describe_post( $id ) {
+		$item = array(
+			'id'     => $id,
+			'title'  => __( 'Unavailable page', 'wakalang' ),
+			'type'   => '',
+			'status' => '',
+			'reason' => __( 'This page was deleted or you do not have permission to edit it.', 'wakalang' ),
+		);
+		$post = get_post( $id );
+		if ( ! $post || ! current_user_can( 'edit_post', $id ) ) {
+			return $item;
+		}
+		$types          = new TranslatablePostTypes( new Options() );
+		$status         = get_post_status_object( $post->post_status );
+		$item['title']  = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'wakalang' );
+		$item['type']   = $types->label( $post->post_type );
+		$item['status'] = $status ? $status->label : $post->post_status;
+		$item['reason'] = '';
+		$link           = $this->picker_translations()->find_for_object( 'post', $id );
+		if ( ! $types->supports( $post->post_type ) ) {
+			$item['reason'] = __( 'This post type is not enabled for translation.', 'wakalang' );
+		} elseif ( in_array( $post->post_status, array( 'trash', 'auto-draft', 'inherit' ), true ) ) {
+			$item['reason'] = __( 'This page is not available for selection.', 'wakalang' );
+		} elseif ( $link && $link->language_code() !== $this->languages->default_code() ) {
+			$item['reason'] = __( 'Select a page in the default language.', 'wakalang' );
+		}
+		return $item;
+	}
+
+	/**
+	 * Render a progressively enhanced picker; keep the existing CSV contract.
+	 *
+	 * @param int[] $ids Saved IDs.
+	 * @return void
+	 */
+	private function render_picker( array $ids ) {
+		$this->picker_translations()->find_for_objects( 'post', $ids );
+		$items = array_map( array( $this, 'describe_post' ), array_map( 'intval', $ids ) );
+		$text  = array(
+			'loading'  => __( 'Searching…', 'wakalang' ),
+			'empty'    => __( 'No matching pages. Try another title.', 'wakalang' ),
+			'failed'   => __( 'Could not load pages. Try searching again.', 'wakalang' ),
+			'add'      => __( 'Add', 'wakalang' ),
+			'remove'   => __( 'Remove', 'wakalang' ),
+			'selected' => __( 'Already selected', 'wakalang' ),
+			'limit'    => __( 'A launch set can contain up to 100 pages.', 'wakalang' ),
+			'done'     => __( 'Search complete. Choose a page below.', 'wakalang' ),
+		);
+		?>
+		<div id="wakalang-launch-picker" data-items="<?php echo esc_attr( (string) wp_json_encode( $items ) ); ?>" data-text="<?php echo esc_attr( (string) wp_json_encode( $text ) ); ?>" data-url="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( self::NONCE_ACTION ) ); ?>">
+			<div class="wakalang-picker-ui" hidden>
+				<label for="wakalang-launch-search"><?php esc_html_e( 'Search pages by title', 'wakalang' ); ?></label><br />
+				<input type="search" id="wakalang-launch-search" class="regular-text" aria-describedby="wakalang-launch-search-status" />
+				<button type="button" class="button" data-search><?php esc_html_e( 'Search pages', 'wakalang' ); ?></button>
+				<p id="wakalang-launch-search-status" role="status" aria-live="polite"></p>
+				<ul data-results aria-label="<?php esc_attr_e( 'Search results', 'wakalang' ); ?>"></ul>
+				<button type="button" class="button" data-more hidden style="display:none"><?php esc_html_e( 'More results', 'wakalang' ); ?></button>
+				<h3><?php esc_html_e( 'Selected pages', 'wakalang' ); ?></h3>
+				<ul data-selected aria-label="<?php esc_attr_e( 'Selected pages', 'wakalang' ); ?>"></ul>
+			</div>
+			<p class="description"><?php esc_html_e( 'Choose pages in the default language. Unavailable saved pages remain selected until you remove them.', 'wakalang' ); ?></p>
+			<details data-ids><summary><?php esc_html_e( 'Page IDs (advanced)', 'wakalang' ); ?></summary>
+				<label class="screen-reader-text" for="wakalang-launch-set-posts"><?php esc_html_e( 'Page IDs', 'wakalang' ); ?></label>
+				<textarea name="post_ids" id="wakalang-launch-set-posts" rows="3" class="large-text code"><?php echo esc_textarea( implode( ',', array_map( 'intval', $ids ) ) ); ?></textarea>
+			</details>
+		</div>
+		<?php
 	}
 
 	/**
@@ -186,7 +362,7 @@ class LaunchSetPage {
 			$this->store->set_active( $requested_id );
 		}
 
-		$set       = $this->store->active();
+		$set       = null !== $this->submitted ? $this->submitted : $this->store->active();
 		$report    = is_array( $set ) ? $this->evaluator->evaluate( $set ) : array(
 			'ready' => false,
 			'cells' => array(),
@@ -225,10 +401,9 @@ class LaunchSetPage {
 						<td><input name="set_name" id="wakalang-launch-set-name" type="text" class="regular-text" value="<?php echo esc_attr( is_array( $set ) && isset( $set['name'] ) ? (string) $set['name'] : '' ); ?>" required /></td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="wakalang-launch-set-posts"><?php esc_html_e( 'Page IDs', 'wakalang' ); ?></label></th>
+						<th scope="row"><?php esc_html_e( 'Pages', 'wakalang' ); ?></th>
 						<td>
-							<textarea name="post_ids" id="wakalang-launch-set-posts" rows="3" class="large-text code"><?php echo esc_textarea( implode( ',', array_map( 'intval', (array) $post_ids ) ) ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Comma-separated post IDs in the default language (for example product, pricing, FAQ pages).', 'wakalang' ); ?></p>
+							<?php $this->render_picker( (array) $post_ids ); ?>
 						</td>
 					</tr>
 					<tr>

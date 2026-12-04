@@ -10,6 +10,7 @@ namespace WakaLang\Frontend;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\BrowserLanguageDetector;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Routing\RequestUri;
 use WakaLang\Routing\UrlBuilder;
 use WakaLang\Routing\UrlPrefixParser;
 
@@ -180,6 +181,11 @@ class RedirectController {
 	 * @return void
 	 */
 	private function maybe_redirect_root() {
+		// A retired term requested as /?cat=ID is a 404, not a home visit.
+		if ( is_404() ) {
+			return;
+		}
+
 		if ( empty( $this->options->get_settings()['detect_browser_language_on_root'] ) ) {
 			return;
 		}
@@ -332,7 +338,7 @@ class RedirectController {
 	 * @return string
 	 */
 	private function current_url() {
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$request_uri = RequestUri::current( '/' );
 
 		return $this->raw_home_url() . ltrim( $request_uri, '/' );
 	}
@@ -343,7 +349,7 @@ class RedirectController {
 	 * @return string
 	 */
 	private function request_path() {
-		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$request_uri = RequestUri::current( '/' );
 		$path        = wp_parse_url( $request_uri, PHP_URL_PATH );
 
 		return is_string( $path ) ? $path : '/';

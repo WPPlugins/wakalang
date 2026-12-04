@@ -15,8 +15,9 @@ use WakaLang\Translation\TranslationResolver;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * WakaLang deliberately emits no canonical tag of its own (PRODUCT_SPEC §8.2) —
- * that stays WordPress core's or an SEO plugin's job. What was missing was the
+ * Ordinary pages emit no WakaLang canonical tag (PRODUCT_SPEC §8.2) —
+ * that stays WordPress core's or an SEO plugin's job. Opt-in virtual source
+ * views are the narrow exception; SourceFallback owns their canonical. What was missing was the
  * seam PRODUCT_SPEC §8.2 promised: a way for a theme, or a thin SEO-plugin
  * integration, to ask "what is the language-correct canonical URL for this
  * object?" and get an answer that accounts for WakaLang's own translation
