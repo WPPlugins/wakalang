@@ -14,7 +14,9 @@ use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Migration\CutoverGuard;
+use WakaLang\Migration\WpmlStringImporter;
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
 use WakaLang\Migration\QTranslateImporter;
@@ -234,5 +236,9 @@ class CliBootstrap {
 			WP_CLI::add_command( 'wakalang cutover', array( $cutover, 'run' ) );
 			WP_CLI::add_command( 'wakalang cutover-restore', array( $cutover, 'restore' ) );
 		}
+
+		// WPML String Translation (site title, tagline) -> WakaLang string store.
+		$strings = new MigrateStringsCommand( new WpmlStringImporter( $GLOBALS['wpdb'], new StringTranslations(), $this->languages ) );
+		WP_CLI::add_command( 'wakalang migrate-strings', array( $strings, 'run' ) );
 	}
 }

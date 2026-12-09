@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,9 +21,9 @@ The free plugin is complete for manual multilingual publishing and makes no exte
 * Register the languages your site offers (code, locale, names, URL prefix, default).
 * URL-prefix routing: every page is reachable under each language prefix (`/en/…`, `/ja/…`), with the prefix as the single source of truth for the active language.
 * A language switcher with automatic header/footer placement, an editor block, the `[wakalang_switcher]` shortcode, and the `wakalang_language_switcher()` template function — with optional flags rendered as Unicode emoji (no external requests).
-* `hreflang` alternate links (and an optional `x-default`) for translated content. If `x_default_url` is left empty, WakaLang derives it from the current page's default-language URL.
-* Internal links, menu links, the site/home link, and block-theme (FSE) navigation all keep the current language's URL prefix.
-* Link posts, pages, and taxonomy terms into translation groups from a post or term editor, and create draft translations.
+* `hreflang` alternate links in `<head>` for singular posts and pages, the front page, taxonomy term archives, and other language-scoped archives (including paginated pages), with an optional `x-default`. If `x_default_url` is left empty, WakaLang derives it from the current page's default-language URL.
+* Internal links, menu links, the site/home link, and block-theme (FSE) navigation keep the current language's URL prefix. On WordPress 6.9+, Navigation Link and Navigation Submenu blocks can bind their URLs to the viewed page's translation in the current language (support follows core's bindings table).
+* Link posts, pages, and taxonomy terms into translation groups from a post or term editor, and create draft translations. A read-only `wakalang` REST field on posts and terms exposes the same translation graph (language, group, and members) to headless front ends; the separate WakaLang WPGraphQL adapter adds matching term fields plus hreflang `alternates` and `xDefaultUrl` in GraphQL.
 * Archive, search, RSS/Atom feeds, and the core `wp-sitemap.xml` are scoped to the current language.
 * Translate taxonomy terms (category, tag, custom taxonomy) with per-language name and slug.
 * Manage a per-translation SEO title and meta description, handed to WordPress core and to Yoast / Rank Math (their own meta is never touched).
@@ -124,6 +124,9 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 
 == Upgrade Notice ==
 
+= 0.8.0 =
+Highlights: Add zh-hans and zh-hant language presets so sites migrating from WPML can keep their /zh-hans/; Add wp wakalang migrate-strings wpml to import WPML's per-language site title.
+
 = 0.7.0 =
 Highlights: Bind Navigation Link and Navigation Submenu URLs to the viewed page's translation on WordPress 6.9+; Expose the translation graph for taxonomy terms; Add a language connection argument in the WPGraphQL adapter: posts / pages / contentNodes. Plus 11 more; see the Changelog.
 
@@ -146,6 +149,10 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.8.0 =
+* Add zh-hans and zh-hant language presets so sites migrating from WPML can keep their /zh-hans/ and /zh-hant/ URLs without typing the code by hand.
+* Add `wp wakalang migrate-strings wpml` to import WPML's per-language site title and tagline into the String translations store (preview by default; never overwrites existing values).
 
 = 0.7.0 =
 * Bind Navigation Link and Navigation Submenu URLs to the viewed page's translation on WordPress 6.9+, and site strings or current-language labels to List Item text on WordPress 7.1+ (Issue #742). Support follows core's own bindings table, so older versions keep their existing behavior.
@@ -260,19 +267,4 @@ Maintenance update for the plugin details link.
 = 0.6.4 =
 * Memoize merged settings and schema defaults.
 * Resolve 404 fallback target via bare permalink.
-
-= 0.6.2 =
-* Add bulk language assignment to the post list.
-* Add edit, enable/disable, and reorder to the Languages page.
-* Add term translation search and draft creation (#442).
-* Show source-change diffs and add bulk needs-update resolution.
-* Add bulk translation-draft creation to the Translation Hub.
-* Add confirm-before-destructive-action and notice dismissal.
-* Add versioned DB migrations.
-* Resolve menu items via known object id instead of URL reverse lookup.
-* Fall back to a display name when no flag emoji resolves.
-* Detect and recover from a missing translations table.
-* Remove residual WakaLang data.
-* Verify critical write results.
-* Localize GFMR and CLI notices.
 

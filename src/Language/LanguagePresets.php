@@ -54,6 +54,20 @@ class LanguagePresets {
 			'text_direction' => 'ltr',
 		),
 		array(
+			'code'           => 'zh-hans',
+			'locale'         => 'zh_CN',
+			'name'           => 'Chinese (Simplified, zh-hans prefix)',
+			'native_name'    => '简体中文',
+			'text_direction' => 'ltr',
+		),
+		array(
+			'code'           => 'zh-hant',
+			'locale'         => 'zh_TW',
+			'name'           => 'Chinese (Traditional, zh-hant prefix)',
+			'native_name'    => '繁體中文',
+			'text_direction' => 'ltr',
+		),
+		array(
 			'code'           => 'de',
 			'locale'         => 'de_DE',
 			'name'           => 'German',

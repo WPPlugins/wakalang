@@ -6,6 +6,14 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-09
+### Added
+- Add zh-hans and zh-hant language presets so sites migrating from WPML can
+  keep their /zh-hans/ and /zh-hant/ URLs without typing the code by hand.
+- Add `wp wakalang migrate-strings wpml` to import WPML's per-language site
+  title and tagline into the String translations store (preview by default;
+  never overwrites existing values).
+
 ## [0.7.0] - 2026-12-04
 ### Added
 - Bind Navigation Link and Navigation Submenu URLs to the viewed page's
