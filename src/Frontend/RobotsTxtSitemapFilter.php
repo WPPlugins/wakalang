@@ -7,6 +7,8 @@
 
 namespace WakaLang\Frontend;
 
+use WakaLang\Infrastructure\Options;
+use WakaLang\Integrations\RankMathSitemapLocator;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Routing\UrlBuilder;
 
@@ -28,8 +30,26 @@ defined( 'ABSPATH' ) || exit;
  * (`sitemap_force_core_with_seo_plugin`, Issue #679), this filter adds nothing.
  * A language line whose URL already appears in core's own output (the
  * unprefixed default language, most commonly) is never duplicated.
+ *
+ * Rank Math (W14): Rank Math disables the core sitemap and writes only its own
+ * unprefixed `sitemap_index.xml` into robots.txt, while
+ * {@see RankMathSitemapLanguageFilter} serves one index per language
+ * (`/en/sitemap_index.xml`, Issue #891). When Rank Math's sitemap module is
+ * active and that per-language split is on (`query_filter_enabled`), this
+ * filter also appends one Rank Math index line per enabled language, with the
+ * same de-duplication. The core and Rank Math lines are decided independently,
+ * so running both sitemaps side by side lists both.
+ *
+ * The filter runs at priority {@see self::PRIORITY} (after 10): Rank Math's
+ * robots.txt editor replaces the whole output at priority 10, which would
+ * otherwise discard the per-language lines.
  */
 class RobotsTxtSitemapFilter {
+
+	/**
+	 * `robots_txt` priority: after Rank Math's priority-10 robots.txt editor.
+	 */
+	const PRIORITY = 20;
 
 	/**
 	 * Language registry.
@@ -46,14 +66,32 @@ class RobotsTxtSitemapFilter {
 	private $builder;
 
 	/**
+	 * Plugin options (the per-language sitemap split switch).
+	 *
+	 * @var Options
+	 */
+	private $options;
+
+	/**
+	 * Rank Math sitemap index locator.
+	 *
+	 * @var RankMathSitemapLocator
+	 */
+	private $rank_math;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param LanguageRepository $repository Language registry.
-	 * @param UrlBuilder         $builder    URL builder.
+	 * @param LanguageRepository          $repository Language registry.
+	 * @param UrlBuilder                  $builder    URL builder.
+	 * @param Options|null                $options    Plugin options (defaults to a fresh reader).
+	 * @param RankMathSitemapLocator|null $rank_math  Rank Math locator (defaults to the live one).
 	 */
-	public function __construct( LanguageRepository $repository, UrlBuilder $builder ) {
+	public function __construct( LanguageRepository $repository, UrlBuilder $builder, ?Options $options = null, ?RankMathSitemapLocator $rank_math = null ) {
 		$this->repository = $repository;
 		$this->builder    = $builder;
+		$this->options    = null !== $options ? $options : new Options();
+		$this->rank_math  = null !== $rank_math ? $rank_math : new RankMathSitemapLocator();
 	}
 
 	/**
@@ -62,7 +100,7 @@ class RobotsTxtSitemapFilter {
 	 * @return void
 	 */
 	public function register() {
-		add_filter( 'robots_txt', array( $this, 'filter' ), 10, 2 );
+		add_filter( 'robots_txt', array( $this, 'filter' ), self::PRIORITY, 2 );
 	}
 
 	/**
@@ -84,27 +122,29 @@ class RobotsTxtSitemapFilter {
 			return $output;
 		}
 
-		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- reading WordPress core's own hook, mirrors SitemapCheck.
-		if ( ! apply_filters( 'wp_sitemaps_enabled', true ) ) {
+		$paths = $this->sitemap_paths();
+		if ( empty( $paths ) ) {
 			return $output;
 		}
 
 		$existing = $this->existing_sitemap_urls( $output );
 		$lines    = array();
 
-		foreach ( $this->repository->enabled() as $language ) {
-			$home = $this->builder->home( $language->code() );
-			if ( '' === $home ) {
-				continue;
-			}
+		foreach ( $paths as $path ) {
+			foreach ( $this->repository->enabled() as $language ) {
+				$home = $this->builder->home( $language->code() );
+				if ( '' === $home ) {
+					continue;
+				}
 
-			$sitemap_url = $home . 'wp-sitemap.xml';
-			if ( in_array( $sitemap_url, $existing, true ) ) {
-				continue;
-			}
+				$sitemap_url = $home . $path;
+				if ( in_array( $sitemap_url, $existing, true ) ) {
+					continue;
+				}
 
-			$existing[] = $sitemap_url;
-			$lines[]    = 'Sitemap: ' . esc_url( $sitemap_url );
+				$existing[] = $sitemap_url;
+				$lines[]    = 'Sitemap: ' . esc_url( $sitemap_url );
+			}
 		}
 
 		if ( empty( $lines ) ) {
@@ -112,6 +152,32 @@ class RobotsTxtSitemapFilter {
 		}
 
 		return rtrim( $output, "\n" ) . "\n" . implode( "\n", $lines ) . "\n";
+	}
+
+	/**
+	 * Sitemap index paths (relative to a language home) to advertise.
+	 *
+	 * @return string[]
+	 */
+	private function sitemap_paths() {
+		$paths = array();
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- reading WordPress core's own hook, mirrors SitemapCheck.
+		if ( apply_filters( 'wp_sitemaps_enabled', true ) ) {
+			$paths[] = 'wp-sitemap.xml';
+		}
+
+		// Rank Math's per-language index exists only while the language split
+		// (RankMathSitemapLanguageFilter) is on; otherwise every language's
+		// index would list every language's content.
+		if ( $this->options->query_filter_enabled() ) {
+			$rank_math = $this->rank_math->index_path();
+			if ( '' !== $rank_math ) {
+				$paths[] = $rank_math;
+			}
+		}
+
+		return $paths;
 	}
 
 	/**

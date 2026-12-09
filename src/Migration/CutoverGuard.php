@@ -111,7 +111,8 @@ class CutoverGuard {
 		$diff_builder = new UrlDiffBuilder(
 			$this->projected_prefixes( $source, $plan ),
 			$this->languages->default_code(),
-			$this->options->hides_default_prefix()
+			self::projected_hides_default_prefix( $plan, $this->options->hides_default_prefix() ),
+			$source->legacy_url_scheme()
 		);
 
 		$result['url_diffs']         = $diff_builder->build( $relationships );
@@ -119,6 +120,25 @@ class CutoverGuard {
 		$result['redirect_csv']      = RedirectCsvBuilder::build( $result['url_diffs'] );
 
 		return $result;
+	}
+
+	/**
+	 * Whether the default language will be unprefixed once the plan is applied.
+	 *
+	 * The import may switch url_mode to the source's URL format (Issue W9); the
+	 * preflight URL diff has to describe the URLs as they will be after cutover,
+	 * not as they are now.
+	 *
+	 * @param array<string,mixed> $plan    Migrator plan.
+	 * @param bool                $current Whether the default prefix is hidden now.
+	 * @return bool
+	 */
+	private static function projected_hides_default_prefix( array $plan, $current ) {
+		if ( isset( $plan['url_mode']['status'], $plan['url_mode']['proposed'] ) && 'would_change' === $plan['url_mode']['status'] ) {
+			return 'hide_default_prefix' === $plan['url_mode']['proposed'];
+		}
+
+		return (bool) $current;
 	}
 
 	/**

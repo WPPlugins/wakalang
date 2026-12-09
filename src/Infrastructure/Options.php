@@ -492,9 +492,28 @@ class Options {
 	 */
 	public function maybe_seed_settings() {
 		if ( ! $this->has_saved_settings() ) {
-			update_option( self::SETTINGS, self::default_settings(), true );
+			update_option( self::SETTINGS, self::seed_settings(), true );
 			self::flush_settings_cache();
 		}
+	}
+
+	/**
+	 * The settings written on a fresh install (Issue W9).
+	 *
+	 * Same as {@see default_settings()} except that url_mode is
+	 * `hide_default_prefix`: activating WakaLang on a site that already has
+	 * content keeps every existing URL (and `/`) where it is, instead of moving
+	 * the default language under `/<code>/`. Only the seeded value changes; the
+	 * schema fallback stays `prefix_all`, so a site whose stored settings predate
+	 * this (or lack the key) keeps the mode it has been serving.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function seed_settings() {
+		$settings             = self::default_settings();
+		$settings['url_mode'] = 'hide_default_prefix';
+
+		return $settings;
 	}
 
 	/**

@@ -40,12 +40,14 @@ if ( $wakalang_should_delete ) {
 	delete_option( 'wakalang_languages' );
 	delete_option( 'wakalang_content_schema' );
 	delete_option( 'wakalang_string_translations' );
+	delete_option( 'wakalang_option_translations' );
 	delete_option( 'wakalang_menu_locations' );
 	delete_option( 'wakalang_navigation_refs' );
 	delete_option( 'wakalang_block_refs' );
 	delete_option( 'wakalang_seo_consistency' );
 	delete_option( 'wakalang_wizard_state' );
 	delete_option( 'wakalang_migration_backup' );
+	delete_option( 'wakalang_migration_prep_state' );
 	delete_option( 'wakalang_db_version' );
 	delete_option( 'wakalang_translation_map_last_changed' );
 	delete_post_meta_by_key( '_wakalang_seo_title' );

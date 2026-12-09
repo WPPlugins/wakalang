@@ -7,6 +7,7 @@
 
 namespace WakaLang\Migration;
 
+use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\TranslationRepository;
@@ -55,21 +56,30 @@ class Migrator {
 	private $translations;
 
 	/**
+	 * Options gateway, or null when url_mode carry-over is not wired.
+	 *
+	 * @var Options|null
+	 */
+	private $options;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LanguageRepository    $languages    Language registry.
 	 * @param TranslationRepository $translations Translation links repository.
+	 * @param Options|null          $options      Options gateway; enables the url_mode carry-over (Issue W9).
 	 */
-	public function __construct( LanguageRepository $languages, TranslationRepository $translations ) {
+	public function __construct( LanguageRepository $languages, TranslationRepository $translations, ?Options $options = null ) {
 		$this->languages    = $languages;
 		$this->translations = $translations;
+		$this->options      = $options;
 	}
 
 	/**
 	 * Preview the import without writing anything.
 	 *
 	 * @param MigrationSource     $source Source to read.
-	 * @param array<string,mixed> $opts   Options (import_languages, limit).
+	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode).
 	 * @return array<string,mixed>
 	 */
 	public function plan( MigrationSource $source, array $opts = array() ) {
@@ -80,7 +90,7 @@ class Migrator {
 	 * Perform the import.
 	 *
 	 * @param MigrationSource     $source Source to read.
-	 * @param array<string,mixed> $opts   Options (import_languages, limit).
+	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode).
 	 * @return array<string,mixed>
 	 */
 	public function migrate( MigrationSource $source, array $opts = array() ) {
@@ -151,6 +161,12 @@ class Migrator {
 				'skip_reasons'     => array(),
 				'details'          => array(),
 			),
+			'url_mode'  => array(
+				'status'   => 'not_applicable',
+				'current'  => null === $this->options ? '' : $this->options->url_mode(),
+				'proposed' => '',
+				'reason'   => '',
+			),
 		);
 
 		if ( ! $source->is_available() ) {
@@ -161,7 +177,71 @@ class Migrator {
 		$known = $this->import_languages( $source, $import_languages, $execute, $result );
 		$this->import_relationships( $source, $known, $limit, $execute, $result );
 
+		$apply_url_mode = ! isset( $opts['apply_url_mode'] ) || (bool) $opts['apply_url_mode'];
+		$this->carry_over_url_mode( $source, $apply_url_mode, $execute, $result );
+
 		return $result;
+	}
+
+	/**
+	 * Carry the source's URL format over to WakaLang's url_mode (Issue W9).
+	 *
+	 * Statuses: `not_applicable` (the source has no URL settings, or no options
+	 * gateway is wired), `skipped` (the caller opted out), `unsupported` (the
+	 * source uses domains or a query parameter), `default_language_mismatch`
+	 * (hiding the default prefix would hide a different language than the source
+	 * did), `unchanged`, `would_change` (dry run) and `changed` (written, with the
+	 * rewrite rules flushed). Only `changed` writes anything.
+	 *
+	 * @param MigrationSource     $source  Source.
+	 * @param bool                $apply   Whether the caller allows the change.
+	 * @param bool                $execute Whether to write.
+	 * @param array<string,mixed> $result  Result accumulator (by reference).
+	 * @return void
+	 */
+	private function carry_over_url_mode( MigrationSource $source, $apply, $execute, array &$result ) {
+		if ( null === $this->options || ! $source instanceof UrlModeHintSource ) {
+			return;
+		}
+
+		$hint = $source->url_mode_hint();
+		if ( null === $hint ) {
+			return;
+		}
+
+		$mode                           = (string) $hint['mode'];
+		$result['url_mode']['proposed'] = $mode;
+		$result['url_mode']['reason']   = (string) $hint['reason'];
+
+		if ( ! $apply ) {
+			$result['url_mode']['status'] = 'skipped';
+			return;
+		}
+
+		if ( '' === $mode ) {
+			$result['url_mode']['status'] = 'unsupported';
+			return;
+		}
+
+		$source_default = (string) $hint['default_language'];
+		if ( 'hide_default_prefix' === $mode && '' !== $source_default && $source_default !== $this->languages->default_code() ) {
+			$result['url_mode']['status'] = 'default_language_mismatch';
+			return;
+		}
+
+		if ( $mode === $result['url_mode']['current'] ) {
+			$result['url_mode']['status'] = 'unchanged';
+			return;
+		}
+
+		if ( ! $execute ) {
+			$result['url_mode']['status'] = 'would_change';
+			return;
+		}
+
+		$this->options->patch_settings( array( 'url_mode' => $mode ) );
+		flush_rewrite_rules();
+		$result['url_mode']['status'] = 'changed';
 	}
 
 	/**

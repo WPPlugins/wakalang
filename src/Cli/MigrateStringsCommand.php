@@ -7,6 +7,7 @@
 
 namespace WakaLang\Cli;
 
+use WakaLang\Migration\WpmlAdminTextImporter;
 use WakaLang\Migration\WpmlStringImporter;
 use WP_CLI;
 
@@ -14,7 +15,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Imports WPML String Translation values (site title, tagline) into WakaLang's
- * per-language string store. Thin wrapper over {@see WpmlStringImporter};
+ * per-language string store, and WPML admin texts (translated theme/plugin
+ * option strings) into the option translation store. Thin wrapper over
+ * {@see WpmlStringImporter} and {@see WpmlAdminTextImporter};
  * previews by default, writes only with `--execute`, never overwrites a value
  * already set in WakaLang. Local reads/writes only.
  */
@@ -28,16 +31,25 @@ class MigrateStringsCommand {
 	private $importer;
 
 	/**
+	 * Admin-text importer (null keeps the title/tagline-only behaviour).
+	 *
+	 * @var WpmlAdminTextImporter|null
+	 */
+	private $admin_texts;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param WpmlStringImporter $importer WPML string importer.
+	 * @param WpmlStringImporter         $importer    WPML string importer.
+	 * @param WpmlAdminTextImporter|null $admin_texts WPML admin-text importer.
 	 */
-	public function __construct( WpmlStringImporter $importer ) {
-		$this->importer = $importer;
+	public function __construct( WpmlStringImporter $importer, $admin_texts = null ) {
+		$this->importer    = $importer;
+		$this->admin_texts = $admin_texts instanceof WpmlAdminTextImporter ? $admin_texts : null;
 	}
 
 	/**
-	 * Import WPML site title and tagline translations.
+	 * Import WPML site title, tagline and admin-text (option string) translations.
 	 *
 	 * ## OPTIONS
 	 *
@@ -67,7 +79,12 @@ class MigrateStringsCommand {
 			WP_CLI::error( __( 'WPML string translation tables were not found.', 'wakalang' ) );
 		}
 
+		$admin = null !== $this->admin_texts ? $this->admin_texts->import( $execute ) : null;
+
 		if ( isset( $assoc_args['format'] ) && 'json' === $assoc_args['format'] ) {
+			if ( null !== $admin ) {
+				$report['admin_texts'] = $admin;
+			}
 			WP_CLI::line( (string) wp_json_encode( $report ) );
 		} else {
 			CliOutput::map(
@@ -78,6 +95,19 @@ class MigrateStringsCommand {
 					'skipped'  => count( $report['skipped'] ),
 				)
 			);
+
+			if ( null !== $admin ) {
+				WP_CLI::line( __( 'Admin texts (theme/plugin option strings):', 'wakalang' ) );
+				CliOutput::map(
+					'table',
+					array(
+						'imported' => count( $admin['imported'] ),
+						'kept'     => count( $admin['kept'] ),
+						'skipped'  => count( $admin['skipped'] ),
+					)
+				);
+				CliOutput::rows( 'table', self::admin_rows( $admin ) );
+			}
 		}
 
 		if ( $execute ) {
@@ -85,11 +115,34 @@ class MigrateStringsCommand {
 				sprintf(
 					/* translators: %d: imported value count. */
 					__( 'Imported %d string translation value(s).', 'wakalang' ),
-					count( $report['imported'] )
+					count( $report['imported'] ) + ( null !== $admin ? count( $admin['imported'] ) : 0 )
 				)
 			);
 		} else {
 			WP_CLI::line( __( 'Dry run: nothing was written. Re-run with --execute to import.', 'wakalang' ) );
 		}
+	}
+
+	/**
+	 * One listing row per admin-text item, with its outcome.
+	 *
+	 * @param array<string,mixed> $admin Admin-text report.
+	 * @return array<int,array<string,string>>
+	 */
+	private static function admin_rows( array $admin ) {
+		$rows = array();
+
+		foreach ( array( 'imported', 'kept', 'skipped' ) as $status ) {
+			foreach ( $admin[ $status ] as $item ) {
+				$rows[] = array(
+					'status'   => isset( $item['reason'] ) ? $status . ':' . $item['reason'] : $status,
+					'language' => (string) $item['language'],
+					'option'   => (string) $item['option'],
+					'path'     => (string) $item['path'],
+				);
+			}
+		}
+
+		return $rows;
 	}
 }

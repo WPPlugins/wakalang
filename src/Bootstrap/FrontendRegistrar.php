@@ -32,6 +32,7 @@ use WakaLang\Frontend\SingularLanguageGuard;
 use WakaLang\Frontend\SingularSlugLanguageResolver;
 use WakaLang\Frontend\StaticPageFilter;
 use WakaLang\Frontend\LanguageSwitcher;
+use WakaLang\Integrations\ContactForm7Integration;
 use WakaLang\Seo\SeoMetaRenderer;
 
 /**
@@ -83,8 +84,9 @@ class FrontendRegistrar {
 		( new OpenGraphLocaleRenderer( $c->repository(), $c->context(), $c->resolver(), $c->options() ) )->register();
 
 		// One `Sitemap:` line per enabled language in robots.txt, deferring to
-		// core's own wp_sitemaps_enabled decision (Issue #711).
-		( new RobotsTxtSitemapFilter( $c->repository(), $c->builder() ) )->register();
+		// core's own wp_sitemaps_enabled decision (Issue #711), plus one Rank
+		// Math sitemap index line per language when its module is active (W14).
+		( new RobotsTxtSitemapFilter( $c->repository(), $c->builder(), $c->options() ) )->register();
 
 		// 404 cross-language fallback notice (Issue #348): offer a link to
 		// another language's translation of the same content, when one exists.
@@ -141,6 +143,19 @@ class FrontendRegistrar {
 		// Rank Math builds its own sitemaps, so the core filter above never sees
 		// them; drop other languages' entries there too (Issue #891).
 		add_action( 'init', array( new RankMathSitemapLanguageFilter( $c->translations(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
+
+		// Render each language's translated Contact Form 7 form for
+		// [contact-form-7 id="…"] (W12). Built only when CF7 is loaded, so sites
+		// without CF7 never autoload the class.
+		add_action(
+			'init',
+			static function () use ( $c ) {
+				if ( ! defined( 'WPCF7_VERSION' ) ) {
+					return;
+				}
+				( new ContactForm7Integration( $c->translation_resolver(), $c->context() ) )->register();
+			}
+		);
 
 		// Keep internal links, classic + block nav-menu URLs and home_url() output
 		// on the current language.

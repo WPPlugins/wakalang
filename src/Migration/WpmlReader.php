@@ -25,7 +25,22 @@ defined( 'ABSPATH' ) || exit;
  * WPML surface. The reads live in overridable `fetch_*` seams so the
  * normalisation can be unit-tested without a database.
  */
-class WpmlReader implements MigrationSource {
+class WpmlReader implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource {
+
+	/**
+	 * WPML `language_negotiation_type`: languages in directories.
+	 */
+	const NEGOTIATION_DIRECTORY = 1;
+
+	/**
+	 * WPML `language_negotiation_type`: a different domain per language.
+	 */
+	const NEGOTIATION_DOMAIN = 2;
+
+	/**
+	 * WPML `language_negotiation_type`: language in a `?lang=` parameter.
+	 */
+	const NEGOTIATION_PARAMETER = 3;
 
 	/**
 	 * WordPress database access.
@@ -97,12 +112,33 @@ class WpmlReader implements MigrationSource {
 	}
 
 	/**
+	 * WPML's URL format (directory / domain / parameter, default language
+	 * shown or hidden), read from `icl_sitepress_settings` so the cutover's old
+	 * URLs do not depend on WPML still filtering permalinks (W8).
+	 *
+	 * Reads the same option through the same seam as {@see url_mode_hint()}
+	 * (W9): the hint decides the *new* url_mode, this rebuilds the *old* URLs.
+	 *
+	 * @return LegacyUrlScheme
+	 */
+	public function legacy_url_scheme() {
+		$codes = array();
+
+		foreach ( $this->languages() as $language ) {
+			$codes[] = (string) $language['code'];
+		}
+
+		return LegacyUrlScheme::from_wpml_settings( $this->fetch_sitepress_settings(), $codes );
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function relationships() {
 		$by_trid = array();
 		$rows    = $this->fetch_translation_rows();
 		$terms   = $this->resolve_term_taxonomy_ids( $rows );
+		$posts   = $this->resolve_post_types( $rows );
 
 		foreach ( $rows as $row ) {
 			$row  = (array) $row;
@@ -125,6 +161,8 @@ class WpmlReader implements MigrationSource {
 
 			if ( 'term' === $object_type ) {
 				$member = $this->resolve_term_member( $member, $terms );
+			} elseif ( 'post' === $object_type ) {
+				$member = $this->resolve_post_member( $member, $posts );
 			}
 
 			$by_trid[ $trid ][] = $member;
@@ -169,6 +207,78 @@ class WpmlReader implements MigrationSource {
 		$member['object_id'] = $actual['term_id'];
 
 		return $member;
+	}
+
+	/**
+	 * Skip a WPML post member that is orphaned or is a revision (W10).
+	 *
+	 * `icl_translations` can outlive the post it points at (a post deleted while
+	 * WPML was inactive), and some sites carry rows for revisions. Neither is a
+	 * translatable object: an orphan would link a non-existent id and a revision
+	 * would put a history snapshot into a translation group. Both are returned
+	 * with `object_id` 0 and a `skip_reason` (`post_not_found` / `revision`) so
+	 * the importer counts them per reason instead of linking them. The original
+	 * id is kept as `source_element_id` for evidence.
+	 *
+	 * @param array<string,mixed> $member Normalised member.
+	 * @param array<int,string>   $posts  Post id => real post_type.
+	 * @return array<string,mixed>
+	 */
+	private function resolve_post_member( array $member, array $posts ) {
+		$id = (int) $member['object_id'];
+
+		if ( $id <= 0 ) {
+			return $member;
+		}
+
+		$reason = null;
+		if ( ! isset( $posts[ $id ] ) ) {
+			$reason = 'post_not_found';
+		} elseif ( 'revision' === $member['object_subtype'] || 'revision' === $posts[ $id ] ) {
+			$reason = 'revision';
+		}
+
+		if ( null === $reason ) {
+			return $member;
+		}
+
+		$member['source_element_id'] = $id;
+		$member['object_id']         = 0;
+		$member['skip_reason']       = $reason;
+
+		return $member;
+	}
+
+	/**
+	 * Resolve every post row's real post_type in one batched lookup.
+	 *
+	 * @param array<int,array<string,mixed>> $rows icl_translations rows.
+	 * @return array<int,string> Post id => post_type; absent ids do not exist.
+	 */
+	private function resolve_post_types( array $rows ) {
+		$ids = array();
+
+		foreach ( $rows as $row ) {
+			$row = (array) $row;
+			$id  = isset( $row['element_id'] ) ? (int) $row['element_id'] : 0;
+			if ( $id > 0 && 0 === strpos( isset( $row['element_type'] ) ? (string) $row['element_type'] : '', 'post_' ) ) {
+				$ids[ $id ] = $id;
+			}
+		}
+
+		if ( empty( $ids ) ) {
+			return array();
+		}
+
+		$map = array();
+		foreach ( $this->fetch_post_rows( array_values( $ids ) ) as $row ) {
+			$row = (array) $row;
+			if ( isset( $row['ID'], $row['post_type'] ) ) {
+				$map[ (int) $row['ID'] ] = (string) $row['post_type'];
+			}
+		}
+
+		return $map;
 	}
 
 	/**
@@ -293,12 +403,89 @@ class WpmlReader implements MigrationSource {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * Reads `language_negotiation_type` and `urls.directory_for_default_language`
+	 * from `icl_sitepress_settings` (Issue W9).
+	 */
+	public function url_mode_hint() {
+		$settings = $this->fetch_sitepress_settings();
+		if ( ! is_array( $settings ) || ! isset( $settings['language_negotiation_type'] ) ) {
+			return null;
+		}
+
+		$hint                     = self::map_url_mode( $settings );
+		$hint['default_language'] = isset( $settings['default_language'] ) ? (string) $settings['default_language'] : '';
+
+		return $hint;
+	}
+
+	/**
+	 * Map WPML's URL settings onto WakaLang's url_mode.
+	 *
+	 * - Directories, default language at the root → `hide_default_prefix`.
+	 * - Directories, default language in its own directory → `prefix_all`.
+	 * - Domains or a `?lang=` parameter → '' (WakaLang only supports prefixes).
+	 *
+	 * @param array<string,mixed> $settings icl_sitepress_settings value.
+	 * @return array{mode:string,reason:string}
+	 */
+	public static function map_url_mode( array $settings ) {
+		$type = isset( $settings['language_negotiation_type'] ) ? (int) $settings['language_negotiation_type'] : 0;
+
+		if ( self::NEGOTIATION_DIRECTORY === $type ) {
+			$urls             = isset( $settings['urls'] ) && is_array( $settings['urls'] ) ? $settings['urls'] : array();
+			$prefixed_default = ! empty( $urls['directory_for_default_language'] );
+
+			if ( $prefixed_default ) {
+				return array(
+					'mode'   => 'prefix_all',
+					'reason' => 'wpml_directory_default_prefixed',
+				);
+			}
+
+			return array(
+				'mode'   => 'hide_default_prefix',
+				'reason' => 'wpml_directory_default_hidden',
+			);
+		}
+
+		if ( self::NEGOTIATION_DOMAIN === $type ) {
+			return array(
+				'mode'   => '',
+				'reason' => 'wpml_negotiation_domain',
+			);
+		}
+
+		if ( self::NEGOTIATION_PARAMETER === $type ) {
+			return array(
+				'mode'   => '',
+				'reason' => 'wpml_negotiation_parameter',
+			);
+		}
+
+		return array(
+			'mode'   => '',
+			'reason' => 'wpml_negotiation_unknown',
+		);
+	}
+
+	/**
+	 * The raw `icl_sitepress_settings` option (overridable for tests).
+	 *
+	 * @return mixed
+	 */
+	protected function fetch_sitepress_settings() {
+		return get_option( 'icl_sitepress_settings' );
+	}
+
+	/**
 	 * The default language code from icl_sitepress_settings (overridable).
 	 *
 	 * @return string
 	 */
 	protected function default_language_code() {
-		$settings = get_option( 'icl_sitepress_settings' );
+		$settings = $this->fetch_sitepress_settings();
 
 		return is_array( $settings ) && isset( $settings['default_language'] ) ? (string) $settings['default_language'] : '';
 	}
@@ -320,6 +507,32 @@ class WpmlReader implements MigrationSource {
 			ARRAY_A
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return $rows;
+	}
+
+	/**
+	 * `posts` rows (ID, post_type) for the given ids (overridable for tests).
+	 *
+	 * @param int[] $ids Post ids.
+	 * @return array<int,array<string,mixed>> Rows with ID and post_type.
+	 */
+	protected function fetch_post_rows( array $ids ) {
+		$table = $this->wpdb->posts;
+		$ids   = array_map( 'intval', $ids );
+		$rows  = array();
+
+		foreach ( array_chunk( $ids, 500 ) as $chunk ) {
+			$id_list = implode( ',', $chunk ); // Already cast to int above.
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core table; one-off migration read, ids are integer-cast.
+			$found = $this->wpdb->get_results(
+				"SELECT ID, post_type FROM {$table} WHERE ID IN ({$id_list})",
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+			$rows = array_merge( $rows, (array) $found );
+		}
 
 		return $rows;
 	}

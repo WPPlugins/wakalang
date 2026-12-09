@@ -68,6 +68,9 @@ class CutoverCommand {
 	 * [--languages]
 	 * : Register the source plugin's languages (default). WP-CLI reads `--no-languages` as `--languages=false`, so this flag has to be declared for the negation to be accepted.
 	 *
+	 * [--skip-url-mode]
+	 * : Keep WakaLang's URL mode as it is instead of carrying over the source's URL format (see `wp wakalang migrate`).
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run.
 	 *
@@ -97,7 +100,7 @@ class CutoverCommand {
 		} elseif ( 'json' === $format ) {
 			WP_CLI::line( (string) wp_json_encode( $result ) );
 		} else {
-			CliOutput::map( 'table', $this->summary( $result ) );
+			CliOutput::map( 'table', MigrationSourceResolver::with_skip_reasons( $this->summary( $result ), $result ) );
 		}
 
 		if ( $execute ) {
@@ -158,6 +161,8 @@ class CutoverCommand {
 			'links_conflicts'             => (int) $result['links']['conflicts'],
 			'links_failed'                => (int) $result['links']['failed'],
 			'links_remaining'             => (int) $result['links']['remaining'],
+			'url_mode_status'             => isset( $result['url_mode']['status'] ) ? (string) $result['url_mode']['status'] : 'not_applicable',
+			'url_mode_proposed'           => isset( $result['url_mode']['proposed'] ) ? (string) $result['url_mode']['proposed'] : '',
 			'url_diffs_changed'           => (int) $result['url_diffs_changed'],
 			'integrity_duplicates'        => count( $result['integrity']['duplicates'] ),
 			'integrity_orphaned'          => count( $result['integrity']['orphaned'] ),

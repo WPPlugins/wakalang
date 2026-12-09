@@ -29,6 +29,13 @@ class SourceFallback {
 	const QUERY_VAR = '_wakalang_source_fallback';
 
 	/**
+	 * Modes that accept the exact virtual source path (Issue #712 / W15).
+	 *
+	 * @var string[]
+	 */
+	const MODES = array( 'show_source', 'redirect_source' );
+
+	/**
 	 * Options.
 	 *
 	 * @var Options
@@ -88,6 +95,13 @@ class SourceFallback {
 	 * @var string
 	 */
 	private $redirect_url = '';
+
+	/**
+	 * Redirect status: 302 to a newly published translation, 301 to the source.
+	 *
+	 * @var int
+	 */
+	private $redirect_status = 302;
 
 	/**
 	 * A foreign source path that must remain a 404 instead of being guessed.
@@ -153,16 +167,18 @@ class SourceFallback {
 	 * @return mixed
 	 */
 	public function maybe_render( $preempt, $query ) {
-		$this->rejected     = false;
-		$this->source_id    = 0;
-		$this->source_url   = '';
-		$this->redirect_url = '';
-		$this->target_code  = '';
+		$this->rejected        = false;
+		$this->source_id       = 0;
+		$this->source_url      = '';
+		$this->redirect_url    = '';
+		$this->redirect_status = 302;
+		$this->target_code     = '';
 		if ( $query instanceof WP_Query ) {
 			$query->set( self::QUERY_VAR, false );
 		}
 		$settings = $this->options->get_settings();
-		if ( $preempt || 'show_source' !== $settings['missing_translation_mode'] || ! $query instanceof WP_Query || ! $query->is_main_query() || ! $query->is_singular( array( 'post', 'page' ) ) || $query->is_front_page() || $query->is_home() || $query->is_preview() || $query->is_feed() || $query->is_embed() ) {
+		$mode     = $settings['missing_translation_mode'];
+		if ( $preempt || ! in_array( $mode, self::MODES, true ) || ! $query instanceof WP_Query || ! $query->is_main_query() || ! $query->is_singular( array( 'post', 'page' ) ) || $query->is_front_page() || $query->is_home() || $query->is_preview() || $query->is_feed() || $query->is_embed() ) {
 			return $preempt;
 		}
 
@@ -194,6 +210,12 @@ class SourceFallback {
 					return $preempt;
 				}
 			}
+		}
+
+		if ( 'redirect_source' === $mode && '' === $this->redirect_url ) {
+			// W15: permanently send the virtual path to the same default-language page.
+			$this->redirect_url    = $source_url;
+			$this->redirect_status = 301;
 		}
 
 		$this->source_id   = (int) $post->ID;
@@ -278,11 +300,18 @@ class SourceFallback {
 	/**
 	 * Set headers and transfer old aliases to a newly published translation.
 	 *
+	 * In redirect_source mode an untranslated virtual path is answered with a
+	 * plain 301 to the source before any virtual-view header is sent.
+	 *
 	 * @return void
 	 */
 	public function prepare_response() {
 		if ( ! $this->active() ) {
 			return;
+		}
+		if ( 301 === $this->redirect_status ) {
+			wp_safe_redirect( $this->redirect_url, 301, 'WakaLang' );
+			exit;
 		}
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex', true );

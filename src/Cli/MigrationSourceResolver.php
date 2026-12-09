@@ -50,6 +50,7 @@ class MigrationSourceResolver {
 	public static function opts_from_args( array $assoc_args ) {
 		$opts = array(
 			'import_languages' => ! self::languages_disabled( $assoc_args ),
+			'apply_url_mode'   => ! isset( $assoc_args['skip-url-mode'] ),
 		);
 
 		if ( isset( $assoc_args['limit'] ) ) {
@@ -75,5 +76,37 @@ class MigrationSourceResolver {
 
 		return array_key_exists( 'languages', $assoc_args )
 			&& ( false === $assoc_args['languages'] || 'false' === $assoc_args['languages'] );
+	}
+
+	/**
+	 * Insert one `links_skipped_<reason>` row per skip reason after `links_skipped`.
+	 *
+	 * The per-reason counts already live in the result's `links.skip_reasons`
+	 * (JSON output); this makes the table output show them too, so a dry run
+	 * says why links were skipped (e.g. `post_not_found`, `revision`).
+	 *
+	 * @param array<string,mixed> $summary Flat summary map holding `links_skipped`.
+	 * @param array<string,mixed> $result  Migration / cutover result.
+	 * @return array<string,mixed>
+	 */
+	public static function with_skip_reasons( array $summary, array $result ) {
+		$reasons = isset( $result['links']['skip_reasons'] ) && is_array( $result['links']['skip_reasons'] ) ? $result['links']['skip_reasons'] : array();
+
+		if ( empty( $reasons ) ) {
+			return $summary;
+		}
+
+		ksort( $reasons );
+		$out = array();
+		foreach ( $summary as $key => $value ) {
+			$out[ $key ] = $value;
+			if ( 'links_skipped' === $key ) {
+				foreach ( $reasons as $reason => $count ) {
+					$out[ 'links_skipped_' . $reason ] = (int) $count;
+				}
+			}
+		}
+
+		return $out;
 	}
 }

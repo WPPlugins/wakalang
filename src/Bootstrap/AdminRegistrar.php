@@ -16,6 +16,7 @@ use WakaLang\Admin\GuidePage;
 use WakaLang\Admin\LaunchSetPage;
 use WakaLang\Admin\LanguagesPage;
 use WakaLang\Admin\MenuAssignmentNotice;
+use WakaLang\Admin\MigrationPrepModeNotice;
 use WakaLang\Admin\NoticeDismissal;
 use WakaLang\Admin\PluginLinks;
 use WakaLang\Admin\PostCategoryMetaBox;
@@ -66,12 +67,21 @@ class AdminRegistrar {
 	private $container;
 
 	/**
+	 * Whether WakaLang runs in migration preparation mode (W7).
+	 *
+	 * @var bool
+	 */
+	private $migration_prep_mode;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Container $container Shared service container.
+	 * @param Container $container           Shared service container.
+	 * @param bool      $migration_prep_mode Whether migration preparation mode is active.
 	 */
-	public function __construct( Container $container ) {
-		$this->container = $container;
+	public function __construct( Container $container, $migration_prep_mode = false ) {
+		$this->container           = $container;
+		$this->migration_prep_mode = (bool) $migration_prep_mode;
 	}
 
 	/**
@@ -88,6 +98,12 @@ class AdminRegistrar {
 		// admin screen; probes live, so it self-clears once maybe_upgrade()
 		// above (or a manual fix) restores the table.
 		( new TableInstallNotice( $wpdb, $c->options() ) )->register();
+
+		// WPML is active, so public URLs are left to it (W7): say so on every
+		// admin screen and point at the migration steps.
+		if ( $this->migration_prep_mode ) {
+			( new MigrationPrepModeNotice() )->register();
+		}
 		( new AdminAssets() )->init();
 		( new PluginLinks() )->init();
 		( new LanguagesPage( $c->repository() ) )->init();

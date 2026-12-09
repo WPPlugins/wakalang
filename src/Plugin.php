@@ -18,6 +18,7 @@ use WakaLang\Frontend\LanguageSwitcher;
 use WakaLang\Language\BrowserLanguageDetector;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\MigrationPrepMode;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -80,19 +81,24 @@ class Plugin {
 		$this->container = new Container( $this );
 		$container       = $this->container;
 
+		// Migration preparation mode (W7): while WPML is active it still owns
+		// the public URLs, so nothing that changes a public URL or response is
+		// wired. Decided once per request; admin, CLI and abilities stay on.
+		$routing_enabled = ! MigrationPrepMode::is_active();
+
 		// Core wiring runs on every request: front end, admin, REST, CLI, cron.
-		( new CoreRegistrar( $container, $this ) )->register();
+		( new CoreRegistrar( $container, $this, $routing_enabled ) )->register();
 
 		// Front-end page-render services only: each one self-guards with the
 		// very same conditions at filter time, so deferring their generation to
 		// a genuine front-end render changes nothing behaviourally and reclaims
 		// object generation on every other context (Issue #721, C-1).
-		if ( RequestContext::is_front_request() ) {
+		if ( $routing_enabled && RequestContext::is_front_request() ) {
 			( new FrontendRegistrar( $container ) )->register();
 		}
 
 		if ( RequestContext::is_admin_request() ) {
-			( new AdminRegistrar( $container ) )->register();
+			( new AdminRegistrar( $container, ! $routing_enabled ) )->register();
 		}
 
 		if ( RequestContext::is_cli_request() ) {

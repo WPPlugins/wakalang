@@ -328,7 +328,7 @@ class SetupWizardPage {
 		$inspection  = $this->inspector->inspect();
 		$default_row = $this->saved_language_row( $answers, 'default' );
 		$second_row  = $this->saved_language_row( $answers, 'second' );
-		$url_mode    = isset( $answers['url_mode'] ) && '' !== $answers['url_mode'] ? $answers['url_mode'] : 'prefix_all';
+		$url_mode    = isset( $answers['url_mode'] ) && '' !== $answers['url_mode'] ? $answers['url_mode'] : (string) $inspection['current_url_mode'];
 		?>
 		<p class="description"><?php esc_html_e( 'This scan is read-only. Nothing is written until you confirm on the next screen.', 'wakalang' ); ?></p>
 

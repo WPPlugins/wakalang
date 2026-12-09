@@ -2797,7 +2797,7 @@ msgid "Source menu (default language)"
 msgstr ""
 
 #: src/Admin/Tools/MenuSyncPanel.php:116
-msgid "Also assign the generated menus to the theme locations the source menu is assigned to."
+msgid "Also assign the generated or translated menus to the theme locations the source menu is assigned to."
 msgstr ""
 
 #: src/Admin/Tools/MenuSyncPanel.php:121
@@ -2854,6 +2854,10 @@ msgstr ""
 
 #: src/Admin/Tools/MenuSyncPanel.php:439
 msgid "menu created"
+msgstr ""
+
+#: src/Admin/Tools/MenuSyncPanel.php:466
+msgid "existing translated menu (linked by its translation group; its items are not changed)"
 msgstr ""
 
 #: src/Admin/Tools/MenuSyncPanel.php:439
@@ -2983,6 +2987,12 @@ msgstr ""
 #: src/Admin/Tools/MenuSyncPanel.php:659
 #, php-format
 msgid "Assign the generated %2$s menu to the \"%1$s\" location."
+msgstr ""
+
+#. translators: 1: theme location, 2: language code, 3: menu name.
+#: src/Admin/Tools/MenuSyncPanel.php:664
+#, php-format
+msgid "Assign the translated %2$s menu \"%3$s\" to the \"%1$s\" location."
 msgstr ""
 
 #: src/Admin/Tools/MigrationPanel.php:85
@@ -5136,4 +5146,26 @@ msgstr ""
 #: assets/blocks/language-switcher/src/block.json
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:119
+msgid "Redirect permanently (301) to the same default-language page"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:124
+msgid ""
+"Browsers and CDNs may keep a 301 for a long time, so visitors can still be "
+"sent to the default language after you publish a translation. Prefer the "
+"source display for pages you plan to translate."
+msgstr ""
+
+#. translators: %d: number of public source/target-language pairs.
+#: src/Diagnostics/Checks/SourceFallbackCheck.php:88
+#, php-format
+msgid ""
+"%d source/target-language pairs are candidates for a 301 redirect to the "
+"default-language page. Counts published, unprotected default-language posts "
+"and pages without a published target, excluding front/posts pages. Exact "
+"path routing and integration overrides may reduce this count. This is not a "
+"visitor count."
 msgstr ""

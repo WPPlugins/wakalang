@@ -64,6 +64,7 @@ use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Infrastructure\SettingsTransfer;
+use WakaLang\Infrastructure\OptionTranslations;
 use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Infrastructure\TranslatablePostTypes;
 use WakaLang\Integrations\MarkdownRendererIntegration;
@@ -457,6 +458,20 @@ class Container {
 	}
 
 	/**
+	 * Migrated option-string translations store (WPML admin texts).
+	 *
+	 * @return OptionTranslations
+	 */
+	public function option_translations() {
+		return $this->once(
+			'option_translations',
+			function () {
+				return new OptionTranslations();
+			}
+		);
+	}
+
+	/**
 	 * Core-string translations store (shared by the filter and the banner).
 	 *
 	 * @return StringTranslations
@@ -755,7 +770,7 @@ class Container {
 		return $this->once(
 			'migrator',
 			function () {
-				return new \WakaLang\Migration\Migrator( $this->repository(), $this->translations() );
+				return new \WakaLang\Migration\Migrator( $this->repository(), $this->translations(), $this->options() );
 			}
 		);
 	}

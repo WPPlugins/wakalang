@@ -11,6 +11,7 @@ use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\MigrationPrepMode;
 use WakaLang\Permissions\TranslationRoles;
 
 defined( 'ABSPATH' ) || exit;
@@ -18,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs on plugin activation: seeds default languages and settings, creates the
  * custom translations table (current site only — no multisite network loop,
- * PRODUCT_SPEC §2.5), and flushes rewrite rules.
+ * PRODUCT_SPEC §2.5), and flushes rewrite rules — except in migration
+ * preparation mode (WPML active, W7), where the public URLs are left alone.
  */
 class Activator {
 
@@ -43,6 +45,17 @@ class Activator {
 
 		// Create the custom translations table (current site only).
 		Database::install();
+
+		// Migration preparation mode (W7): while WPML is active it owns the
+		// public URLs, so WakaLang's prefixed rules are not baked in now. They
+		// are flushed in on the first request after WPML is deactivated
+		// (MigrationPrepMode::sync_rewrite_rules()).
+		if ( MigrationPrepMode::is_active() ) {
+			update_option( MigrationPrepMode::STATE_OPTION, '1', true );
+			return;
+		}
+
+		update_option( MigrationPrepMode::STATE_OPTION, '0', true );
 
 		// Register rewrite filters before flushing so prefixed rules are baked in.
 		$repository = new LanguageRepository( $options );

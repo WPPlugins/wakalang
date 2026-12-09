@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -124,6 +124,9 @@ To rebuild it, install Node.js, run `npm install`, then `npm run build:blocks` (
 
 == Upgrade Notice ==
 
+= 0.9.0 =
+Highlights: wp wakalang migrate-strings wpml now also imports WPML admin texts (translated theme; List every language's Rank Math sitemap index (for example /en/sitemap_index.xml) in robots.txt; Show each language's own Contact Form 7 form: [contact-form-7 id="…"]. Plus 3 more; see the Changelog.
+
 = 0.8.0 =
 Highlights: Add zh-hans and zh-hant language presets so sites migrating from WPML can keep their /zh-hans/; Add wp wakalang migrate-strings wpml to import WPML's per-language site title.
 
@@ -149,6 +152,14 @@ Adds the declarative content schema for translation drafts. hreflang x-default n
 Maintenance update for the plugin details link.
 
 == Changelog ==
+
+= 0.9.0 =
+* Add a "Redirect permanently (301) to the same default-language page" choice to the missing-translation setting. An untranslated language URL that is the exact prefixed path of a published default-language post or page now redirects to that page; the default stays the existing 404.
+* `wp wakalang migrate-strings wpml` now also imports WPML admin texts (translated theme and plugin option strings, such as mobile navigation labels) and shows them on each language's pages. The dry run lists every option key it would import.
+* List every language's Rank Math sitemap index (for example /en/sitemap_index.xml) in robots.txt, so crawlers reach all languages from robots.txt alone.
+* Show each language's own Contact Form 7 form: `[contact-form-7 id="…"]` (numeric id or hash) now resolves to the form linked as that language's translation, so forms migrated from WPML's CF7 Multilingual are shown and submitted per language. Unlinked forms are unchanged.
+* Skip orphaned WPML translation rows and revisions in `wp wakalang migrate wpml` instead of linking them, and list the skipped count per reason (`post_not_found`, `revision`) in the dry-run and cutover table output.
+* Keep every public URL unchanged when WakaLang is activated while WPML is still active: WakaLang now waits in a migration preparation mode (no rewrite rules, redirects, or link changes) and shows an admin notice with the migration steps until WPML is deactivated. The new provisional `wakalang_migration_prep_mode` filter overrides the detection.
 
 = 0.8.0 =
 * Add zh-hans and zh-hant language presets so sites migrating from WPML can keep their /zh-hans/ and /zh-hant/ URLs without typing the code by hand.
@@ -263,8 +274,4 @@ Maintenance update for the plugin details link.
 * Cap default-language assignment to a bounded batch per call.
 * Batch translation group lookups in the post list table.
 * Restore quality threshold baseline.
-
-= 0.6.4 =
-* Memoize merged settings and schema defaults.
-* Resolve 404 fallback target via bare permalink.
 

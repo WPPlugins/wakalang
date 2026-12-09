@@ -2596,8 +2596,8 @@ msgid "Source menu (default language)"
 msgstr "同期元メニュー(既定言語)"
 
 #: src/Admin/Tools/MenuSyncPanel.php:116
-msgid "Also assign the generated menus to the theme locations the source menu is assigned to."
-msgstr "生成したメニューを、同期元メニューが割り当てられているテーマロケーションにも割り当てます。"
+msgid "Also assign the generated or translated menus to the theme locations the source menu is assigned to."
+msgstr "生成したメニュー、または既存の翻訳メニューを、同期元メニューが割り当てられているテーマロケーションにも割り当てます。"
 
 #: src/Admin/Tools/MenuSyncPanel.php:121 src/Admin/Tools/MenuSyncPanel.php:163
 msgid "Preview changes"
@@ -2650,6 +2650,10 @@ msgstr "最新のナビゲーション同期レポート"
 #: src/Admin/Tools/MenuSyncPanel.php:439
 msgid "menu created"
 msgstr "メニューを作成しました"
+
+#: src/Admin/Tools/MenuSyncPanel.php:466
+msgid "existing translated menu (linked by its translation group; its items are not changed)"
+msgstr "既存の翻訳メニュー(翻訳グループで紐づけ済み。項目は変更しません)"
 
 #: src/Admin/Tools/MenuSyncPanel.php:439
 msgid "navigation created"
@@ -2776,6 +2780,12 @@ msgstr "割り当ての提案(同期元メニューが割り当てられてい�
 #, php-format
 msgid "Assign the generated %2$s menu to the \"%1$s\" location."
 msgstr "生成した %2$s メニューを「%1$s」ロケーションに割り当てます。"
+
+#. translators: 1: theme location, 2: language code, 3: menu name.
+#: src/Admin/Tools/MenuSyncPanel.php:664
+#, php-format
+msgid "Assign the translated %2$s menu \"%3$s\" to the \"%1$s\" location."
+msgstr "翻訳済みの %2$s メニュー「%3$s」を「%1$s」ロケーションに割り当てます。"
 
 #: src/Admin/Tools/MigrationPanel.php:85 src/Admin/ToolsPage.php:600
 msgid "Migrate from another plugin"
@@ -4846,6 +4856,20 @@ msgstr "言語スイッチャー"
 msgctxt "block description"
 msgid "Display links for switching between enabled languages."
 msgstr "有効な言語を切り替えるためのリンクを表示します。"
+
+#: src/Admin/Settings/FieldMarkup.php:119
+msgid "Redirect permanently (301) to the same default-language page"
+msgstr "デフォルト言語の同じページへ恒久的に301リダイレクトする"
+
+#: src/Admin/Settings/FieldMarkup.php:124
+msgid "Browsers and CDNs may keep a 301 for a long time, so visitors can still be sent to the default language after you publish a translation. Prefer the source display for pages you plan to translate."
+msgstr "ブラウザやCDNは301を長期間保存するため、翻訳を公開した後も訪問者がデフォルト言語へ転送され続けることがあります。翻訳する予定のページには原文表示を選んでください。"
+
+#. translators: %d: number of public source/target-language pairs.
+#: src/Diagnostics/Checks/SourceFallbackCheck.php:88
+#, php-format
+msgid "%d source/target-language pairs are candidates for a 301 redirect to the default-language page. Counts published, unprotected default-language posts and pages without a published target, excluding front/posts pages. Exact path routing and integration overrides may reduce this count. This is not a visitor count."
+msgstr "デフォルト言語ページへの301リダイレクトの候補は原文と対象言語の組で%d件です。既定言語の公開済み・パスワードなしの投稿と固定ページのうち、公開翻訳のない組を数えます。フロントページ・投稿ページは除外します。厳密なパス解決や連携機能によって実際の対象は減る場合があります。閲覧数ではありません。"
 
 #~ msgid "Remove this language? Its URL prefix and switcher entry disappear immediately and this cannot be undone here."
 #~ msgstr "この言語を削除しますか？URL プレフィックスとスイッチャーの項目は即座に消え、ここからは元に戻せません。"

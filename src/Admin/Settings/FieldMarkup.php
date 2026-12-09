@@ -114,12 +114,14 @@ class FieldMarkup {
 		$this->render_select_field(
 			'missing_translation_mode',
 			array(
-				'not_found'   => __( 'Keep the existing 404 behavior', 'wakalang' ),
-				'show_source' => __( 'Show the public source with a translation notice (noindex)', 'wakalang' ),
+				'not_found'       => __( 'Keep the existing 404 behavior', 'wakalang' ),
+				'show_source'     => __( 'Show the public source with a translation notice (noindex)', 'wakalang' ),
+				'redirect_source' => __( 'Redirect permanently (301) to the same default-language page', 'wakalang' ),
 			),
 			'not_found'
 		);
 		echo '<p class="description">' . esc_html__( 'Only exact source paths under another language prefix qualify. Link fallback settings are separate. Purge page caches after changing this setting or publishing a translation.', 'wakalang' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'Browsers and CDNs may keep a 301 for a long time, so visitors can still be sent to the default language after you publish a translation. Prefer the source display for pages you plan to translate.', 'wakalang' ) . '</p>';
 	}
 
 	/**

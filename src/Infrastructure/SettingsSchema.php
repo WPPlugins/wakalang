@@ -83,7 +83,7 @@ class SettingsSchema {
 			),
 			'missing_translation_mode'            => array(
 				'type'    => self::TYPE_ENUM,
-				'choices' => array( 'not_found', 'show_source' ),
+				'choices' => array( 'not_found', 'show_source', 'redirect_source' ),
 				'default' => 'not_found',
 			),
 			'enable_x_default'                    => array(

@@ -76,6 +76,9 @@ class MigrateCommand {
 	 * [--languages]
 	 * : Register the source plugin's languages (default). WP-CLI reads `--no-languages` as `--languages=false`, so this flag has to be declared for the negation to be accepted.
 	 *
+	 * [--skip-url-mode]
+	 * : Keep WakaLang's URL mode as it is. By default the source's URL format is carried over when it maps onto a WakaLang URL mode (WPML: languages in directories with the default language at the root become `hide_default_prefix`, with a directory for every language `prefix_all`).
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run (`qtranslate`: maximum posts to split, default 200).
 	 *
@@ -104,7 +107,7 @@ class MigrateCommand {
 		if ( 'json' === $format ) {
 			WP_CLI::line( (string) wp_json_encode( $result ) );
 		} else {
-			CliOutput::map( 'table', $this->summary( $result ) );
+			CliOutput::map( 'table', MigrationSourceResolver::with_skip_reasons( $this->summary( $result ), $result ) );
 		}
 
 		if ( $execute ) {
@@ -203,6 +206,10 @@ class MigrateCommand {
 			'links_conflicts'        => (int) $result['links']['conflicts'],
 			'links_failed'           => (int) $result['links']['failed'],
 			'links_remaining'        => (int) $result['links']['remaining'],
+			'url_mode_status'        => isset( $result['url_mode']['status'] ) ? (string) $result['url_mode']['status'] : 'not_applicable',
+			'url_mode_current'       => isset( $result['url_mode']['current'] ) ? (string) $result['url_mode']['current'] : '',
+			'url_mode_proposed'      => isset( $result['url_mode']['proposed'] ) ? (string) $result['url_mode']['proposed'] : '',
+			'url_mode_reason'        => isset( $result['url_mode']['reason'] ) ? (string) $result['url_mode']['reason'] : '',
 		);
 	}
 }

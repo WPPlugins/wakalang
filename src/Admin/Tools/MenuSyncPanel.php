@@ -113,7 +113,7 @@ class MenuSyncPanel {
 			<p>
 				<label>
 					<input type="checkbox" name="wakalang_menu_sync_assign" value="1" />
-					<?php esc_html_e( 'Also assign the generated menus to the theme locations the source menu is assigned to.', 'wakalang' ); ?>
+					<?php esc_html_e( 'Also assign the generated or translated menus to the theme locations the source menu is assigned to.', 'wakalang' ); ?>
 				</label>
 			</p>
 			<p class="submit">
@@ -457,6 +457,10 @@ class MenuSyncPanel {
 							if ( ! empty( $plan['created'] ) && $executed ) {
 								echo ' — ' . esc_html( $created_label );
 							}
+
+							if ( isset( $plan['mode'] ) && 'linked' === (string) $plan['mode'] ) {
+								echo ' — ' . esc_html__( 'existing translated menu (linked by its translation group; its items are not changed)', 'wakalang' );
+							}
 							?>
 						</td>
 						<td>
@@ -654,12 +658,22 @@ class MenuSyncPanel {
 			<?php foreach ( $suggestions as $suggestion ) : ?>
 				<li>
 					<?php
-					printf(
-						/* translators: 1: theme location, 2: language code. */
-						esc_html__( 'Assign the generated %2$s menu to the "%1$s" location.', 'wakalang' ),
-						esc_html( (string) $suggestion['location'] ),
-						esc_html( (string) $suggestion['code'] )
-					);
+					if ( ! empty( $suggestion['linked'] ) ) {
+						printf(
+							/* translators: 1: theme location, 2: language code, 3: menu name. */
+							esc_html__( 'Assign the translated %2$s menu "%3$s" to the "%1$s" location.', 'wakalang' ),
+							esc_html( (string) $suggestion['location'] ),
+							esc_html( (string) $suggestion['code'] ),
+							esc_html( isset( $suggestion['menu_name'] ) ? (string) $suggestion['menu_name'] : '' )
+						);
+					} else {
+						printf(
+							/* translators: 1: theme location, 2: language code. */
+							esc_html__( 'Assign the generated %2$s menu to the "%1$s" location.', 'wakalang' ),
+							esc_html( (string) $suggestion['location'] ),
+							esc_html( (string) $suggestion['code'] )
+						);
+					}
 					?>
 				</li>
 			<?php endforeach; ?>

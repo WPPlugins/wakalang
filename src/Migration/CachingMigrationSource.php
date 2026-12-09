@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * postflight re-diagnosis) still reads current data rather than a stale cache
  * from before the write.
  */
-class CachingMigrationSource implements MigrationSource {
+class CachingMigrationSource implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource {
 
 	/**
 	 * Wrapped source.
@@ -118,5 +118,26 @@ class CachingMigrationSource implements MigrationSource {
 		}
 
 		return $this->relationships;
+	}
+
+	/**
+	 * The wrapped source's URL format, or null when it does not describe one.
+	 *
+	 * @return LegacyUrlScheme|null
+	 */
+	public function legacy_url_scheme() {
+		return $this->source instanceof LegacyUrlSchemeSource ? $this->source->legacy_url_scheme() : null;
+	}
+
+	/**
+	 * The wrapped source's URL format hint, or null when it offers none.
+	 *
+	 * Forwarded (not memoized: a single option read) so a wrapped source keeps
+	 * the url_mode carry-over of Issue W9.
+	 *
+	 * @return array{mode:string,reason:string,default_language:string}|null
+	 */
+	public function url_mode_hint() {
+		return $this->source instanceof UrlModeHintSource ? $this->source->url_mode_hint() : null;
 	}
 }

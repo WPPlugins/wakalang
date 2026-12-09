@@ -41,12 +41,38 @@ defined( 'ABSPATH' ) || exit;
  * new source items are added, and parent/order changes are applied. Items the
  * user created inside a generated menu carry no source marker and are never
  * touched.
+ *
+ * Linked translations (W11): when the source menu already has a translation in
+ * the target language — a `nav_menu` term in the same translation group, e.g.
+ * the per-language menus a WPML / Polylang migration imported — that menu is
+ * used as-is. Nothing is created and its items are never touched (they carry
+ * no source marker, so syncing would duplicate them); the plan only proposes
+ * assigning it to the source menu's theme locations. A linked translation takes
+ * precedence over a menu this sync generated earlier.
  */
 class MenuSyncService {
 
 	const SOURCE_META = '_wakalang_sync_source';
 	const LABEL_META  = '_wakalang_sync_label';
 	const MAP_OPTION  = 'wakalang_menu_sync_map';
+
+	/**
+	 * Plan mode: the target menu is generated and item-synced by this service.
+	 */
+	const MODE_SYNC = 'sync';
+
+	/**
+	 * Plan mode: the target menu is an existing translation of the source menu
+	 * (same translation group); it is assigned, never modified.
+	 */
+	const MODE_LINKED = 'linked';
+
+	/**
+	 * Translation links repository (linked-menu lookup).
+	 *
+	 * @var TranslationRepository
+	 */
+	private $translations;
 
 	/**
 	 * Language registry.
@@ -79,6 +105,7 @@ class MenuSyncService {
 	 * @param UrlPrefixParser       $parser         Prefix parser (localizer input).
 	 */
 	public function __construct( TranslationRepository $translations, LanguageRepository $languages, MenuLocations $menu_locations, UrlBuilder $builder, UrlPrefixParser $parser ) {
+		$this->translations   = $translations;
 		$this->languages      = $languages;
 		$this->menu_locations = $menu_locations;
 		$this->resolver       = new MenuTargetResolver( $translations, $languages, new LinkLocalizer( $builder, $parser ) );
@@ -125,6 +152,41 @@ class MenuSyncService {
 
 		// A menu deleted by hand must read as "not generated yet" so the next
 		// run creates a fresh one instead of writing into a dead term.
+		return wp_get_nav_menu_object( $menu_id ) ? $menu_id : 0;
+	}
+
+	/**
+	 * The menu linked to the source menu as its translation in a language, or 0.
+	 *
+	 * Reads the source menu's translation group (`term` links) and returns the
+	 * member for `$code` when it is a live nav menu other than the source.
+	 *
+	 * @param int    $source_menu_id Source menu id.
+	 * @param string $code           Language code.
+	 * @return int
+	 */
+	public function linked_menu_id( $source_menu_id, $code ) {
+		$source_menu_id = (int) $source_menu_id;
+		$link           = $this->translations->find_for_object( 'term', $source_menu_id );
+
+		if ( null === $link ) {
+			return 0;
+		}
+
+		$member = $this->translations->find_in_group_by_language( $link->group_id(), 'term', (string) $code );
+
+		if ( null === $member ) {
+			return 0;
+		}
+
+		$menu_id = (int) $member->object_id();
+
+		if ( $menu_id <= 0 || $menu_id === $source_menu_id ) {
+			return 0;
+		}
+
+		// wp_get_nav_menu_object() only resolves `nav_menu` terms, so a group
+		// member of another taxonomy (or a deleted menu) never qualifies.
 		return wp_get_nav_menu_object( $menu_id ) ? $menu_id : 0;
 	}
 
@@ -206,7 +268,21 @@ class MenuSyncService {
 		$source_items = is_array( $source_items ) ? $source_items : array();
 
 		foreach ( $report['languages'] as $index => $plan ) {
-			$code    = (string) $plan['code'];
+			$code = (string) $plan['code'];
+
+			if ( self::MODE_LINKED === $plan['mode'] ) {
+				// The existing translation is used as-is: nothing to write.
+				$report['languages'][ $index ]['applied'] = array(
+					'added'       => 0,
+					'updated'     => 0,
+					'deleted'     => 0,
+					'labels_kept' => 0,
+					'unresolved'  => 0,
+				);
+
+				continue;
+			}
+
 			$menu_id = $this->mapped_menu_id( $source_menu_id, $code );
 
 			if ( $menu_id <= 0 ) {
@@ -258,11 +334,18 @@ class MenuSyncService {
 	 * @return array<string,mixed>
 	 */
 	private function plan_language( $source_menu_id, $code, $source_name, array $source_items ) {
+		$linked_id = $this->linked_menu_id( $source_menu_id, $code );
+
+		if ( $linked_id > 0 ) {
+			return $this->linked_plan( $code, $linked_id );
+		}
+
 		$menu_id = $this->mapped_menu_id( $source_menu_id, $code );
 		$menu    = $menu_id > 0 ? wp_get_nav_menu_object( $menu_id ) : false;
 
 		$plan = array(
 			'code'       => $code,
+			'mode'       => self::MODE_SYNC,
 			'menu_id'    => $menu_id,
 			'menu_name'  => $menu ? (string) $menu->name : $this->target_menu_name( $source_name, $code ),
 			'created'    => false === $menu,
@@ -367,6 +450,51 @@ class MenuSyncService {
 		}
 
 		return $plan;
+	}
+
+	/**
+	 * The plan for a language whose menu is an existing linked translation.
+	 *
+	 * No item actions: the linked menu's items are listed as `keep` so the
+	 * preview shows what will be displayed, and nothing is ever written to it.
+	 *
+	 * @param string $code    Target language code.
+	 * @param int    $menu_id Linked translation menu id.
+	 * @return array<string,mixed>
+	 */
+	private function linked_plan( $code, $menu_id ) {
+		$menu  = wp_get_nav_menu_object( $menu_id );
+		$items = array();
+
+		foreach ( (array) wp_get_nav_menu_items( $menu_id ) as $item ) {
+			if ( ! is_object( $item ) ) {
+				continue;
+			}
+
+			$url     = (string) ( isset( $item->url ) ? $item->url : '' );
+			$items[] = array(
+				'action' => 'keep',
+				'title'  => (string) ( isset( $item->title ) ? $item->title : '' ),
+				'before' => array( 'url' => $url ),
+				'after'  => array( 'url' => $url ),
+			);
+		}
+
+		return array(
+			'code'       => $code,
+			'mode'       => self::MODE_LINKED,
+			'menu_id'    => (int) $menu_id,
+			'menu_name'  => $menu ? (string) $menu->name : '',
+			'created'    => false,
+			'items'      => $items,
+			'counts'     => array(
+				'add'       => 0,
+				'update'    => 0,
+				'delete'    => 0,
+				'unchanged' => 0,
+			),
+			'unresolved' => 0,
+		);
 	}
 
 	/**
@@ -502,7 +630,7 @@ class MenuSyncService {
 	 * @param array<string,mixed> $report Plan report.
 	 * @param int                 $pass   0 = plan pass (no real menu ids yet),
 	 *                                    1 = execute pass (real ids available).
-	 * @return array<int,array<string,mixed>> `{ location, code, menu_id }` rows.
+	 * @return array<int,array<string,mixed>> `{ location, code, menu_id, linked, menu_name }` rows.
 	 */
 	private function suggestion_rows( array $report, $pass ) {
 		$rows = array();
@@ -512,7 +640,10 @@ class MenuSyncService {
 		}
 
 		foreach ( $report['languages'] as $plan ) {
-			$menu_id = 1 === $pass ? (int) $plan['menu_id'] : 0;
+			$linked = isset( $plan['mode'] ) && self::MODE_LINKED === $plan['mode'];
+			// A linked translation's id is known on the plan pass already; a
+			// generated menu's id only once it has been created.
+			$menu_id = ( 1 === $pass || $linked ) ? (int) $plan['menu_id'] : 0;
 
 			if ( 1 === $pass && $menu_id <= 0 ) {
 				continue;
@@ -526,9 +657,11 @@ class MenuSyncService {
 				}
 
 				$rows[] = array(
-					'location' => (string) $location,
-					'code'     => (string) $plan['code'],
-					'menu_id'  => $menu_id,
+					'location'  => (string) $location,
+					'code'      => (string) $plan['code'],
+					'menu_id'   => $menu_id,
+					'linked'    => $linked,
+					'menu_name' => isset( $plan['menu_name'] ) ? (string) $plan['menu_name'] : '',
 				);
 			}
 		}

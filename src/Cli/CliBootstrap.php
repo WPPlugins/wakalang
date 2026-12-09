@@ -14,8 +14,10 @@ use WakaLang\Diagnostics\MultilingualDoctor;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\SettingsTransfer;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Infrastructure\OptionTranslations;
 use WakaLang\Infrastructure\StringTranslations;
 use WakaLang\Migration\CutoverGuard;
+use WakaLang\Migration\WpmlAdminTextImporter;
 use WakaLang\Migration\WpmlStringImporter;
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
@@ -238,7 +240,10 @@ class CliBootstrap {
 		}
 
 		// WPML String Translation (site title, tagline) -> WakaLang string store.
-		$strings = new MigrateStringsCommand( new WpmlStringImporter( $GLOBALS['wpdb'], new StringTranslations(), $this->languages ) );
+		$strings = new MigrateStringsCommand(
+			new WpmlStringImporter( $GLOBALS['wpdb'], new StringTranslations(), $this->languages ),
+			new WpmlAdminTextImporter( $GLOBALS['wpdb'], new OptionTranslations(), $this->languages )
+		);
 		WP_CLI::add_command( 'wakalang migrate-strings', array( $strings, 'run' ) );
 	}
 }

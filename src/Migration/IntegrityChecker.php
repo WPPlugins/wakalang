@@ -49,6 +49,22 @@ class IntegrityChecker {
 			foreach ( $group as $row ) {
 				$member = MigrationMember::from_row( $row );
 
+				// A reader that already found the post missing (WpmlReader, W10) zeroes
+				// object_id so the importer skips it; it is still an orphaned source
+				// reference, so keep reporting it here under its original id.
+				if ( isset( $row['skip_reason'], $row['source_element_id'] ) && 'post_not_found' === $row['skip_reason'] ) {
+					$result['orphaned'][] = array(
+						'object_type'   => $member->object_type,
+						'object_id'     => (int) $row['source_element_id'],
+						'language_code' => $member->language_code,
+					);
+
+					if ( '' !== $member->language_code ) {
+						$languages_present[ $member->language_code ] = true;
+					}
+					continue;
+				}
+
 				if ( ! $member->is_identifiable() ) {
 					continue;
 				}

@@ -72,7 +72,8 @@ class SourceFallbackCheck extends AbstractCheck {
 	 */
 	public function run() {
 		$settings = $this->options->get_settings();
-		if ( 'show_source' !== $settings['missing_translation_mode'] ) {
+		$mode     = $settings['missing_translation_mode'];
+		if ( ! in_array( $mode, array( 'show_source', 'redirect_source' ), true ) ) {
 			return array( $this->good( 'disabled', $this->label(), __( 'Source display is disabled; existing 404 behavior is preserved.', 'wakalang' ) ) );
 		}
 		$db    = $this->wpdb;
@@ -84,6 +85,19 @@ class SourceFallbackCheck extends AbstractCheck {
 			}
 			// Each query is an aggregate, with no full post objects or URL probing.
 			$total += (int) $db->get_var( $db->prepare( "SELECT COUNT(DISTINCT p.ID) FROM %i p INNER JOIN %i s ON s.object_id=p.ID AND s.object_type='post' WHERE s.language_code=%s AND p.post_type IN ('post','page') AND p.post_status='publish' AND p.post_password='' AND p.ID NOT IN (%d,%d) AND NOT EXISTS (SELECT 1 FROM %i t INNER JOIN %i tp ON tp.ID=t.object_id WHERE t.group_id=s.group_id AND t.object_type='post' AND t.language_code=%s AND tp.post_status='publish' AND tp.post_type=p.post_type)", $db->posts, $table, $this->languages->default_code(), (int) get_option( 'page_on_front' ), (int) get_option( 'page_for_posts' ), $table, $db->posts, $language->code() ) );
+		}
+		if ( 'redirect_source' === $mode ) {
+			return array(
+				$this->good(
+					'candidates',
+					$this->label(),
+					sprintf(
+						/* translators: %d: number of public source/target-language pairs. */
+						__( '%d source/target-language pairs are candidates for a 301 redirect to the default-language page. Counts published, unprotected default-language posts and pages without a published target, excluding front/posts pages. Exact path routing and integration overrides may reduce this count. This is not a visitor count.', 'wakalang' ),
+						$total
+					)
+				),
+			);
 		}
 		return array(
 			$this->good(
