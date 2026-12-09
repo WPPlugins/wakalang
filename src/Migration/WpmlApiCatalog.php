@@ -25,6 +25,23 @@ final class WpmlApiCatalog {
 	const KIND_FUNCTION  = 'function';
 	const KIND_SHORTCODE = 'shortcode';
 	const KIND_CONSTANT  = 'constant';
+	const KIND_WIDGET    = 'widget';
+
+	/**
+	 * Widget setting: WPML's per-widget display language (W20).
+	 */
+	const WIDGET_LANGUAGE = 'wpml_language';
+
+	/**
+	 * Widget setting: a navigation menu widget, which WPML rendered with the
+	 * current language's translated menu (W20).
+	 */
+	const WIDGET_NAV_MENU = 'nav_menu';
+
+	/**
+	 * A block attribute WPML reads, such as `"wpml_language":"en"` (W19).
+	 */
+	const KIND_BLOCK_ATTRIBUTE = 'block_attribute';
 
 	/**
 	 * The symbols the compatibility layer provides, keyed by symbol.
@@ -39,6 +56,7 @@ final class WpmlApiCatalog {
 		'wpml_element_language_code'    => true,
 		'ICL_LANGUAGE_CODE'             => true,
 		'wpml_language_selector_widget' => true,
+		'wpml_language'                 => true,
 	);
 
 	/**
@@ -53,6 +71,10 @@ final class WpmlApiCatalog {
 	 * @return bool
 	 */
 	public static function is_compat( $symbol, $kind ) {
+		if ( self::KIND_WIDGET === $kind ) {
+			return self::WIDGET_LANGUAGE === $symbol || self::WIDGET_NAV_MENU === $symbol;
+		}
+
 		if ( self::KIND_HOOK === $kind || self::KIND_ACTION === $kind ) {
 			return false;
 		}
@@ -69,7 +91,17 @@ final class WpmlApiCatalog {
 	 */
 	public static function replacement( $symbol, $kind ) {
 		$symbol = (string) $symbol;
-		$map    = self::replacements();
+
+		if ( self::KIND_WIDGET === $kind ) {
+			if ( self::WIDGET_LANGUAGE === $symbol ) {
+				return __( 'The WPML compatibility layer shows the widget only in its language; without it the widget shows in every language.', 'wakalang' );
+			}
+			if ( self::WIDGET_NAV_MENU === $symbol ) {
+				return __( 'The WPML compatibility layer shows the menu\'s translation (linked menus, see Tools → Menu sync); without it every language shows this menu.', 'wakalang' );
+			}
+		}
+
+		$map = self::replacements();
 
 		if ( isset( $map[ $symbol ] ) ) {
 			return $map[ $symbol ];
@@ -101,6 +133,7 @@ final class WpmlApiCatalog {
 			'icl_object_id'                 => $compat,
 			'wpml_element_language_code'    => $compat,
 			'wpml_language_selector_widget' => '[wakalang_switcher]',
+			'wpml_language'                 => __( 'Block shown in one language only: kept by the WPML compatibility layer; without it, keep one block per language page or template part.', 'wakalang' ),
 			'wpml_language_switcher'        => $switcher,
 			'wpml_add_language_selector'    => $switcher,
 			'wpml_footer_language_selector' => $switcher,

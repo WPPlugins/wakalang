@@ -29,7 +29,12 @@ defined( 'ABSPATH' ) || exit;
  *   `wpml_object_id`, `wpml_element_language_code`;
  * - function `icl_object_id()`;
  * - constant `ICL_LANGUAGE_CODE` (from the URL prefix, the source of truth);
- * - shortcode `[wpml_language_selector_widget]` (renders the WakaLang switcher).
+ * - shortcode `[wpml_language_selector_widget]` (renders the WakaLang switcher);
+ * - the per-block display language `wpml_language` (W19,
+ *   {@see WpmlBlockLanguageFilter}).
+ * - the per-widget display language and translated navigation menus in the
+ *   navigation menu widget and `core/navigation` blocks (W20,
+ *   {@see WpmlWidgetCompat}).
  *
  * The setting `wpml_compat` is `auto` (default: on when WPML's settings are
  * still in the database, i.e. on a site migrated from WPML), `on` or `off`. The
@@ -161,6 +166,8 @@ class WpmlCompatLayer {
 		add_filter( 'wpml_object_id', array( $this, 'object_id' ), 10, 4 );
 		add_filter( 'wpml_element_language_code', array( $this, 'element_language_code' ), 10, 2 );
 		add_action( 'init', array( $this, 'register_shortcode' ) );
+		( new WpmlBlockLanguageFilter( $this->context ) )->register();
+		( new WpmlWidgetCompat( $this->context, $this->translations ) )->register();
 
 		if ( ! function_exists( 'icl_object_id' ) ) {
 			require_once __DIR__ . '/wpml-compat-functions.php';

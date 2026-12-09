@@ -6,6 +6,20 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-09
+### Added
+- The WPML compatibility layer keeps WPML's "Display on language" setting for
+  blocks: a block saved with `"wpml_language":"en"` (and its inner blocks)
+  shows only on English pages, in post content, synced blocks, block widgets
+  and template parts. Blocks set to all languages, or with no setting, show
+  everywhere; the block editor still shows every block. The WPML cutover
+  preview and the Multilingual Doctor list these blocks.
+- The WPML compatibility layer shows the translated menu in each language in
+  navigation menu widgets and navigation blocks, using the menus a WPML
+  migration linked as translations, and keeps WPML's per-widget display
+  language: a widget set to English shows only on English pages. The WPML
+  cutover preview and the Multilingual Doctor list these widgets.
+
 ## [0.9.1] - 2026-12-09
 ### Added
 - Add a WPML compatibility layer. While WPML is inactive, site code written

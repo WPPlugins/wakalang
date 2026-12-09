@@ -7,6 +7,8 @@
 
 namespace WakaLang\Migration;
 
+use WakaLang\Integrations\WpmlLanguageVisibility;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -18,12 +20,15 @@ defined( 'ABSPATH' ) || exit;
  * text and the filters return their default. The scanner reads the places a
  * site keeps such code — Code Snippets (`{prefix}snippets`, active snippets
  * only), the active theme and its parent, mu-plugins, and code or shortcodes
- * stored in options — and reports each usage with the WakaLang replacement and
+ * stored in options — plus, for blocks WPML limited to one language
+ * (`"wpml_language":"en"`, W19), block widgets (options), theme block
+ * templates and post content (posts, reusable blocks, template parts) — and reports each usage with the WakaLang replacement and
  * whether the WPML compatibility layer ({@see \WakaLang\Integrations\WpmlCompatLayer})
  * keeps it working.
  *
  * Only usage contexts are matched (a hook name passed to a hook function, a
- * shortcode tag, a function call, an `ICL_LANGUAGE_*` constant), not every
+ * shortcode tag, a function call, an `ICL_LANGUAGE_*` constant, a
+ * `"wpml_language"` block attribute naming a language), not every
  * `wpml_` word, so configuration keys and variable names are not reported.
  * Read-only and bounded: every source has a file/row/byte cap and the result
  * says when one was hit.
@@ -34,6 +39,8 @@ class WpmlApiUsageScanner {
 	const SOURCE_THEME     = 'theme';
 	const SOURCE_MU_PLUGIN = 'mu_plugin';
 	const SOURCE_OPTION    = 'option';
+	const SOURCE_POST      = 'post';
+	const SOURCE_WIDGET    = 'widget';
 
 	/**
 	 * Most files read from one directory tree.
@@ -160,7 +167,9 @@ class WpmlApiUsageScanner {
 			$this->scan_snippets(),
 			$this->scan_themes(),
 			$this->scan_mu_plugins(),
-			$this->scan_options()
+			$this->scan_options(),
+			$this->scan_posts(),
+			$this->scan_widgets()
 		);
 
 		return $this->build_result( $usages, $compat_enabled );
@@ -241,6 +250,17 @@ class WpmlApiUsageScanner {
 		if ( preg_match_all( '/(?<![\w$])(ICL_LANGUAGE_(?:CODE|NAME_EN|NAME))(?!\w)/', $text, $m, PREG_OFFSET_CAPTURE ) ) {
 			foreach ( $m[1] as $hit ) {
 				$found[] = array( $hit[0], WpmlApiCatalog::KIND_CONSTANT, $hit[1] );
+			}
+		}
+
+		// A block shown in one language only (W19). `all` shows everywhere and
+		// needs nothing, so only a value naming languages is reported.
+		if ( preg_match_all( '/"(wpml_language)"\s*:\s*("(?:[^"\\\\]|\\\\.)*"|\[[^\]]*\])/', $text, $m, PREG_OFFSET_CAPTURE ) ) {
+			foreach ( $m[1] as $i => $hit ) {
+				$value = json_decode( $m[2][ $i ][0], true );
+				if ( WpmlLanguageVisibility::is_restricted( $value ) ) {
+					$found[] = array( $hit[0], WpmlApiCatalog::KIND_BLOCK_ATTRIBUTE, $hit[1] );
+				}
 			}
 		}
 
@@ -391,6 +411,171 @@ class WpmlApiUsageScanner {
 		}
 
 		return $usages;
+	}
+
+	/**
+	 * Post content holding blocks WPML limited to one language (W19).
+	 *
+	 * Covers posts and pages as well as reusable blocks (`wp_block`) and block
+	 * templates / template parts saved in the database. Revisions, trashed and
+	 * auto-draft rows are skipped.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function scan_posts() {
+		$db = $this->wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-off read-only diagnostic.
+		$rows = $db->get_results(
+			$db->prepare(
+				"SELECT ID, post_type, post_title, post_content FROM %i WHERE post_content LIKE %s AND post_type <> 'revision' AND post_status NOT IN ( 'trash', 'auto-draft', 'inherit' ) ORDER BY ID LIMIT %d",
+				$db->posts,
+				'%' . $db->esc_like( '"wpml_language"' ) . '%',
+				self::MAX_ROWS + 1
+			),
+			ARRAY_A
+		);
+		$rows = is_array( $rows ) ? $rows : array();
+		if ( count( $rows ) > self::MAX_ROWS ) {
+			$rows            = array_slice( $rows, 0, self::MAX_ROWS );
+			$this->truncated = true;
+		}
+
+		$usages = array();
+		foreach ( $rows as $row ) {
+			if ( ! isset( $row['post_content'] ) ) {
+				continue;
+			}
+			$location = sprintf(
+				/* translators: 1: post type, 2: post id, 3: post title. */
+				__( '%1$s #%2$d "%3$s"', 'wakalang' ),
+				isset( $row['post_type'] ) ? (string) $row['post_type'] : '',
+				isset( $row['ID'] ) ? (int) $row['ID'] : 0,
+				isset( $row['post_title'] ) ? (string) $row['post_title'] : ''
+			);
+			$usages = array_merge( $usages, self::scan_text( self::SOURCE_POST, $location, (string) $row['post_content'] ) );
+		}
+
+		return $usages;
+	}
+
+	/**
+	 * Classic widgets placed in a sidebar.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	private function scan_widgets() {
+		$sidebars = get_option( 'sidebars_widgets', array() );
+		if ( ! is_array( $sidebars ) ) {
+			return array();
+		}
+
+		$options = array();
+		foreach ( $sidebars as $sidebar => $widget_ids ) {
+			if ( ! is_array( $widget_ids ) ) {
+				continue;
+			}
+			foreach ( $widget_ids as $widget_id ) {
+				$parsed = self::parse_widget_id( $widget_id );
+				if ( null !== $parsed && ! isset( $options[ $parsed[0] ] ) ) {
+					$stored                = get_option( 'widget_' . $parsed[0], array() );
+					$options[ $parsed[0] ] = is_array( $stored ) ? $stored : array();
+				}
+			}
+		}
+
+		return $this->widget_usages( $sidebars, $options );
+	}
+
+	/**
+	 * WPML widget settings the compatibility layer takes over (W20).
+	 *
+	 * Reports, for every widget placed in a sidebar (inactive widgets aside),
+	 * a display language other than `all` (`wpml_language`, WPML's per-widget
+	 * language) and every navigation menu widget (WPML rendered the current
+	 * language's translated menu in it).
+	 *
+	 * @param array<string,mixed>              $sidebars The `sidebars_widgets` option.
+	 * @param array<string,array<mixed,mixed>> $options  Widget base => its `widget_{base}` option.
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function widget_usages( array $sidebars, array $options ) {
+		$usages = array();
+		$seen   = 0;
+
+		foreach ( $sidebars as $sidebar => $widget_ids ) {
+			if ( 'wp_inactive_widgets' === $sidebar || ! is_array( $widget_ids ) ) {
+				continue;
+			}
+
+			foreach ( $widget_ids as $widget_id ) {
+				$parsed = self::parse_widget_id( $widget_id );
+				if ( null === $parsed ) {
+					continue;
+				}
+				list( $base, $number ) = $parsed;
+
+				if ( ! isset( $options[ $base ][ $number ] ) || ! is_array( $options[ $base ][ $number ] ) ) {
+					continue;
+				}
+
+				if ( ++$seen > self::MAX_ROWS ) {
+					$this->truncated = true;
+					return $usages;
+				}
+
+				$instance = $options[ $base ][ $number ];
+				$location = sprintf(
+					/* translators: 1: widget id, 2: sidebar id. */
+					__( 'Widget %1$s (%2$s)', 'wakalang' ),
+					(string) $widget_id,
+					(string) $sidebar
+				);
+
+				if ( isset( $instance['wpml_language'] ) && WpmlLanguageVisibility::is_restricted( $instance['wpml_language'] ) ) {
+					$usages[] = self::widget_usage( $location, WpmlApiCatalog::WIDGET_LANGUAGE );
+				}
+
+				if ( 'nav_menu' === $base && ! empty( $instance['nav_menu'] ) ) {
+					$usages[] = self::widget_usage( $location, WpmlApiCatalog::WIDGET_NAV_MENU );
+				}
+			}
+		}
+
+		return $usages;
+	}
+
+	/**
+	 * One widget usage row.
+	 *
+	 * @param string $location Location label.
+	 * @param string $symbol   One of the WpmlApiCatalog::WIDGET_* symbols.
+	 * @return array<string,mixed>
+	 */
+	private static function widget_usage( $location, $symbol ) {
+		return array(
+			'source'      => self::SOURCE_WIDGET,
+			'location'    => $location,
+			'line'        => 1,
+			'symbol'      => $symbol,
+			'kind'        => WpmlApiCatalog::KIND_WIDGET,
+			'replacement' => WpmlApiCatalog::replacement( $symbol, WpmlApiCatalog::KIND_WIDGET ),
+			'compat'      => WpmlApiCatalog::is_compat( $symbol, WpmlApiCatalog::KIND_WIDGET ),
+		);
+	}
+
+	/**
+	 * Split a widget id (`nav_menu-5`) into base and number.
+	 *
+	 * @param mixed $widget_id Widget id.
+	 * @return array{0:string,1:int}|null
+	 */
+	private static function parse_widget_id( $widget_id ) {
+		if ( ! is_string( $widget_id ) || ! preg_match( '/^(.+)-(\d+)$/', $widget_id, $m ) ) {
+			return null;
+		}
+
+		return array( $m[1], (int) $m[2] );
 	}
 
 	/**

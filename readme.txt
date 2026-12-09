@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.9.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -153,6 +153,10 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.2 =
+* The WPML compatibility layer keeps WPML's "Display on language" setting for blocks: a block saved with `"wpml_language":"en"` (and its inner blocks) shows only on English pages, in post content, synced blocks, block widgets and template parts. Blocks set to all languages, or with no setting, show everywhere; the block editor still shows every block. The WPML cutover preview and the Multilingual Doctor list these blocks.
+* The WPML compatibility layer shows the translated menu in each language in navigation menu widgets and navigation blocks, using the menus a WPML migration linked as translations, and keeps WPML's per-widget display language: a widget set to English shows only on English pages. The WPML cutover preview and the Multilingual Doctor list these widgets.
+
 = 0.9.1 =
 * Add a WPML compatibility layer. While WPML is inactive, site code written for it keeps working: the `wpml_current_language`, `wpml_default_language`, `wpml_object_id` and `wpml_element_language_code` filters, `icl_object_id()`, `ICL_LANGUAGE_CODE` and the `[wpml_language_selector_widget]` shortcode are answered by WakaLang. Settings → General → WPML compatibility (automatic, on or off; automatic turns it on for sites migrated from WPML). The public settings gain the `wpml_compat` key.
 * The WPML cutover preview (`wp wakalang cutover wpml`, Tools) and the Multilingual Doctor list site code that calls the WPML API (Code Snippets, the active theme, mu-plugins, stored options), with the WakaLang replacement and whether it keeps working without WPML.
@@ -271,7 +275,4 @@ Maintenance update for the plugin details link.
 = 0.6.7 =
 * Move SEO consistency observation off front-end requests.
 * Reject a redirected or empty head in the consistency scan.
-
-= 0.6.6 =
-* Speed up the Translation Hub and translation coverage report on large sites.
 

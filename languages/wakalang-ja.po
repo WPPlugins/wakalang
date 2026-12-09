@@ -4958,8 +4958,8 @@ msgid "Off"
 msgstr "無効"
 
 #: src/Admin/Settings/FieldMarkup.php:141
-msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
-msgstr "WPML が無効なとき、サイト側のコード（Code Snippets やテーマの関数）が呼び続ける WPML の API に WakaLang が応答します。対象は wpml_current_language、wpml_default_language、wpml_object_id、wpml_element_language_code の各フィルター、icl_object_id()、ICL_LANGUAGE_CODE、[wpml_language_selector_widget] です。他のプラグインがこれを見て WPML が有効だと誤認する場合は無効にしてください。見つかった呼び出しは ツール → ドクター に一覧表示されます。"
+msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget], show blocks and widgets WPML limited to one language only in that language, and show translated menus in navigation menu widgets. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
+msgstr "WPML が無効なとき、サイト側のコード（Code Snippets やテーマの関数）が呼び続ける WPML の API に WakaLang が応答します。対象は wpml_current_language、wpml_default_language、wpml_object_id、wpml_element_language_code の各フィルター、icl_object_id()、ICL_LANGUAGE_CODE、[wpml_language_selector_widget] です。また、WPML で表示言語を1つに限定したブロックとウィジェットを、その言語のページだけに表示し、ナビゲーションメニューウィジェットには表示中の言語の翻訳メニューを表示します。他のプラグインがこれを見て WPML が有効だと誤認する場合は無効にしてください。見つかった呼び出しは ツール → ドクター に一覧表示されます。"
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:122
 msgid "WPML compatibility"
@@ -5061,6 +5061,20 @@ msgstr "WakaLang に直接対応する API はありません。このコード�
 msgid "Provided by the WPML compatibility layer; no public WakaLang function yet."
 msgstr "WPML 互換レイヤーが提供します（対応する WakaLang の公開関数はまだありません）。"
 
+#: src/Migration/WpmlApiCatalog.php
+msgid "The WPML compatibility layer shows the widget only in its language; without it the widget shows in every language."
+msgstr "WPML 互換レイヤーが、このウィジェットを指定言語のページにだけ表示します。互換レイヤーがないと、すべての言語で表示されます。"
+
+#: src/Migration/WpmlApiCatalog.php
+msgid "The WPML compatibility layer shows the menu's translation (linked menus, see Tools → Menu sync); without it every language shows this menu."
+msgstr "WPML 互換レイヤーが、このメニューの翻訳（翻訳として紐づいたメニュー。ツール → メニュー同期 を参照）を表示します。互換レイヤーがないと、すべての言語でこのメニューが表示されます。"
+
+#. translators: 1: widget id, 2: sidebar id.
+#: src/Migration/WpmlApiUsageScanner.php
+#, php-format
+msgid "Widget %1$s (%2$s)"
+msgstr "ウィジェット %1$s（%2$s）"
+
 #: src/Migration/WpmlApiCatalog.php:99
 msgid "wakalang_get_supported_languages() (the entry with is_default)"
 msgstr "wakalang_get_supported_languages()（is_default の言語）"
@@ -5078,6 +5092,16 @@ msgstr "gettext、またはサイトタイトルとキャッチフレーズは �
 #, php-format
 msgid "Code Snippets #%1$d \"%2$s\""
 msgstr "Code Snippets #%1$d「%2$s」"
+
+#. translators: 1: post type, 2: post id, 3: post title.
+#: src/Migration/WpmlApiUsageScanner.php
+#, php-format
+msgid "%1$s #%2$d \"%3$s\""
+msgstr "%1$s #%2$d「%3$s」"
+
+#: src/Migration/WpmlApiCatalog.php
+msgid "Block shown in one language only: kept by the WPML compatibility layer; without it, keep one block per language page or template part."
+msgstr "表示言語を1つに限定したブロック。WPML 互換レイヤーが表示を引き継ぎます。互換レイヤーを使わない場合は、言語ごとのページやテンプレートパーツにブロックを分けてください。"
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:292
 msgid "Redirect to a translation with another slug"

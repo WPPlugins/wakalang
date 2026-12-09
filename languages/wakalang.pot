@@ -5183,7 +5183,7 @@ msgid "Off"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:141
-msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
+msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget], show blocks and widgets WPML limited to one language only in that language, and show translated menus in navigation menu widgets. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:122
@@ -5287,6 +5287,20 @@ msgstr ""
 msgid "Provided by the WPML compatibility layer; no public WakaLang function yet."
 msgstr ""
 
+#: src/Migration/WpmlApiCatalog.php
+msgid "The WPML compatibility layer shows the widget only in its language; without it the widget shows in every language."
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php
+msgid "The WPML compatibility layer shows the menu's translation (linked menus, see Tools → Menu sync); without it every language shows this menu."
+msgstr ""
+
+#. translators: 1: widget id, 2: sidebar id.
+#: src/Migration/WpmlApiUsageScanner.php
+#, php-format
+msgid "Widget %1$s (%2$s)"
+msgstr ""
+
 #: src/Migration/WpmlApiCatalog.php:99
 msgid "wakalang_get_supported_languages() (the entry with is_default)"
 msgstr ""
@@ -5306,6 +5320,16 @@ msgstr ""
 #: src/Migration/WpmlApiUsageScanner.php:307
 #, php-format
 msgid "Code Snippets #%1$d \"%2$s\""
+msgstr ""
+
+#. translators: 1: post type, 2: post id, 3: post title.
+#: src/Migration/WpmlApiUsageScanner.php
+#, php-format
+msgid "%1$s #%2$d \"%3$s\""
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php
+msgid "Block shown in one language only: kept by the WPML compatibility layer; without it, keep one block per language page or template part."
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:292

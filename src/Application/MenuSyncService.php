@@ -13,6 +13,7 @@ use WakaLang\Routing\LinkLocalizer;
 use WakaLang\Routing\UrlBuilder;
 use WakaLang\Routing\UrlPrefixParser;
 use WakaLang\Translation\MenuTargetResolver;
+use WakaLang\Translation\NavMenuTranslationResolver;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -166,28 +167,7 @@ class MenuSyncService {
 	 * @return int
 	 */
 	public function linked_menu_id( $source_menu_id, $code ) {
-		$source_menu_id = (int) $source_menu_id;
-		$link           = $this->translations->find_for_object( 'term', $source_menu_id );
-
-		if ( null === $link ) {
-			return 0;
-		}
-
-		$member = $this->translations->find_in_group_by_language( $link->group_id(), 'term', (string) $code );
-
-		if ( null === $member ) {
-			return 0;
-		}
-
-		$menu_id = (int) $member->object_id();
-
-		if ( $menu_id <= 0 || $menu_id === $source_menu_id ) {
-			return 0;
-		}
-
-		// wp_get_nav_menu_object() only resolves `nav_menu` terms, so a group
-		// member of another taxonomy (or a deleted menu) never qualifies.
-		return wp_get_nav_menu_object( $menu_id ) ? $menu_id : 0;
+		return ( new NavMenuTranslationResolver( $this->translations ) )->translated_menu_id( $source_menu_id, $code );
 	}
 
 	/**

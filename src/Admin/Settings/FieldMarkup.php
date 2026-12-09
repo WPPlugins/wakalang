@@ -138,7 +138,7 @@ class FieldMarkup {
 				'off'  => __( 'Off', 'wakalang' ),
 			),
 			'auto',
-			__( 'While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found.', 'wakalang' )
+			__( 'While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget], show blocks and widgets WPML limited to one language only in that language, and show translated menus in navigation menu widgets. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found.', 'wakalang' )
 		);
 	}
 
