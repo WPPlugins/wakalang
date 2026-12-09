@@ -184,6 +184,10 @@ class MigrationPanel {
 
 		$this->render_integrity_findings( $plan['integrity'] );
 
+		if ( isset( $plan['wpml_api_usage'] ) ) {
+			$this->render_wpml_api_usage( $plan['wpml_api_usage'] );
+		}
+
 		if ( (int) $plan['url_diffs_changed'] > 0 ) {
 			?>
 			<p>
@@ -198,6 +202,55 @@ class MigrationPanel {
 			<textarea class="large-text code" rows="6" readonly="readonly"><?php echo esc_textarea( $plan['redirect_csv'] ); ?></textarea>
 			<?php
 		}
+	}
+
+	/**
+	 * Render the site-code WPML API usages of a WPML preflight (W16).
+	 *
+	 * @param array<string,mixed> $report CutoverGuard::preflight()'s `wpml_api_usage` entry.
+	 * @return void
+	 */
+	private function render_wpml_api_usage( array $report ) {
+		if ( empty( $report['usages'] ) ) {
+			return;
+		}
+		?>
+		<div class="<?php echo (int) $report['warnings'] > 0 ? 'notice notice-warning inline' : 'notice notice-info inline'; ?>">
+			<p>
+				<?php
+				printf(
+					/* translators: 1: number of WPML API calls, 2: number that stop working without WPML. */
+					esc_html__( 'Site code calls the WPML API %1$d time(s); %2$d of them stop working once WPML is deactivated. Rewrite those with the WakaLang replacement shown, or enable the WPML compatibility layer (Settings → General) for the calls it supports.', 'wakalang' ),
+					(int) $report['total'],
+					(int) $report['warnings']
+				);
+				?>
+			</p>
+		</div>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Location', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'WPML API', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Without WPML', 'wakalang' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'WakaLang replacement', 'wakalang' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $report['usages'] as $usage ) : ?>
+					<tr>
+						<td><code><?php echo esc_html( $usage['location'] . ':' . (int) $usage['line'] ); ?></code></td>
+						<td><code><?php echo esc_html( $usage['symbol'] ); ?></code> (<?php echo esc_html( $usage['kind'] ); ?>)</td>
+						<td><?php echo ! empty( $usage['covered'] ) ? esc_html__( 'Works (compatibility layer)', 'wakalang' ) : '<strong>' . esc_html__( 'Stops working', 'wakalang' ) . '</strong>'; ?></td>
+						<td><?php echo esc_html( $usage['replacement'] ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php if ( ! empty( $report['truncated'] ) ) : ?>
+			<p class="description"><?php esc_html_e( 'The scan stopped at its size limit; more calls may exist.', 'wakalang' ); ?></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**

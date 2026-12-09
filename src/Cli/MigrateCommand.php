@@ -79,6 +79,9 @@ class MigrateCommand {
 	 * [--skip-url-mode]
 	 * : Keep WakaLang's URL mode as it is. By default the source's URL format is carried over when it maps onto a WakaLang URL mode (WPML: languages in directories with the default language at the root become `hide_default_prefix`, with a directory for every language `prefix_all`).
 	 *
+	 * [--skip-translation-redirect]
+	 * : Keep the redirect status for language-prefixed old slugs as it is. By default a source with language-prefixed URLs (WPML) switches it to a permanent 301 so search engines move ranking to the translated slug.
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run (`qtranslate`: maximum posts to split, default 200).
 	 *
@@ -210,6 +213,8 @@ class MigrateCommand {
 			'url_mode_current'       => isset( $result['url_mode']['current'] ) ? (string) $result['url_mode']['current'] : '',
 			'url_mode_proposed'      => isset( $result['url_mode']['proposed'] ) ? (string) $result['url_mode']['proposed'] : '',
 			'url_mode_reason'        => isset( $result['url_mode']['reason'] ) ? (string) $result['url_mode']['reason'] : '',
+			'alias_redirect_status'  => isset( $result['translation_alias_redirect']['status'] ) ? (string) $result['translation_alias_redirect']['status'] : 'not_applicable',
+			'alias_redirect_current' => isset( $result['translation_alias_redirect']['current'] ) ? (string) $result['translation_alias_redirect']['current'] : '',
 		);
 	}
 }

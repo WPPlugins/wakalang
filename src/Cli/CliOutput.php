@@ -49,6 +49,39 @@ class CliOutput {
 	}
 
 	/**
+	 * Whether `$format` is a machine-readable format whose STDOUT must hold the
+	 * payload only (`json` / `csv`), so it can be redirected to a file intact.
+	 *
+	 * @param string $format Output format.
+	 * @return bool
+	 */
+	public static function is_machine_format( $format ) {
+		return in_array( (string) $format, array( 'json', 'csv' ), true );
+	}
+
+	/**
+	 * Print a human-facing status message (a dry-run notice, a completion
+	 * summary) without polluting a machine-readable payload.
+	 *
+	 * `table` keeps the message on STDOUT via `WP_CLI::line()`. For `json` /
+	 * `csv` it goes through `WP_CLI::warning()`, the only WP-CLI output API that
+	 * writes to STDERR, so `--format=csv > redirects.csv` stays a valid CSV.
+	 *
+	 * @param string $format  Output format.
+	 * @param string $message Message.
+	 * @return void
+	 */
+	public static function status( $format, $message ) {
+		if ( self::is_machine_format( $format ) ) {
+			WP_CLI::warning( $message );
+
+			return;
+		}
+
+		WP_CLI::line( $message );
+	}
+
+	/**
 	 * Render a single associative map.
 	 *
 	 * @param string              $format `json` or `table` (default).

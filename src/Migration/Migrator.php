@@ -134,21 +134,21 @@ class Migrator {
 		$limit            = isset( $opts['limit'] ) ? max( 0, (int) $opts['limit'] ) : self::DEFAULT_LIMIT;
 
 		$result = array(
-			'source'    => $source->id(),
-			'label'     => $source->label(),
-			'available' => true,
-			'executed'  => (bool) $execute,
-			'limit'     => $limit,
-			'languages' => array(
+			'source'                     => $source->id(),
+			'label'                      => $source->label(),
+			'available'                  => true,
+			'executed'                   => (bool) $execute,
+			'limit'                      => $limit,
+			'languages'                  => array(
 				'existing'  => array(),
 				'imported'  => array(),
 				'conflicts' => array(),
 			),
-			'groups'    => array(
+			'groups'                     => array(
 				'total'    => 0,
 				'imported' => 0,
 			),
-			'links'     => array(
+			'links'                      => array(
 				'total'            => 0,
 				'imported'         => 0,
 				'already_linked'   => 0,
@@ -161,11 +161,16 @@ class Migrator {
 				'skip_reasons'     => array(),
 				'details'          => array(),
 			),
-			'url_mode'  => array(
+			'url_mode'                   => array(
 				'status'   => 'not_applicable',
 				'current'  => null === $this->options ? '' : $this->options->url_mode(),
 				'proposed' => '',
 				'reason'   => '',
+			),
+			'translation_alias_redirect' => array(
+				'status'   => 'not_applicable',
+				'current'  => null === $this->options ? '' : $this->translation_alias_redirect(),
+				'proposed' => '',
 			),
 		);
 
@@ -180,7 +185,62 @@ class Migrator {
 		$apply_url_mode = ! isset( $opts['apply_url_mode'] ) || (bool) $opts['apply_url_mode'];
 		$this->carry_over_url_mode( $source, $apply_url_mode, $execute, $result );
 
+		$apply_redirect = ! isset( $opts['apply_translation_redirect'] ) || (bool) $opts['apply_translation_redirect'];
+		$this->carry_over_translation_redirect( $source, $apply_redirect, $execute, $result );
+
 		return $result;
+	}
+
+	/**
+	 * Make old-slug aliases of a migrated site redirect permanently (Issue W17).
+	 *
+	 * A source that published language-prefixed URLs (one with a URL format
+	 * hint, today WPML) leaves visitors and search engines holding the source
+	 * plugin's URLs. A language-prefixed default-language slug that WakaLang
+	 * sends to the published translation is then a stable old URL, so the
+	 * redirect must be a 301 to pass ranking on. Statuses mirror
+	 * {@see carry_over_url_mode()}: `not_applicable`, `skipped`, `unchanged`,
+	 * `would_change` (dry run) and `changed`. Only `changed` writes anything.
+	 *
+	 * @param MigrationSource     $source  Source.
+	 * @param bool                $apply   Whether the caller allows the change.
+	 * @param bool                $execute Whether to write.
+	 * @param array<string,mixed> $result  Result accumulator (by reference).
+	 * @return void
+	 */
+	private function carry_over_translation_redirect( MigrationSource $source, $apply, $execute, array &$result ) {
+		if ( null === $this->options || ! $source instanceof UrlModeHintSource || null === $source->url_mode_hint() ) {
+			return;
+		}
+
+		$result['translation_alias_redirect']['proposed'] = 'permanent';
+
+		if ( ! $apply ) {
+			$result['translation_alias_redirect']['status'] = 'skipped';
+			return;
+		}
+
+		if ( 'permanent' === $result['translation_alias_redirect']['current'] ) {
+			$result['translation_alias_redirect']['status'] = 'unchanged';
+			return;
+		}
+
+		if ( ! $execute ) {
+			$result['translation_alias_redirect']['status'] = 'would_change';
+			return;
+		}
+
+		$this->options->patch_settings( array( 'translation_alias_redirect' => 'permanent' ) );
+		$result['translation_alias_redirect']['status'] = 'changed';
+	}
+
+	/**
+	 * The stored translation-alias redirect setting.
+	 *
+	 * @return string `temporary` or `permanent`.
+	 */
+	private function translation_alias_redirect() {
+		return null !== $this->options && 301 === $this->options->translation_alias_redirect_status() ? 'permanent' : 'temporary';
 	}
 
 	/**

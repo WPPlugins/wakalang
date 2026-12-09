@@ -8,6 +8,7 @@
 namespace WakaLang\Migration;
 
 use WakaLang\Infrastructure\Options;
+use WakaLang\Integrations\WpmlCompatLayer;
 use WakaLang\Language\LanguageRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -64,18 +65,27 @@ class CutoverGuard {
 	private $backup;
 
 	/**
+	 * WPML API usage scanner (W16), or null to skip that report.
+	 *
+	 * @var WpmlApiUsageScanner|null
+	 */
+	private $wpml_api_scanner;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param Migrator           $migrator  Import coordinator.
-	 * @param LanguageRepository $languages Language registry.
-	 * @param Options|null       $options   Options gateway.
-	 * @param BackupManager|null $backup    Settings/language registry backup manager.
+	 * @param Migrator                 $migrator         Import coordinator.
+	 * @param LanguageRepository       $languages        Language registry.
+	 * @param Options|null             $options          Options gateway.
+	 * @param BackupManager|null       $backup           Settings/language registry backup manager.
+	 * @param WpmlApiUsageScanner|null $wpml_api_scanner Site-code WPML API scanner (W16); null skips the report.
 	 */
-	public function __construct( Migrator $migrator, LanguageRepository $languages, ?Options $options = null, ?BackupManager $backup = null ) {
-		$this->migrator  = $migrator;
-		$this->languages = $languages;
-		$this->options   = $options ? $options : new Options();
-		$this->backup    = $backup ? $backup : new BackupManager( $this->options );
+	public function __construct( Migrator $migrator, LanguageRepository $languages, ?Options $options = null, ?BackupManager $backup = null, ?WpmlApiUsageScanner $wpml_api_scanner = null ) {
+		$this->migrator         = $migrator;
+		$this->languages        = $languages;
+		$this->options          = $options ? $options : new Options();
+		$this->backup           = $backup ? $backup : new BackupManager( $this->options );
+		$this->wpml_api_scanner = $wpml_api_scanner;
 	}
 
 	/**
@@ -99,6 +109,7 @@ class CutoverGuard {
 		$result['integrity']         = IntegrityChecker::empty_result();
 		$result['redirect_csv']      = '';
 		$result['rollback']          = $this->rollback_info();
+		$result['wpml_api_usage']    = $this->wpml_api_usage( $source );
 
 		if ( ! $plan['available'] ) {
 			return $result;
@@ -168,8 +179,28 @@ class CutoverGuard {
 		$result['redirect_csv']      = $postflight['redirect_csv'];
 		$result['backup']            = $backup;
 		$result['rollback']          = $this->rollback_info();
+		$result['wpml_api_usage']    = $postflight['wpml_api_usage'];
 
 		return $result;
+	}
+
+	/**
+	 * Site code that calls WPML's API (W16), for a WPML cutover only.
+	 *
+	 * Each usage is a warning unless the WPML compatibility layer is enabled
+	 * by the settings and provides it, so it keeps working once WPML is off.
+	 *
+	 * @param MigrationSource $source Source being cut over.
+	 * @return array<string,mixed> {@see WpmlApiUsageScanner::scan()} shape.
+	 */
+	private function wpml_api_usage( MigrationSource $source ) {
+		$compat = WpmlCompatLayer::is_enabled_by_setting( $this->options );
+
+		if ( null === $this->wpml_api_scanner || 'wpml' !== $source->id() ) {
+			return WpmlApiUsageScanner::empty_result( $compat );
+		}
+
+		return $this->wpml_api_scanner->scan( $compat );
 	}
 
 	/**

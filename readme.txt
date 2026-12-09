@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -153,6 +153,11 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.1 =
+* Add a WPML compatibility layer. While WPML is inactive, site code written for it keeps working: the `wpml_current_language`, `wpml_default_language`, `wpml_object_id` and `wpml_element_language_code` filters, `icl_object_id()`, `ICL_LANGUAGE_CODE` and the `[wpml_language_selector_widget]` shortcode are answered by WakaLang. Settings → General → WPML compatibility (automatic, on or off; automatic turns it on for sites migrated from WPML). The public settings gain the `wpml_compat` key.
+* The WPML cutover preview (`wp wakalang cutover wpml`, Tools) and the Multilingual Doctor list site code that calls the WPML API (Code Snippets, the active theme, mu-plugins, stored options), with the WakaLang replacement and whether it keeps working without WPML.
+* Add a "Redirect to a translation with another slug" setting (302 or 301) for language-prefixed default-language URLs that have a published translation. The default stays 302; `wp wakalang migrate wpml --execute` switches it to 301 so search engines move ranking to the translated slug (`--skip-translation-redirect` keeps the current value).
+
 = 0.9.0 =
 * Add a "Redirect permanently (301) to the same default-language page" choice to the missing-translation setting. An untranslated language URL that is the exact prefixed path of a published default-language post or page now redirects to that page; the default stays the existing 404.
 * `wp wakalang migrate-strings wpml` now also imports WPML admin texts (translated theme and plugin option strings, such as mobile navigation labels) and shows them on each language's pages. The dry run lists every option key it would import.
@@ -269,9 +274,4 @@ Maintenance update for the plugin details link.
 
 = 0.6.6 =
 * Speed up the Translation Hub and translation coverage report on large sites.
-
-= 0.6.5 =
-* Cap default-language assignment to a bounded batch per call.
-* Batch translation group lookups in the post list table.
-* Restore quality threshold baseline.
 

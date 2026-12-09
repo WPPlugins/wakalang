@@ -97,7 +97,9 @@ class SourceFallback {
 	private $redirect_url = '';
 
 	/**
-	 * Redirect status: 302 to a newly published translation, 301 to the source.
+	 * Redirect status: 301 to the source; 302 (or 301 when the
+	 * `translation_alias_redirect` setting is `permanent`, Issue W17) to a
+	 * published translation.
 	 *
 	 * @var int
 	 */
@@ -209,6 +211,7 @@ class SourceFallback {
 				if ( '' === $this->redirect_url || $this->same_path( RequestUri::current( '/' ), $this->redirect_url ) ) {
 					return $preempt;
 				}
+				$this->redirect_status = $this->options->translation_alias_redirect_status();
 			}
 		}
 
@@ -300,8 +303,9 @@ class SourceFallback {
 	/**
 	 * Set headers and transfer old aliases to a newly published translation.
 	 *
-	 * In redirect_source mode an untranslated virtual path is answered with a
-	 * plain 301 to the source before any virtual-view header is sent.
+	 * Every 301 (redirect_source to the source, Issue W15, or a permanent
+	 * translation alias, Issue W17) is a plain redirect sent before any
+	 * virtual-view header, so it never carries noindex or no-cache.
 	 *
 	 * @return void
 	 */

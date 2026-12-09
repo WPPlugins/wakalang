@@ -804,7 +804,23 @@ class Container {
 		return $this->once(
 			'cutover_guard',
 			function () {
-				return new \WakaLang\Migration\CutoverGuard( $this->migrator(), $this->repository(), $this->options() );
+				return new \WakaLang\Migration\CutoverGuard( $this->migrator(), $this->repository(), $this->options(), null, $this->wpml_api_scanner() );
+			}
+		);
+	}
+
+	/**
+	 * Site-code WPML API usage scanner (W16: cutover preview + doctor).
+	 *
+	 * @return \WakaLang\Migration\WpmlApiUsageScanner
+	 */
+	public function wpml_api_scanner() {
+		return $this->once(
+			'wpml_api_scanner',
+			function () {
+				global $wpdb;
+
+				return new \WakaLang\Migration\WpmlApiUsageScanner( $wpdb );
 			}
 		);
 	}
@@ -927,7 +943,7 @@ class Container {
 			function () {
 				global $wpdb;
 
-				return \WakaLang\Diagnostics\DoctorFactory::create( $wpdb, $this->repository(), $this->options(), $this->orphans(), $this->static_front_page(), $this->menu_locations(), $this->navigation_refs(), $this->seo_store() );
+				return \WakaLang\Diagnostics\DoctorFactory::create( $wpdb, $this->repository(), $this->options(), $this->orphans(), $this->static_front_page(), $this->menu_locations(), $this->navigation_refs(), $this->seo_store(), $this->wpml_api_scanner() );
 			}
 		);
 	}

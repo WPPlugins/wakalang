@@ -22,6 +22,7 @@ use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\TranslatableTaxonomies;
 use WakaLang\Migration\MigrationPrepMode;
 use WakaLang\Integrations\MarkdownRendererIntegration;
+use WakaLang\Integrations\WpmlCompatLayer;
 use WakaLang\Rest\LanguagesController;
 use WakaLang\Rest\PostLinkLanguageFilter;
 use WakaLang\Rest\PostSeoMetaField;
@@ -142,6 +143,21 @@ class CoreRegistrar {
 			add_action( 'init', array( $rewrite, 'register' ), 5 );
 
 			$this->register_locale_and_site_strings();
+
+			// Answer WPML's API for site code written against it, once WPML is
+			// deactivated (W16). Hooked now, not on init, so early code such as
+			// Code Snippets already sees icl_object_id() and ICL_LANGUAGE_CODE.
+			// Never while WPML is active (that request is in preparation mode).
+			if ( WpmlCompatLayer::should_run( $c->options() ) ) {
+				( new WpmlCompatLayer(
+					$c->repository(),
+					$c->context(),
+					$c->translations(),
+					static function () use ( $c ) {
+						return $c->switcher();
+					}
+				) )->register();
+			}
 		}
 
 		( new \WakaLang\Blocks\LanguageBinding( $c->repository(), $c->parser() ) )->register();

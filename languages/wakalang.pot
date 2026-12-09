@@ -5169,3 +5169,162 @@ msgid ""
 "path routing and integration overrides may reduce this count. This is not a "
 "visitor count."
 msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:136
+msgid "Automatic (on for sites migrated from WPML)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:137
+msgid "On"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:138
+msgid "Off"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:141
+msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:122
+msgid "WPML compatibility"
+msgstr ""
+
+#. translators: 1: number of WPML API calls, 2: number that stop working without WPML.
+#: src/Admin/Tools/MigrationPanel.php:223
+#, php-format
+msgid "Site code calls the WPML API %1$d time(s); %2$d of them stop working once WPML is deactivated. Rewrite those with the WakaLang replacement shown, or enable the WPML compatibility layer (Settings → General) for the calls it supports."
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:234
+msgid "WPML API"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:235
+msgid "Without WPML"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:236
+msgid "WakaLang replacement"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:244
+msgid "Works (compatibility layer)"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:244
+msgid "Stops working"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:251
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:134
+msgid "The scan stopped at its size limit; more calls may exist."
+msgstr ""
+
+#: src/Cli/CutoverCommand.php:203
+msgid "Site code using the WPML API:"
+msgstr ""
+
+#. translators: 1: file, snippet or option, 2: line, 3: WPML symbol, 4: WakaLang replacement.
+#: src/Cli/CutoverCommand.php:227
+#, php-format
+msgid "WPML API call stops working without WPML: %1$s:%2$d %3$s → %4$s"
+msgstr ""
+
+#: src/Cli/CutoverCommand.php:237
+msgid "The WPML API scan stopped at its size limit; more calls may exist."
+msgstr ""
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:74
+msgid "Site code using the WPML API"
+msgstr ""
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:86
+msgid "This site shows no sign of WPML, so site code was not scanned for WPML API calls."
+msgstr ""
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:91
+msgid "WakaLang → Settings → General → WPML compatibility"
+msgstr ""
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:96
+msgid "No WPML API calls were found in Code Snippets, the active theme, mu-plugins or stored options."
+msgstr ""
+
+#. translators: 1: number of WPML API usages, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:113
+#, php-format
+msgid "%1$d WPML API call(s) in site code are answered by the WPML compatibility layer. Replace them with WakaLang APIs when convenient: %2$s"
+msgstr ""
+
+#. translators: 1: number of WPML API usages that stop working without WPML, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:126
+#, php-format
+msgid "%1$d WPML API call(s) in site code will stop working when WPML is deactivated. Rewrite them, or enable the WPML compatibility layer where it supports them: %2$s"
+msgstr ""
+
+#. translators: 1: number of WPML API usages that do not work without WPML, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:128
+#, php-format
+msgid "%1$d WPML API call(s) in site code do not work without WPML. Rewrite them, or enable the WPML compatibility layer where it supports them: %2$s"
+msgstr ""
+
+#. translators: %d: number of further usages not listed.
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:159
+#, php-format
+msgid "and %d more"
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:79
+msgid "WakaLang does not fire WPML hooks; move this callback to a WakaLang hook (docs/HOOKS.md)."
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:82
+msgid "No direct WakaLang equivalent; review this code manually."
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:94
+msgid "Provided by the WPML compatibility layer; no public WakaLang function yet."
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:99
+msgid "wakalang_get_supported_languages() (the entry with is_default)"
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:112
+msgid "get_permalink() of the translated post (WakaLang localizes permalinks)"
+msgstr ""
+
+#: src/Migration/WpmlApiCatalog.php:113
+#: src/Migration/WpmlApiCatalog.php:114
+#: src/Migration/WpmlApiCatalog.php:115
+#: src/Migration/WpmlApiCatalog.php:116
+msgid "gettext, or Tools → String translations for the site title and tagline"
+msgstr ""
+
+#. translators: 1: snippet id, 2: snippet title.
+#: src/Migration/WpmlApiUsageScanner.php:307
+#, php-format
+msgid "Code Snippets #%1$d \"%2$s\""
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:292
+msgid "Redirect to a translation with another slug"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:136
+msgid "Temporary redirect (302)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:137
+msgid "Permanent redirect (301)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:140
+msgid ""
+"Used when a default-language path under another language prefix has a "
+"published translation with a different slug. Choose 301 when those paths "
+"are old URLs, for example after migrating from WPML, so search engines move "
+"their ranking to the translation. Keep 302 if you may unpublish the "
+"translation again: browsers and CDNs can keep a 301 for a long time."
+msgstr ""

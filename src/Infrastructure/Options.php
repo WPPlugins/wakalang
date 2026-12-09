@@ -437,6 +437,38 @@ class Options {
 	}
 
 	/**
+	 * The WPML API compatibility layer setting (W16): auto, on or off.
+	 *
+	 * See {@see \WakaLang\Integrations\WpmlCompatLayer::is_enabled_by_setting()}.
+	 *
+	 * @return string
+	 */
+	public function wpml_compat_mode() {
+		$settings = $this->get_settings();
+		$mode     = isset( $settings['wpml_compat'] ) ? (string) $settings['wpml_compat'] : 'auto';
+
+		return in_array( $mode, array( 'auto', 'on', 'off' ), true ) ? $mode : 'auto';
+	}
+
+	/**
+	 * HTTP status for sending a language-prefixed source path to its published
+	 * translation (Issue W17).
+	 *
+	 * `temporary` (302, the schema default) keeps the Issue #712 contract: the
+	 * alias appeared because a translation was published after the path served
+	 * the source, and unpublishing it must bring that view back. `permanent`
+	 * (301) treats the alias as a stable old URL, which is what a site migrated
+	 * from WPML needs to pass search ranking to the translated slug.
+	 *
+	 * @return int 301 or 302.
+	 */
+	public function translation_alias_redirect_status() {
+		$settings = $this->get_settings();
+
+		return isset( $settings['translation_alias_redirect'] ) && 'permanent' === $settings['translation_alias_redirect'] ? 301 : 302;
+	}
+
+	/**
 	 * Persist settings after sanitising.
 	 *
 	 * @param array<string,mixed> $settings Raw settings.

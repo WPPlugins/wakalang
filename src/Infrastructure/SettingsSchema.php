@@ -86,6 +86,11 @@ class SettingsSchema {
 				'choices' => array( 'not_found', 'show_source', 'redirect_source' ),
 				'default' => 'not_found',
 			),
+			'translation_alias_redirect'          => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'temporary', 'permanent' ),
+				'default' => 'temporary',
+			),
 			'enable_x_default'                    => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
@@ -169,6 +174,13 @@ class SettingsSchema {
 			'emit_og_locale'                      => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,
+			),
+			// WPML API compatibility layer (W16). `auto` turns it on when
+			// WPML's settings remain in the database (a migrated site).
+			'wpml_compat'                         => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'auto', 'on', 'off' ),
+				'default' => 'auto',
 			),
 		);
 	}

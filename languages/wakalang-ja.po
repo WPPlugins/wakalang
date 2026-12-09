@@ -4944,3 +4944,153 @@ msgstr "デフォルト言語ページへの301リダイレクトの候補は原
 
 #~ msgid "Choose header or footer to show the switcher in the site layout instead of placing it inside post content."
 #~ msgstr "投稿本文内ではなくサイトレイアウトにスイッチャーを表示するには、ヘッダーまたはフッターを選択します。"
+
+#: src/Admin/Settings/FieldMarkup.php:136
+msgid "Automatic (on for sites migrated from WPML)"
+msgstr "自動（WPML から移行したサイトで有効）"
+
+#: src/Admin/Settings/FieldMarkup.php:137
+msgid "On"
+msgstr "有効"
+
+#: src/Admin/Settings/FieldMarkup.php:138
+msgid "Off"
+msgstr "無効"
+
+#: src/Admin/Settings/FieldMarkup.php:141
+msgid "While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found."
+msgstr "WPML が無効なとき、サイト側のコード（Code Snippets やテーマの関数）が呼び続ける WPML の API に WakaLang が応答します。対象は wpml_current_language、wpml_default_language、wpml_object_id、wpml_element_language_code の各フィルター、icl_object_id()、ICL_LANGUAGE_CODE、[wpml_language_selector_widget] です。他のプラグインがこれを見て WPML が有効だと誤認する場合は無効にしてください。見つかった呼び出しは ツール → ドクター に一覧表示されます。"
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:122
+msgid "WPML compatibility"
+msgstr "WPML 互換"
+
+#. translators: 1: number of WPML API calls, 2: number that stop working without WPML.
+#: src/Admin/Tools/MigrationPanel.php:223
+#, php-format
+msgid "Site code calls the WPML API %1$d time(s); %2$d of them stop working once WPML is deactivated. Rewrite those with the WakaLang replacement shown, or enable the WPML compatibility layer (Settings → General) for the calls it supports."
+msgstr "サイト側のコードが WPML の API を %1$d か所で呼んでいます。そのうち %2$d か所は WPML を停止すると動かなくなります。表示された WakaLang の置き換え先に書き換えるか、対応している呼び出しについては WPML 互換レイヤー（設定 → 一般）を有効にしてください。"
+
+#: src/Admin/Tools/MigrationPanel.php:234
+msgid "WPML API"
+msgstr "WPML API"
+
+#: src/Admin/Tools/MigrationPanel.php:235
+msgid "Without WPML"
+msgstr "WPML なしでの動作"
+
+#: src/Admin/Tools/MigrationPanel.php:236
+msgid "WakaLang replacement"
+msgstr "WakaLang の置き換え先"
+
+#: src/Admin/Tools/MigrationPanel.php:244
+msgid "Works (compatibility layer)"
+msgstr "動作する（互換レイヤー）"
+
+#: src/Admin/Tools/MigrationPanel.php:244
+msgid "Stops working"
+msgstr "動かなくなる"
+
+#: src/Admin/Tools/MigrationPanel.php:251 src/Diagnostics/Checks/WpmlApiUsageCheck.php:134
+msgid "The scan stopped at its size limit; more calls may exist."
+msgstr "走査量の上限に達したため走査を打ち切りました。ほかにも呼び出しがある可能性があります。"
+
+#: src/Cli/CutoverCommand.php:203
+msgid "Site code using the WPML API:"
+msgstr "WPML の API を使っているサイト側のコード:"
+
+#. translators: 1: file, snippet or option, 2: line, 3: WPML symbol, 4: WakaLang replacement.
+#: src/Cli/CutoverCommand.php:227
+#, php-format
+msgid "WPML API call stops working without WPML: %1$s:%2$d %3$s → %4$s"
+msgstr "WPML がないと動かない WPML API の呼び出し: %1$s:%2$d %3$s → %4$s"
+
+#: src/Cli/CutoverCommand.php:237
+msgid "The WPML API scan stopped at its size limit; more calls may exist."
+msgstr "WPML API の走査が上限に達したため打ち切りました。ほかにも呼び出しがある可能性があります。"
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:74
+msgid "Site code using the WPML API"
+msgstr "WPML の API を使っているサイト側のコード"
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:86
+msgid "This site shows no sign of WPML, so site code was not scanned for WPML API calls."
+msgstr "このサイトには WPML の痕跡がないため、WPML API の呼び出しは走査していません。"
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:91
+msgid "WakaLang → Settings → General → WPML compatibility"
+msgstr "WakaLang → 設定 → 一般 → WPML 互換"
+
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:96
+msgid "No WPML API calls were found in Code Snippets, the active theme, mu-plugins or stored options."
+msgstr "Code Snippets、有効なテーマ、mu-plugins、保存済みのオプションに WPML API の呼び出しは見つかりませんでした。"
+
+#. translators: 1: number of WPML API usages, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:113
+#, php-format
+msgid "%1$d WPML API call(s) in site code are answered by the WPML compatibility layer. Replace them with WakaLang APIs when convenient: %2$s"
+msgstr "サイト側のコードにある %1$d か所の WPML API の呼び出しには、WPML 互換レイヤーが応答しています。都合のよいときに WakaLang の API へ置き換えてください: %2$s"
+
+#. translators: 1: number of WPML API usages that stop working without WPML, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:126
+#, php-format
+msgid "%1$d WPML API call(s) in site code will stop working when WPML is deactivated. Rewrite them, or enable the WPML compatibility layer where it supports them: %2$s"
+msgstr "サイト側のコードにある %1$d か所の WPML API の呼び出しは、WPML を停止すると動かなくなります。書き換えるか、対応している呼び出しについては WPML 互換レイヤーを有効にしてください: %2$s"
+
+#. translators: 1: number of WPML API usages that do not work without WPML, 2: list of "location:line symbol → replacement".
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:128
+#, php-format
+msgid "%1$d WPML API call(s) in site code do not work without WPML. Rewrite them, or enable the WPML compatibility layer where it supports them: %2$s"
+msgstr "サイト側のコードにある %1$d か所の WPML API の呼び出しは、WPML がないため動いていません。書き換えるか、対応している呼び出しについては WPML 互換レイヤーを有効にしてください: %2$s"
+
+#. translators: %d: number of further usages not listed.
+#: src/Diagnostics/Checks/WpmlApiUsageCheck.php:159
+#, php-format
+msgid "and %d more"
+msgstr "ほか %d 件"
+
+#: src/Migration/WpmlApiCatalog.php:79
+msgid "WakaLang does not fire WPML hooks; move this callback to a WakaLang hook (docs/HOOKS.md)."
+msgstr "WakaLang は WPML のフックを実行しません。このコールバックは WakaLang のフックへ移してください（docs/HOOKS.md）。"
+
+#: src/Migration/WpmlApiCatalog.php:82
+msgid "No direct WakaLang equivalent; review this code manually."
+msgstr "WakaLang に直接対応する API はありません。このコードを手動で見直してください。"
+
+#: src/Migration/WpmlApiCatalog.php:94
+msgid "Provided by the WPML compatibility layer; no public WakaLang function yet."
+msgstr "WPML 互換レイヤーが提供します（対応する WakaLang の公開関数はまだありません）。"
+
+#: src/Migration/WpmlApiCatalog.php:99
+msgid "wakalang_get_supported_languages() (the entry with is_default)"
+msgstr "wakalang_get_supported_languages()（is_default の言語）"
+
+#: src/Migration/WpmlApiCatalog.php:112
+msgid "get_permalink() of the translated post (WakaLang localizes permalinks)"
+msgstr "翻訳先の投稿の get_permalink()（WakaLang がパーマリンクを言語化します）"
+
+#: src/Migration/WpmlApiCatalog.php:113 src/Migration/WpmlApiCatalog.php:114 src/Migration/WpmlApiCatalog.php:115 src/Migration/WpmlApiCatalog.php:116
+msgid "gettext, or Tools → String translations for the site title and tagline"
+msgstr "gettext、またはサイトタイトルとキャッチフレーズは ツール → 文字列翻訳"
+
+#. translators: 1: snippet id, 2: snippet title.
+#: src/Migration/WpmlApiUsageScanner.php:307
+#, php-format
+msgid "Code Snippets #%1$d \"%2$s\""
+msgstr "Code Snippets #%1$d「%2$s」"
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:292
+msgid "Redirect to a translation with another slug"
+msgstr "別のスラッグの翻訳への転送"
+
+#: src/Admin/Settings/FieldMarkup.php:136
+msgid "Temporary redirect (302)"
+msgstr "一時的なリダイレクト（302）"
+
+#: src/Admin/Settings/FieldMarkup.php:137
+msgid "Permanent redirect (301)"
+msgstr "恒久的なリダイレクト（301）"
+
+#: src/Admin/Settings/FieldMarkup.php:140
+msgid "Used when a default-language path under another language prefix has a published translation with a different slug. Choose 301 when those paths are old URLs, for example after migrating from WPML, so search engines move their ranking to the translation. Keep 302 if you may unpublish the translation again: browsers and CDNs can keep a 301 for a long time."
+msgstr "デフォルト言語のパスに別の言語のプレフィックスを付けたURLに、スラッグの異なる公開済みの翻訳があるときに使います。WPMLからの移行後など、そのパスが旧URLの場合は301を選ぶと、検索エンジンの評価が翻訳へ引き継がれます。翻訳を再び非公開にする可能性がある場合は302のままにしてください。ブラウザやCDNは301を長期間保存します。"

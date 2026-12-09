@@ -20,10 +20,12 @@ use WakaLang\Diagnostics\Checks\SitemapCheck;
 use WakaLang\Diagnostics\Checks\StaticFrontPageCheck;
 use WakaLang\Diagnostics\Checks\StringTranslationCheck;
 use WakaLang\Diagnostics\Checks\TableExistenceCheck;
+use WakaLang\Diagnostics\Checks\WpmlApiUsageCheck;
 use WakaLang\Infrastructure\MenuLocations;
 use WakaLang\Infrastructure\NavigationRefs;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Migration\WpmlApiUsageScanner;
 use WakaLang\Seo\SeoConsistencyStore;
 use WakaLang\Translation\OrphanScanner;
 use WakaLang\Translation\StaticFrontPageCoverage;
@@ -43,17 +45,18 @@ class DoctorFactory {
 	/**
 	 * Build a doctor wired with every diagnostic check.
 	 *
-	 * @param \wpdb                   $wpdb              WordPress database access.
-	 * @param LanguageRepository      $languages         Language registry.
-	 * @param Options                 $options           Settings.
-	 * @param OrphanScanner           $orphans           Orphaned-link scanner.
-	 * @param StaticFrontPageCoverage $static_front_page Static front/posts page coverage.
-	 * @param MenuLocations           $menu_locations    Classic menu-location assignments.
-	 * @param NavigationRefs          $navigation_refs   Block-navigation assignments.
-	 * @param SeoConsistencyStore     $seo_store         SEO output observation store (read only).
+	 * @param \wpdb                    $wpdb              WordPress database access.
+	 * @param LanguageRepository       $languages         Language registry.
+	 * @param Options                  $options           Settings.
+	 * @param OrphanScanner            $orphans           Orphaned-link scanner.
+	 * @param StaticFrontPageCoverage  $static_front_page Static front/posts page coverage.
+	 * @param MenuLocations            $menu_locations    Classic menu-location assignments.
+	 * @param NavigationRefs           $navigation_refs   Block-navigation assignments.
+	 * @param SeoConsistencyStore      $seo_store         SEO output observation store (read only).
+	 * @param WpmlApiUsageScanner|null $wpml_api_scanner  Site-code WPML API scanner (W16); built from $wpdb when null.
 	 * @return MultilingualDoctor
 	 */
-	public static function create( \wpdb $wpdb, LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store ) {
+	public static function create( \wpdb $wpdb, LanguageRepository $languages, Options $options, OrphanScanner $orphans, StaticFrontPageCoverage $static_front_page, MenuLocations $menu_locations, NavigationRefs $navigation_refs, SeoConsistencyStore $seo_store, ?WpmlApiUsageScanner $wpml_api_scanner = null ) {
 		$seo = new SeoEnvironment();
 
 		return new MultilingualDoctor(
@@ -78,6 +81,7 @@ class DoctorFactory {
 				new LanguageAttributesCheck( $languages ),
 				new StringTranslationCheck( new StringTranslationEnvironment() ),
 				new SeoConsistencyCheck( $seo_store ),
+				new WpmlApiUsageCheck( $wpml_api_scanner ? $wpml_api_scanner : new WpmlApiUsageScanner( $wpdb ), $options ),
 			)
 		);
 	}

@@ -71,11 +71,14 @@ class CutoverCommand {
 	 * [--skip-url-mode]
 	 * : Keep WakaLang's URL mode as it is instead of carrying over the source's URL format (see `wp wakalang migrate`).
 	 *
+	 * [--skip-translation-redirect]
+	 * : Keep the redirect status for language-prefixed old slugs as it is. By default a source with language-prefixed URLs (WPML) switches it to a permanent 301 so search engines move ranking to the translated slug.
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run.
 	 *
 	 * [--format=<format>]
-	 * : Output format. Accepts `table` (default), `json`, or `csv` (the 301 redirect list only).
+	 * : Output format. Accepts `table` (default), `json`, or `csv` (the 301 redirect list only). With `json` / `csv`, STDOUT carries only that payload; the dry-run notice and the completion summary go to STDERR.
 	 *
 	 * @param array<int,string>    $args       Positional args (the source).
 	 * @param array<string,string> $assoc_args Associative args.
@@ -96,25 +99,37 @@ class CutoverCommand {
 
 		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
 		if ( 'csv' === $format ) {
-			WP_CLI::line( (string) $result['redirect_csv'] );
+			// The CSV already ends in a newline; WP_CLI::line() adds its own, so
+			// trim to avoid an empty trailing record in the redirected file.
+			WP_CLI::line( rtrim( (string) $result['redirect_csv'], "\n" ) );
 		} elseif ( 'json' === $format ) {
 			WP_CLI::line( (string) wp_json_encode( $result ) );
 		} else {
 			CliOutput::map( 'table', MigrationSourceResolver::with_skip_reasons( $this->summary( $result ), $result ) );
+			$this->print_wpml_api_usages( $result );
 		}
 
-		if ( $execute ) {
-			WP_CLI::success(
-				sprintf(
-					/* translators: 1: imported link count, 2: imported group count, 3: registered language count. */
-					__( 'Cut over %1$d link(s) into %2$d group(s); registered %3$d language(s). A pre-cutover backup was taken.', 'wakalang' ),
-					(int) $result['links']['imported'],
-					(int) $result['groups']['imported'],
-					count( $result['languages']['imported'] )
-				)
-			);
+		$this->warn_wpml_api_usages( $result );
+
+		// `json` / `csv` STDOUT carries the payload only (e.g. `--format=csv >
+		// redirects.csv`), so the human-facing notices go to STDERR there (W18).
+		if ( ! $execute ) {
+			CliOutput::status( $format, __( 'Dry run: nothing was written. Re-run with --execute to cut over.', 'wakalang' ) );
+
+			return;
+		}
+
+		$summary = sprintf(
+			/* translators: 1: imported link count, 2: imported group count, 3: registered language count. */
+			__( 'Cut over %1$d link(s) into %2$d group(s); registered %3$d language(s). A pre-cutover backup was taken.', 'wakalang' ),
+			(int) $result['links']['imported'],
+			(int) $result['groups']['imported'],
+			count( $result['languages']['imported'] )
+		);
+		if ( CliOutput::is_machine_format( $format ) ) {
+			CliOutput::status( $format, $summary );
 		} else {
-			WP_CLI::line( __( 'Dry run: nothing was written. Re-run with --execute to cut over.', 'wakalang' ) );
+			WP_CLI::success( $summary );
 		}
 	}
 
@@ -163,11 +178,76 @@ class CutoverCommand {
 			'links_remaining'             => (int) $result['links']['remaining'],
 			'url_mode_status'             => isset( $result['url_mode']['status'] ) ? (string) $result['url_mode']['status'] : 'not_applicable',
 			'url_mode_proposed'           => isset( $result['url_mode']['proposed'] ) ? (string) $result['url_mode']['proposed'] : '',
+			'alias_redirect_status'       => isset( $result['translation_alias_redirect']['status'] ) ? (string) $result['translation_alias_redirect']['status'] : 'not_applicable',
 			'url_diffs_changed'           => (int) $result['url_diffs_changed'],
 			'integrity_duplicates'        => count( $result['integrity']['duplicates'] ),
 			'integrity_orphaned'          => count( $result['integrity']['orphaned'] ),
 			'integrity_incomplete_groups' => count( $result['integrity']['incomplete_groups'] ),
 			'settings_backup_available'   => $result['rollback']['settings_backup_available'] ? 'yes' : 'no',
+			'wpml_api_usages'             => isset( $result['wpml_api_usage']['total'] ) ? (int) $result['wpml_api_usage']['total'] : 0,
+			'wpml_api_usage_warnings'     => isset( $result['wpml_api_usage']['warnings'] ) ? (int) $result['wpml_api_usage']['warnings'] : 0,
+			'wpml_compat'                 => ! empty( $result['wpml_api_usage']['compat_enabled'] ) ? 'on' : 'off',
 		);
+	}
+
+	/**
+	 * List every WPML API usage in site code (table format only, W16).
+	 *
+	 * @param array<string,mixed> $result Cutover result.
+	 * @return void
+	 */
+	private function print_wpml_api_usages( array $result ) {
+		if ( empty( $result['wpml_api_usage']['usages'] ) ) {
+			return;
+		}
+
+		$rows = array();
+		foreach ( $result['wpml_api_usage']['usages'] as $usage ) {
+			$rows[] = array(
+				'location'    => $usage['location'],
+				'line'        => (int) $usage['line'],
+				'symbol'      => $usage['symbol'],
+				'kind'        => $usage['kind'],
+				'compat'      => ! empty( $usage['covered'] ) ? 'yes' : 'no',
+				'replacement' => $usage['replacement'],
+			);
+		}
+
+		WP_CLI::line( __( 'Site code using the WPML API:', 'wakalang' ) );
+		CliOutput::rows( 'table', $rows );
+	}
+
+	/**
+	 * Warn (on STDERR, so a CSV/JSON redirect stays clean) about each WPML API
+	 * usage that stops working once WPML is deactivated (W16).
+	 *
+	 * @param array<string,mixed> $result Cutover result.
+	 * @return void
+	 */
+	private function warn_wpml_api_usages( array $result ) {
+		if ( empty( $result['wpml_api_usage']['usages'] ) ) {
+			return;
+		}
+
+		foreach ( $result['wpml_api_usage']['usages'] as $usage ) {
+			if ( ! empty( $usage['covered'] ) ) {
+				continue;
+			}
+
+			WP_CLI::warning(
+				sprintf(
+					/* translators: 1: file, snippet or option, 2: line, 3: WPML symbol, 4: WakaLang replacement. */
+					__( 'WPML API call stops working without WPML: %1$s:%2$d %3$s → %4$s', 'wakalang' ),
+					$usage['location'],
+					(int) $usage['line'],
+					$usage['symbol'],
+					$usage['replacement']
+				)
+			);
+		}
+
+		if ( ! empty( $result['wpml_api_usage']['truncated'] ) ) {
+			WP_CLI::warning( __( 'The WPML API scan stopped at its size limit; more calls may exist.', 'wakalang' ) );
+		}
 	}
 }

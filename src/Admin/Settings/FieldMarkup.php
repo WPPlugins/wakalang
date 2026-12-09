@@ -125,6 +125,41 @@ class FieldMarkup {
 	}
 
 	/**
+	 * Render the WPML compatibility layer select (W16).
+	 *
+	 * @return void
+	 */
+	public function render_wpml_compat_field() {
+		$this->render_select_field(
+			'wpml_compat',
+			array(
+				'auto' => __( 'Automatic (on for sites migrated from WPML)', 'wakalang' ),
+				'on'   => __( 'On', 'wakalang' ),
+				'off'  => __( 'Off', 'wakalang' ),
+			),
+			'auto',
+			__( 'While WPML is inactive, answer the WPML API calls that site code (Code Snippets, theme functions) still makes: the wpml_current_language, wpml_default_language, wpml_object_id and wpml_element_language_code filters, icl_object_id(), ICL_LANGUAGE_CODE and [wpml_language_selector_widget]. Turn it off if another plugin mistakes these for an active WPML. Tools → Doctor lists the calls found.', 'wakalang' )
+		);
+	}
+
+	/**
+	 * Render the translation-alias redirect status select (Issue W17).
+	 *
+	 * @return void
+	 */
+	public function render_translation_alias_redirect_field() {
+		$this->render_select_field(
+			'translation_alias_redirect',
+			array(
+				'temporary' => __( 'Temporary redirect (302)', 'wakalang' ),
+				'permanent' => __( 'Permanent redirect (301)', 'wakalang' ),
+			),
+			'temporary',
+			__( 'Used when a default-language path under another language prefix has a published translation with a different slug. Choose 301 when those paths are old URLs, for example after migrating from WPML, so search engines move their ranking to the translation. Keep 302 if you may unpublish the translation again: browsers and CDNs can keep a 301 for a long time.', 'wakalang' )
+		);
+	}
+
+	/**
 	 * Render the link fallback select.
 	 *
 	 * @return void

@@ -116,6 +116,14 @@ class SimpleSectionsRegistrar {
 			$section,
 			array( 'key' => 'delete_data_on_uninstall' )
 		);
+
+		add_settings_field(
+			'wpml_compat',
+			__( 'WPML compatibility', 'wakalang' ),
+			array( $this->fields, 'render_wpml_compat_field' ),
+			$page,
+			$section
+		);
 	}
 
 	/**
@@ -283,6 +291,14 @@ class SimpleSectionsRegistrar {
 			'missing_translation_mode',
 			__( 'Untranslated page requests', 'wakalang' ),
 			array( $this->fields, 'render_missing_translation_mode_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'translation_alias_redirect',
+			__( 'Redirect to a translation with another slug', 'wakalang' ),
+			array( $this->fields, 'render_translation_alias_redirect_field' ),
 			$page,
 			$section
 		);
