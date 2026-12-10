@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.2
+Stable tag: 0.9.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -153,6 +153,9 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.3 =
+* Keep unknown query parameters on source fallback redirects (W21).
+
 = 0.9.2 =
 * The WPML compatibility layer keeps WPML's "Display on language" setting for blocks: a block saved with `"wpml_language":"en"` (and its inner blocks) shows only on English pages, in post content, synced blocks, block widgets and template parts. Blocks set to all languages, or with no setting, show everywhere; the block editor still shows every block. The WPML cutover preview and the Multilingual Doctor list these blocks.
 * The WPML compatibility layer shows the translated menu in each language in navigation menu widgets and navigation blocks, using the menus a WPML migration linked as translations, and keeps WPML's per-widget display language: a widget set to English shows only on English pages. The WPML cutover preview and the Multilingual Doctor list these widgets.
@@ -271,8 +274,4 @@ Maintenance update for the plugin details link.
 * Bump minimum Free version to 0.3.1 for TranslationGraphBuilder.
 * Suppress nonce-verification false positives in Pro admin pages.
 * Guard adapter package against Pro declarations.
-
-= 0.6.7 =
-* Move SEO consistency observation off front-end requests.
-* Reject a redirected or empty head in the consistency scan.
 

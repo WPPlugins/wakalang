@@ -36,6 +36,23 @@ class SourceFallback {
 	const MODES = array( 'show_source', 'redirect_source' );
 
 	/**
+	 * Core public query vars, kept when the global `$wp` is not available yet.
+	 * The live `$wp->public_query_vars` (after the `query_vars` filter) is
+	 * merged in at request time (Issue W21).
+	 *
+	 * @var string[]
+	 */
+	const CORE_QUERY_VARS = array( 'm', 'p', 'posts', 'w', 'cat', 'withcomments', 'withoutcomments', 's', 'search', 'exact', 'sentence', 'calendar', 'page', 'paged', 'more', 'tb', 'pb', 'author', 'order', 'orderby', 'year', 'monthnum', 'day', 'hour', 'minute', 'second', 'name', 'category_name', 'tag', 'feed', 'author_name', 'pagename', 'page_id', 'error', 'attachment', 'attachment_id', 'subpost', 'subpost_id', 'preview', 'robots', 'favicon', 'taxonomy', 'term', 'cpage', 'post_type', 'embed' );
+
+	/**
+	 * Request keys core reads straight from `$_GET` without a query var; they
+	 * change what the page renders, so the request stays outside the exception.
+	 *
+	 * @var string[]
+	 */
+	const CORE_GET_KEYS = array( 'replytocom', 'unapproved', 'moderation-hash', 'preview_id', 'preview_nonce', 'wp_customize', 'customized' );
+
+	/**
 	 * Options.
 	 *
 	 * @var Options
@@ -220,6 +237,10 @@ class SourceFallback {
 			$this->redirect_url    = $source_url;
 			$this->redirect_status = 301;
 		}
+		if ( '' !== $this->redirect_url ) {
+			// W21: campaign parameters (utm_*, fbclid, ...) follow the visitor.
+			$this->redirect_url = $this->with_request_query( $this->redirect_url );
+		}
 
 		$this->source_id   = (int) $post->ID;
 		$this->source_url  = $source_url;
@@ -230,7 +251,7 @@ class SourceFallback {
 	}
 
 	/**
-	 * Exclude non-HTML, alternate endpoints, pagination and explicit ID queries.
+	 * Exclude non-HTML, alternate endpoints, pagination and WordPress query vars.
 	 *
 	 * @param WP_Query $query Main query.
 	 * @return bool
@@ -244,7 +265,59 @@ class SourceFallback {
 				return false;
 			}
 		}
-		return null === wp_parse_url( RequestUri::current( '/' ), PHP_URL_QUERY );
+		return $this->neutral_query( $this->request_query() );
+	}
+
+	/**
+	 * The raw query string of the current request ('' when absent).
+	 *
+	 * @return string
+	 */
+	private function request_query() {
+		$query = wp_parse_url( RequestUri::current( '/' ), PHP_URL_QUERY );
+		return is_string( $query ) ? $query : '';
+	}
+
+	/**
+	 * Whether a query string only carries parameters WordPress does not read
+	 * (Issue W21). Any public query var, pagination key or core `$_GET` key
+	 * keeps the request outside the exception, as before.
+	 *
+	 * @param string $query Raw query string.
+	 * @return bool
+	 */
+	public function neutral_query( $query ) {
+		if ( '' === $query ) {
+			return true;
+		}
+		$args = array();
+		parse_str( $query, $args );
+		$blocked = self::CORE_QUERY_VARS;
+		if ( isset( $GLOBALS['wp'] ) && is_object( $GLOBALS['wp'] ) && isset( $GLOBALS['wp']->public_query_vars ) && is_array( $GLOBALS['wp']->public_query_vars ) ) {
+			$blocked = array_merge( $blocked, $GLOBALS['wp']->public_query_vars );
+		}
+		$blocked = array_merge( $blocked, self::CORE_GET_KEYS );
+		foreach ( array_keys( $args ) as $key ) {
+			$key = (string) $key;
+			if ( in_array( $key, $blocked, true ) || 0 === strpos( $key, 'customize_' ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Append the request's query string to a redirect target unchanged.
+	 *
+	 * @param string $url Redirect target.
+	 * @return string
+	 */
+	private function with_request_query( $url ) {
+		$query = $this->request_query();
+		if ( '' === $query ) {
+			return $url;
+		}
+		return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $query;
 	}
 
 	/**
