@@ -52,6 +52,8 @@ class MigrationSourceResolver {
 			'import_languages'           => ! self::languages_disabled( $assoc_args ),
 			'apply_url_mode'             => ! isset( $assoc_args['skip-url-mode'] ),
 			'apply_translation_redirect' => ! isset( $assoc_args['skip-translation-redirect'] ),
+			'apply_language_order'       => ! isset( $assoc_args['skip-language-order'] ),
+			'apply_switcher'             => ! isset( $assoc_args['skip-switcher'] ),
 		);
 
 		if ( isset( $assoc_args['limit'] ) ) {

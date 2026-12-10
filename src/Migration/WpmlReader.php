@@ -7,6 +7,8 @@
 
 namespace WakaLang\Migration;
 
+use WakaLang\Integrations\WpmlSwitcherSettings;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -25,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
  * WPML surface. The reads live in overridable `fetch_*` seams so the
  * normalisation can be unit-tested without a database.
  */
-class WpmlReader implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource {
+class WpmlReader implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource, SwitcherHintSource {
 
 	/**
 	 * WPML `language_negotiation_type`: languages in directories.
@@ -421,6 +423,41 @@ class WpmlReader implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintS
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * WPML keeps the order in `wpml_language_switcher.languages_order` and
+	 * mirrors it in `icl_sitepress_settings.languages_order` (W22).
+	 */
+	public function language_order_hint() {
+		$switcher = $this->fetch_switcher_settings();
+		$order    = is_array( $switcher ) && isset( $switcher['languages_order'] ) ? $switcher['languages_order'] : null;
+
+		if ( ! is_array( $order ) || array() === $order ) {
+			$settings = $this->fetch_sitepress_settings();
+			$order    = is_array( $settings ) && isset( $settings['languages_order'] ) ? $settings['languages_order'] : array();
+		}
+
+		$codes = array();
+		foreach ( (array) $order as $code ) {
+			if ( is_string( $code ) && '' !== $code && ! in_array( $code, $codes, true ) ) {
+				$codes[] = $code;
+			}
+		}
+
+		return $codes;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * Reads the `statics.shortcode_actions` slot of `wpml_language_switcher`
+	 * (W22).
+	 */
+	public function switcher_hint() {
+		return WpmlSwitcherSettings::from_wpml( $this->fetch_switcher_settings() );
+	}
+
+	/**
 	 * Map WPML's URL settings onto WakaLang's url_mode.
 	 *
 	 * - Directories, default language at the root → `hide_default_prefix`.
@@ -468,6 +505,15 @@ class WpmlReader implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintS
 			'mode'   => '',
 			'reason' => 'wpml_negotiation_unknown',
 		);
+	}
+
+	/**
+	 * WPML's language switcher option (seam for tests).
+	 *
+	 * @return mixed
+	 */
+	protected function fetch_switcher_settings() {
+		return get_option( WpmlSwitcherSettings::WPML_OPTION );
 	}
 
 	/**

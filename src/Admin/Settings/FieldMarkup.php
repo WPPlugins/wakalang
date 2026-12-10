@@ -245,7 +245,7 @@ class FieldMarkup {
 				'flag_and_name' => __( 'Flag and language name', 'wakalang' ),
 			),
 			'name',
-			__( 'Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
+			__( 'Choose whether the switcher shows language names, flags, or both. This also applies to the [wpml_language_selector_widget] shortcode kept from WPML. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
 		);
 	}
 
@@ -259,10 +259,11 @@ class FieldMarkup {
 			'switcher_style',
 			array(
 				'list'     => __( 'List', 'wakalang' ),
+				'inline'   => __( 'Text links', 'wakalang' ),
 				'dropdown' => __( 'Dropdown', 'wakalang' ),
 			),
 			'list',
-			__( 'Choose whether the switcher renders as an inline list or a native details dropdown. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
+			__( 'Choose whether the switcher renders as a list of buttons, plain text links without a box, or a native details dropdown. Shortcode, block, and template arguments can still override this per instance.', 'wakalang' )
 		);
 	}
 

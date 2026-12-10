@@ -6,6 +6,10 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-10
+### Added
+- Keep WPML's language switcher look and language order (W22).
+
 ## [0.9.3] - 2026-12-10
 ### Fixed
 - Keep unknown query parameters on source fallback redirects (W21).

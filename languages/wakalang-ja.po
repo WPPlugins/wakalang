@@ -1731,8 +1731,8 @@ msgid "Flag and language name"
 msgstr "国旗と言語名"
 
 #: src/Admin/Settings/FieldMarkup.php:211
-msgid "Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance."
-msgstr "スイッチャーに言語名、国旗、またはその両方のどれを表示するかを選択します。ショートコード、ブロック、テンプレート引数で各インスタンスごとに上書きできます。"
+msgid "Choose whether the switcher shows language names, flags, or both. This also applies to the [wpml_language_selector_widget] shortcode kept from WPML. Shortcode, block, and template arguments can still override this per instance."
+msgstr "スイッチャーに言語名、国旗、またはその両方のどれを表示するかを選択します。WPML から引き継いだ [wpml_language_selector_widget] ショートコードにも適用されます。ショートコード、ブロック、テンプレート引数で各インスタンスごとに上書きできます。"
 
 #: src/Admin/Settings/FieldMarkup.php:224 assets/blocks/language-switcher/src/edit.js:66
 msgid "List"
@@ -1743,8 +1743,8 @@ msgid "Dropdown"
 msgstr "ドロップダウン"
 
 #: src/Admin/Settings/FieldMarkup.php:228
-msgid "Choose whether the switcher renders as an inline list or a native details dropdown. Shortcode, block, and template arguments can still override this per instance."
-msgstr "スイッチャーをインラインリストとして表示するか、ネイティブの details ドロップダウンとして表示するかを選択します。ショートコード、ブロック、テンプレート引数で各インスタンスごとに上書きできます。"
+msgid "Choose whether the switcher renders as a list of buttons, plain text links without a box, or a native details dropdown. Shortcode, block, and template arguments can still override this per instance."
+msgstr "スイッチャーをボタン風のリスト、枠のないテキストリンク、ネイティブの details ドロップダウンのいずれで表示するかを選択します。ショートコード、ブロック、テンプレート引数で各インスタンスごとに上書きできます。"
 
 #: src/Admin/Settings/FieldMarkup.php:245
 msgid "Posts and pages are always translatable. Check any additional public post types that should also use WakaLang meta boxes, list flags, and SEO output."
@@ -5118,3 +5118,16 @@ msgstr "恒久的なリダイレクト（301）"
 #: src/Admin/Settings/FieldMarkup.php:140
 msgid "Used when a default-language path under another language prefix has a published translation with a different slug. Choose 301 when those paths are old URLs, for example after migrating from WPML, so search engines move their ranking to the translation. Keep 302 if you may unpublish the translation again: browsers and CDNs can keep a 301 for a long time."
 msgstr "デフォルト言語のパスに別の言語のプレフィックスを付けたURLに、スラッグの異なる公開済みの翻訳があるときに使います。WPMLからの移行後など、そのパスが旧URLの場合は301を選ぶと、検索エンジンの評価が翻訳へ引き継がれます。翻訳を再び非公開にする可能性がある場合は302のままにしてください。ブラウザやCDNは301を長期間保存します。"
+
+#: src/Admin/Settings/FieldMarkup.php:262
+msgid "Text links"
+msgstr "テキストリンク"
+
+#. translators: %s: comma-separated language codes in their new order.
+#: src/Admin/Tools/MigrationPanel.php:187
+msgid "Language order will change to: %s"
+msgstr "言語の並び順を次のように変更します: %s"
+
+#: src/Admin/Tools/MigrationPanel.php:198
+msgid "The look of the WPML language switcher (flags, names, current language, list or dropdown) will be kept for [wpml_language_selector_widget]."
+msgstr "[wpml_language_selector_widget] では、WPML の言語スイッチャーの見た目（国旗、言語名、現在の言語の表示、リストまたはドロップダウン）を引き継ぎます。"

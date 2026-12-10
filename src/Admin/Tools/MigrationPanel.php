@@ -182,6 +182,26 @@ class MigrationPanel {
 			<?php
 		endif;
 
+		if ( isset( $plan['language_order']['status'] ) && 'would_change' === $plan['language_order']['status'] ) {
+			?>
+			<p>
+				<?php
+				printf(
+					/* translators: %s: comma-separated language codes in their new order. */
+					esc_html__( 'Language order will change to: %s', 'wakalang' ),
+					esc_html( implode( ', ', (array) $plan['language_order']['proposed'] ) )
+				);
+				?>
+			</p>
+			<?php
+		}
+
+		if ( isset( $plan['switcher']['status'] ) && 'would_change' === $plan['switcher']['status'] ) {
+			?>
+			<p><?php esc_html_e( 'The look of the WPML language switcher (flags, names, current language, list or dropdown) will be kept for [wpml_language_selector_widget].', 'wakalang' ); ?></p>
+			<?php
+		}
+
 		$this->render_integrity_findings( $plan['integrity'] );
 
 		if ( isset( $plan['wpml_api_usage'] ) ) {

@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * postflight re-diagnosis) still reads current data rather than a stale cache
  * from before the write.
  */
-class CachingMigrationSource implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource {
+class CachingMigrationSource implements MigrationSource, LegacyUrlSchemeSource, UrlModeHintSource, SwitcherHintSource {
 
 	/**
 	 * Wrapped source.
@@ -139,5 +139,23 @@ class CachingMigrationSource implements MigrationSource, LegacyUrlSchemeSource, 
 	 */
 	public function url_mode_hint() {
 		return $this->source instanceof UrlModeHintSource ? $this->source->url_mode_hint() : null;
+	}
+
+	/**
+	 * The wrapped source's language order, or an empty array (W22).
+	 *
+	 * @return array<int,string>
+	 */
+	public function language_order_hint() {
+		return $this->source instanceof SwitcherHintSource ? $this->source->language_order_hint() : array();
+	}
+
+	/**
+	 * The wrapped source's switcher look, or null (W22).
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	public function switcher_hint() {
+		return $this->source instanceof SwitcherHintSource ? $this->source->switcher_hint() : null;
 	}
 }

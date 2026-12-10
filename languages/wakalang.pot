@@ -1905,7 +1905,7 @@ msgid "Flag and language name"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:211
-msgid "Choose whether the switcher shows language names, flags, or both. Shortcode, block, and template arguments can still override this per instance."
+msgid "Choose whether the switcher shows language names, flags, or both. This also applies to the [wpml_language_selector_widget] shortcode kept from WPML. Shortcode, block, and template arguments can still override this per instance."
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:224
@@ -1919,7 +1919,7 @@ msgid "Dropdown"
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:228
-msgid "Choose whether the switcher renders as an inline list or a native details dropdown. Shortcode, block, and template arguments can still override this per instance."
+msgid "Choose whether the switcher renders as a list of buttons, plain text links without a box, or a native details dropdown. Shortcode, block, and template arguments can still override this per instance."
 msgstr ""
 
 #: src/Admin/Settings/FieldMarkup.php:245
@@ -5351,4 +5351,17 @@ msgid ""
 "are old URLs, for example after migrating from WPML, so search engines move "
 "their ranking to the translation. Keep 302 if you may unpublish the "
 "translation again: browsers and CDNs can keep a 301 for a long time."
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php:262
+msgid "Text links"
+msgstr ""
+
+#. translators: %s: comma-separated language codes in their new order.
+#: src/Admin/Tools/MigrationPanel.php:187
+msgid "Language order will change to: %s"
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php:198
+msgid "The look of the WPML language switcher (flags, names, current language, list or dropdown) will be kept for [wpml_language_selector_widget]."
 msgstr ""

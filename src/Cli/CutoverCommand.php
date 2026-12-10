@@ -74,6 +74,12 @@ class CutoverCommand {
 	 * [--skip-translation-redirect]
 	 * : Keep the redirect status for language-prefixed old slugs as it is. By default a source with language-prefixed URLs (WPML) switches it to a permanent 301 so search engines move ranking to the translated slug.
 	 *
+	 * [--skip-language-order]
+	 * : Keep the order of WakaLang's languages as it is instead of applying the source's language order (see `wp wakalang migrate`).
+	 *
+	 * [--skip-switcher]
+	 * : Do not keep the source's language switcher look (see `wp wakalang migrate`).
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run.
 	 *
@@ -179,6 +185,9 @@ class CutoverCommand {
 			'url_mode_status'             => isset( $result['url_mode']['status'] ) ? (string) $result['url_mode']['status'] : 'not_applicable',
 			'url_mode_proposed'           => isset( $result['url_mode']['proposed'] ) ? (string) $result['url_mode']['proposed'] : '',
 			'alias_redirect_status'       => isset( $result['translation_alias_redirect']['status'] ) ? (string) $result['translation_alias_redirect']['status'] : 'not_applicable',
+			'language_order_status'       => isset( $result['language_order']['status'] ) ? (string) $result['language_order']['status'] : 'not_applicable',
+			'language_order'              => isset( $result['language_order']['proposed'] ) ? implode( ', ', (array) $result['language_order']['proposed'] ) : '',
+			'switcher_status'             => isset( $result['switcher']['status'] ) ? (string) $result['switcher']['status'] : 'not_applicable',
 			'url_diffs_changed'           => (int) $result['url_diffs_changed'],
 			'integrity_duplicates'        => count( $result['integrity']['duplicates'] ),
 			'integrity_orphaned'          => count( $result['integrity']['orphaned'] ),

@@ -8,6 +8,7 @@
 namespace WakaLang\Migration;
 
 use WakaLang\Infrastructure\Options;
+use WakaLang\Integrations\WpmlSwitcherSettings;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Translation\PostsCacheInvalidator;
 use WakaLang\Translation\TranslationRepository;
@@ -79,7 +80,7 @@ class Migrator {
 	 * Preview the import without writing anything.
 	 *
 	 * @param MigrationSource     $source Source to read.
-	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode).
+	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode, apply_language_order, apply_switcher).
 	 * @return array<string,mixed>
 	 */
 	public function plan( MigrationSource $source, array $opts = array() ) {
@@ -90,7 +91,7 @@ class Migrator {
 	 * Perform the import.
 	 *
 	 * @param MigrationSource     $source Source to read.
-	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode).
+	 * @param array<string,mixed> $opts   Options (import_languages, limit, apply_url_mode, apply_language_order, apply_switcher).
 	 * @return array<string,mixed>
 	 */
 	public function migrate( MigrationSource $source, array $opts = array() ) {
@@ -172,6 +173,16 @@ class Migrator {
 				'current'  => null === $this->options ? '' : $this->translation_alias_redirect(),
 				'proposed' => '',
 			),
+			'language_order'             => array(
+				'status'   => 'not_applicable',
+				'current'  => array(),
+				'proposed' => array(),
+			),
+			'switcher'                   => array(
+				'status'   => 'not_applicable',
+				'current'  => array(),
+				'proposed' => array(),
+			),
 		);
 
 		if ( ! $source->is_available() ) {
@@ -188,7 +199,172 @@ class Migrator {
 		$apply_redirect = ! isset( $opts['apply_translation_redirect'] ) || (bool) $opts['apply_translation_redirect'];
 		$this->carry_over_translation_redirect( $source, $apply_redirect, $execute, $result );
 
+		$apply_order = ! isset( $opts['apply_language_order'] ) || (bool) $opts['apply_language_order'];
+		$this->carry_over_language_order( $source, $apply_order, $execute, $result );
+
+		$apply_switcher = ! isset( $opts['apply_switcher'] ) || (bool) $opts['apply_switcher'];
+		$this->carry_over_switcher( $source, $apply_switcher, $execute, $result );
+
 		return $result;
+	}
+
+	/**
+	 * Carry the source's language order over to the WakaLang registry (W22).
+	 *
+	 * Languages the source lists come first, in its order; any other WakaLang
+	 * language keeps its relative place after them. The dry run projects the
+	 * order with the languages this run would register. Statuses mirror
+	 * {@see carry_over_url_mode()}: `not_applicable`, `skipped`, `unchanged`,
+	 * `would_change` (dry run) and `changed`. Only `changed` writes anything,
+	 * and it only reorders: no language is added, removed or edited.
+	 *
+	 * @param MigrationSource     $source  Source.
+	 * @param bool                $apply   Whether the caller allows the change.
+	 * @param bool                $execute Whether to write.
+	 * @param array<string,mixed> $result  Result accumulator (by reference).
+	 * @return void
+	 */
+	private function carry_over_language_order( MigrationSource $source, $apply, $execute, array &$result ) {
+		if ( ! $source instanceof SwitcherHintSource ) {
+			return;
+		}
+
+		$hint = $source->language_order_hint();
+		if ( array() === $hint ) {
+			return;
+		}
+
+		$current = array();
+		foreach ( $this->languages->all() as $language ) {
+			$current[] = $language->code();
+		}
+
+		if ( ! $execute ) {
+			foreach ( $result['languages']['imported'] as $code ) {
+				if ( ! in_array( $code, $current, true ) ) {
+					$current[] = (string) $code;
+				}
+			}
+		}
+
+		$proposed = self::ordered_codes( $current, $hint );
+
+		$result['language_order']['current']  = $current;
+		$result['language_order']['proposed'] = $proposed;
+
+		if ( ! $apply ) {
+			$result['language_order']['status'] = 'skipped';
+			return;
+		}
+
+		if ( $proposed === $current ) {
+			$result['language_order']['status'] = 'unchanged';
+			return;
+		}
+
+		if ( ! $execute ) {
+			$result['language_order']['status'] = 'would_change';
+			return;
+		}
+
+		$rows = array();
+		foreach ( $this->languages->rows() as $row ) {
+			$rows[ (string) $row['code'] ] = $row;
+		}
+
+		$sorted = array();
+		foreach ( $proposed as $code ) {
+			if ( isset( $rows[ $code ] ) ) {
+				$sorted[] = $rows[ $code ];
+			}
+		}
+
+		$this->languages->replace_all( $sorted );
+		$result['language_order']['status'] = 'changed';
+	}
+
+	/**
+	 * Codes sorted by a hint: hinted codes first in the hint's order, then the
+	 * rest in their current order.
+	 *
+	 * @param array<int,string> $codes Current codes.
+	 * @param array<int,string> $hint  Source order.
+	 * @return array<int,string>
+	 */
+	public static function ordered_codes( array $codes, array $hint ) {
+		$ordered = array();
+		foreach ( $hint as $code ) {
+			if ( in_array( $code, $codes, true ) && ! in_array( $code, $ordered, true ) ) {
+				$ordered[] = $code;
+			}
+		}
+
+		foreach ( $codes as $code ) {
+			if ( ! in_array( $code, $ordered, true ) ) {
+				$ordered[] = $code;
+			}
+		}
+
+		return $ordered;
+	}
+
+	/**
+	 * Keep the source's language switcher look for its own switcher calls (W22).
+	 *
+	 * Stores the mapped arguments ({@see WpmlSwitcherSettings}) that the WPML
+	 * compatibility layer renders `[wpml_language_selector_widget]` with, so
+	 * the switcher looks the same once the source's options are deleted.
+	 * WPML's flag choice goes to the "Display mode" setting
+	 * (`switcher_display_mode`), so the administrator can switch between
+	 * flags only, flags with names and names afterwards; it applies to every
+	 * switcher that does not set `flags` itself. Statuses mirror
+	 * {@see carry_over_url_mode()}.
+	 *
+	 * @param MigrationSource     $source  Source.
+	 * @param bool                $apply   Whether the caller allows the change.
+	 * @param bool                $execute Whether to write.
+	 * @param array<string,mixed> $result  Result accumulator (by reference).
+	 * @return void
+	 */
+	private function carry_over_switcher( MigrationSource $source, $apply, $execute, array &$result ) {
+		if ( ! $source instanceof SwitcherHintSource ) {
+			return;
+		}
+
+		$hint = WpmlSwitcherSettings::sanitize( $source->switcher_hint() );
+		if ( null === $hint ) {
+			return;
+		}
+
+		$current      = WpmlSwitcherSettings::stored();
+		$display_mode = null === $this->options ? '' : $this->options->switcher_display_mode();
+
+		$result['switcher']['current']              = null === $current ? array() : $current;
+		$result['switcher']['proposed']             = $hint;
+		$result['switcher']['display_mode_current'] = $display_mode;
+
+		if ( ! $apply ) {
+			$result['switcher']['status'] = 'skipped';
+			return;
+		}
+
+		$mode_changes = null !== $this->options && $hint['flags'] !== $display_mode;
+		if ( $hint === $current && ! $mode_changes ) {
+			$result['switcher']['status'] = 'unchanged';
+			return;
+		}
+
+		if ( ! $execute ) {
+			$result['switcher']['status'] = 'would_change';
+			return;
+		}
+
+		WpmlSwitcherSettings::save( $hint );
+		if ( $mode_changes ) {
+			// Flags follow the editable "Display mode" setting (W22).
+			$this->options->patch_settings( array( 'switcher_display_mode' => $hint['flags'] ) );
+		}
+		$result['switcher']['status'] = 'changed';
 	}
 
 	/**

@@ -446,7 +446,7 @@ class LanguageSwitcher {
 
 		$flags         = $args['flags'];
 		$style         = $args['style'];
-		$style_class   = 'dropdown' === $style ? ' wakalang-switcher--dropdown' : '';
+		$style_class   = 'list' === $style ? '' : ' wakalang-switcher--' . $style;
 		$wrapper_class = trim( 'wakalang-switcher' . $style_class . ' ' . $args['class'] );
 		$html          = 'dropdown' === $style
 			? $this->render_dropdown( $items, $args, $wrapper_class )
@@ -673,7 +673,7 @@ class LanguageSwitcher {
 		$style                = null !== $args['style'] && '' !== $args['style']
 			? sanitize_key( (string) $args['style'] )
 			: ( $this->options ? $this->options->switcher_style() : 'list' );
-		$args['style']        = in_array( $style, array( 'list', 'dropdown' ), true ) ? $style : 'list';
+		$args['style']        = in_array( $style, array( 'list', 'inline', 'dropdown' ), true ) ? $style : 'list';
 
 		$classes       = preg_split( '/\s+/', (string) $args['class'], -1, PREG_SPLIT_NO_EMPTY );
 		$args['class'] = implode( ' ', array_map( 'sanitize_html_class', $classes ? $classes : array() ) );

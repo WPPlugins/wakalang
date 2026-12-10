@@ -60,6 +60,16 @@ final class WpmlApiCatalog {
 	);
 
 	/**
+	 * The actions the compatibility layer answers when site code fires them
+	 * with `do_action()` (W22).
+	 *
+	 * @var array<string,true>
+	 */
+	const COMPAT_ACTIONS = array(
+		'wpml_add_language_selector' => true,
+	);
+
+	/**
 	 * Whether the compatibility layer provides a symbol used as $kind.
 	 *
 	 * A filter is provided only where it is applied (`apply_filters`): a site
@@ -75,7 +85,11 @@ final class WpmlApiCatalog {
 			return self::WIDGET_LANGUAGE === $symbol || self::WIDGET_NAV_MENU === $symbol;
 		}
 
-		if ( self::KIND_HOOK === $kind || self::KIND_ACTION === $kind ) {
+		if ( self::KIND_ACTION === $kind ) {
+			return isset( self::COMPAT_ACTIONS[ (string) $symbol ] );
+		}
+
+		if ( self::KIND_HOOK === $kind ) {
 			return false;
 		}
 

@@ -7,6 +7,7 @@
 
 namespace WakaLang\Cli;
 
+use WakaLang\Integrations\WpmlSwitcherSettings;
 use WakaLang\Migration\MigrationSource;
 use WakaLang\Migration\Migrator;
 use WakaLang\Migration\QTranslateImporter;
@@ -82,6 +83,12 @@ class MigrateCommand {
 	 * [--skip-translation-redirect]
 	 * : Keep the redirect status for language-prefixed old slugs as it is. By default a source with language-prefixed URLs (WPML) switches it to a permanent 301 so search engines move ranking to the translated slug.
 	 *
+	 * [--skip-language-order]
+	 * : Keep the order of WakaLang's languages as it is. By default the source's language order (WPML: the language switcher order) is applied to the registry.
+	 *
+	 * [--skip-switcher]
+	 * : Do not keep the source's language switcher look. By default a WPML migration stores the look of WPML's shortcode switcher (flags, names, current language, horizontal list or dropdown) for `[wpml_language_selector_widget]`, so it renders the same once WPML's options are deleted.
+	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run (`qtranslate`: maximum posts to split, default 200).
 	 *
@@ -113,6 +120,8 @@ class MigrateCommand {
 			CliOutput::map( 'table', MigrationSourceResolver::with_skip_reasons( $this->summary( $result ), $result ) );
 		}
 
+		$this->report_language_order( $result );
+
 		if ( $execute ) {
 			WP_CLI::success(
 				sprintf(
@@ -125,6 +134,28 @@ class MigrateCommand {
 		} else {
 			WP_CLI::line( 'Dry run: nothing was written. Re-run with --execute to import.' );
 		}
+	}
+
+	/**
+	 * Print the language order the run applies or would apply (W22).
+	 *
+	 * @param array<string,mixed> $result Migration result.
+	 * @return void
+	 */
+	private function report_language_order( array $result ) {
+		$status = isset( $result['language_order']['status'] ) ? (string) $result['language_order']['status'] : '';
+		if ( 'would_change' !== $status && 'changed' !== $status ) {
+			return;
+		}
+
+		WP_CLI::line(
+			sprintf(
+				'Language order: %1$s -> %2$s (%3$s)',
+				implode( ', ', (array) $result['language_order']['current'] ),
+				implode( ', ', (array) $result['language_order']['proposed'] ),
+				'changed' === $status ? 'changed' : 'would change'
+			)
+		);
 	}
 
 	/**
@@ -215,6 +246,10 @@ class MigrateCommand {
 			'url_mode_reason'        => isset( $result['url_mode']['reason'] ) ? (string) $result['url_mode']['reason'] : '',
 			'alias_redirect_status'  => isset( $result['translation_alias_redirect']['status'] ) ? (string) $result['translation_alias_redirect']['status'] : 'not_applicable',
 			'alias_redirect_current' => isset( $result['translation_alias_redirect']['current'] ) ? (string) $result['translation_alias_redirect']['current'] : '',
+			'language_order_status'  => isset( $result['language_order']['status'] ) ? (string) $result['language_order']['status'] : 'not_applicable',
+			'language_order'         => isset( $result['language_order']['proposed'] ) ? implode( ', ', (array) $result['language_order']['proposed'] ) : '',
+			'switcher_status'        => isset( $result['switcher']['status'] ) ? (string) $result['switcher']['status'] : 'not_applicable',
+			'switcher'               => isset( $result['switcher']['proposed'] ) ? WpmlSwitcherSettings::describe( (array) $result['switcher']['proposed'] ) : '',
 		);
 	}
 }

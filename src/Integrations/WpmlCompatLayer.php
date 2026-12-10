@@ -29,7 +29,9 @@ defined( 'ABSPATH' ) || exit;
  *   `wpml_object_id`, `wpml_element_language_code`;
  * - function `icl_object_id()`;
  * - constant `ICL_LANGUAGE_CODE` (from the URL prefix, the source of truth);
- * - shortcode `[wpml_language_selector_widget]` (renders the WakaLang switcher);
+ * - shortcode `[wpml_language_selector_widget]` and action
+ *   `wpml_add_language_selector` (render the WakaLang switcher with WPML's
+ *   switcher look, W22, {@see WpmlSwitcherSettings});
  * - the per-block display language `wpml_language` (W19,
  *   {@see WpmlBlockLanguageFilter}).
  * - the per-widget display language and translated navigation menus in the
@@ -131,8 +133,13 @@ class WpmlCompatLayer {
 	 */
 	public static function has_wpml_footprint() {
 		$settings = get_option( self::WPML_SETTINGS_OPTION, false );
+		if ( false !== $settings && '' !== $settings ) {
+			return true;
+		}
 
-		return false !== $settings && '' !== $settings;
+		// A WPML migration keeps WPML's switcher look (W22): the site is still
+		// one migrated from WPML once WPML's own options are deleted.
+		return null !== WpmlSwitcherSettings::stored();
 	}
 
 	/**
@@ -166,6 +173,7 @@ class WpmlCompatLayer {
 		add_filter( 'wpml_object_id', array( $this, 'object_id' ), 10, 4 );
 		add_filter( 'wpml_element_language_code', array( $this, 'element_language_code' ), 10, 2 );
 		add_action( 'init', array( $this, 'register_shortcode' ) );
+		add_action( 'wpml_add_language_selector', array( $this, 'print_language_selector' ), 10, 0 );
 		( new WpmlBlockLanguageFilter( $this->context ) )->register();
 		( new WpmlWidgetCompat( $this->context, $this->translations ) )->register();
 
@@ -282,19 +290,38 @@ class WpmlCompatLayer {
 	}
 
 	/**
-	 * `[wpml_language_selector_widget]`: the WakaLang switcher.
+	 * `[wpml_language_selector_widget]`: the WakaLang switcher, with WPML's
+	 * switcher look (W22).
 	 *
-	 * @param array<string,string>|string $atts Shortcode attributes (unused).
+	 * The look is the one the WPML migration stored, else WPML's own option
+	 * while it remains, else WakaLang's switcher settings. WakaLang switcher
+	 * attributes given to the shortcode (`flags`, `show`, `hide_current`,
+	 * `style`, `class`) win over the carried-over look.
+	 *
+	 * @param array<string,string>|string $atts Shortcode attributes.
 	 * @return string
 	 */
 	public function language_selector( $atts = array() ) {
-		unset( $atts );
-
 		if ( ! $this->switcher instanceof LanguageSwitcher ) {
 			$this->switcher = call_user_func( $this->switcher );
 		}
 
-		return $this->switcher instanceof LanguageSwitcher ? $this->switcher->shortcode( array() ) : '';
+		if ( ! $this->switcher instanceof LanguageSwitcher ) {
+			return '';
+		}
+
+		$given = array_intersect_key( is_array( $atts ) ? $atts : array(), array_flip( array( 'flags', 'show', 'hide_current', 'style', 'class' ) ) );
+
+		return $this->switcher->shortcode( array_merge( WpmlSwitcherSettings::to_atts( WpmlSwitcherSettings::resolve() ), $given ) );
+	}
+
+	/**
+	 * `do_action( 'wpml_add_language_selector' )`: print the switcher (W22).
+	 *
+	 * @return void
+	 */
+	public function print_language_selector() {
+		echo wp_kses( $this->language_selector(), LanguageSwitcher::allowed_html() );
 	}
 
 	/**

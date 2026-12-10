@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.3
+Stable tag: 0.9.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -153,6 +153,9 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.4 =
+* Keep WPML's language switcher look and language order (W22).
+
 = 0.9.3 =
 * Keep unknown query parameters on source fallback redirects (W21).
 
@@ -268,10 +271,4 @@ Maintenance update for the plugin details link.
 
 = 0.6.10 =
 * Add bulk approve/reject to Translation Review queue.
-
-= 0.6.8 =
-* Add translationGroupId field and own i18n catalog.
-* Bump minimum Free version to 0.3.1 for TranslationGraphBuilder.
-* Suppress nonce-verification false positives in Pro admin pages.
-* Guard adapter package against Pro declarations.
 

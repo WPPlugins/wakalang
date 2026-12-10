@@ -139,7 +139,7 @@ class SettingsSchema {
 			),
 			'switcher_style'                      => array(
 				'type'    => self::TYPE_ENUM,
-				'choices' => array( 'list', 'dropdown' ),
+				'choices' => array( 'list', 'inline', 'dropdown' ),
 				'default' => 'list',
 			),
 			'admin_bar_language_menu_enabled'     => array(
