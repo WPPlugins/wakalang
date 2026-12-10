@@ -6,6 +6,10 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-10
+### Fixed
+- Read WPML switcher slots stored as objects (W23).
+
 ## [0.9.4] - 2026-12-10
 ### Added
 - Keep WPML's language switcher look and language order (W22).

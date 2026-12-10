@@ -56,11 +56,15 @@ class WpmlSwitcherSettings {
 	 *                                  `class`; null without the slot.
 	 */
 	public static function from_wpml( $wpml ) {
-		if ( ! is_array( $wpml ) || ! isset( $wpml['statics'][ self::SLOT ] ) || ! is_array( $wpml['statics'][ self::SLOT ] ) ) {
+		if ( ! is_array( $wpml ) || ! isset( $wpml['statics'] ) || ! is_array( $wpml['statics'] ) || ! isset( $wpml['statics'][ self::SLOT ] ) ) {
 			return null;
 		}
 
-		$slot    = $wpml['statics'][ self::SLOT ];
+		$slot = self::slot_values( $wpml['statics'][ self::SLOT ] );
+		if ( null === $slot ) {
+			return null;
+		}
+
 		$flag    = ! empty( $slot['display_flags'] );
 		$native  = ! empty( $slot['display_names_in_native_lang'] );
 		$current = ! empty( $slot['display_names_in_current_lang'] );
@@ -90,6 +94,53 @@ class WpmlSwitcherSettings {
 		}
 
 		return $args;
+	}
+
+	/**
+	 * The settings of one WPML switcher slot as an array (W23).
+	 *
+	 * WPML stores each slot as an object, not an array:
+	 *
+	 * - while WPML is active, a `WPML_LS_Slot` subclass such as
+	 *   `WPML_LS_Shortcode_Actions_Slot`, whose `get_model()` returns the
+	 *   settings;
+	 * - once WPML is inactive, WordPress unserializes it as
+	 *   `__PHP_Incomplete_Class`, and the settings sit in its non-public
+	 *   `properties` member (`"\0*\0properties"` when cast to an array).
+	 *
+	 * An array (older data, tests) is used as is. No method is called on any
+	 * object other than a `WPML_LS_Slot`, and nothing is unserialized here:
+	 * the value is what `get_option()` already returned.
+	 *
+	 * @param mixed $slot The `statics.shortcode_actions` value.
+	 * @return array<string,mixed>|null Null when no settings can be read (an
+	 *                                  object with empty settings included).
+	 */
+	public static function slot_values( $slot ) {
+		if ( is_array( $slot ) ) {
+			return $slot;
+		}
+
+		if ( ! is_object( $slot ) ) {
+			return null;
+		}
+
+		$get_model = array( $slot, 'get_model' );
+		if ( is_a( $slot, 'WPML_LS_Slot' ) && is_callable( $get_model ) ) {
+			$model = call_user_func( $get_model );
+			if ( is_array( $model ) && array() !== $model ) {
+				return $model;
+			}
+		}
+
+		foreach ( (array) $slot as $key => $value ) {
+			$key = (string) $key;
+			if ( ( 'properties' === $key || "\0properties" === substr( $key, -11 ) ) && is_array( $value ) && array() !== $value ) {
+				return $value;
+			}
+		}
+
+		return null;
 	}
 
 	/**

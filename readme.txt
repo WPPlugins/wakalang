@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.9.4
+Stable tag: 0.9.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -153,6 +153,9 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.5 =
+* Read WPML switcher slots stored as objects (W23).
+
 = 0.9.4 =
 * Keep WPML's language switcher look and language order (W22).
 
@@ -268,7 +271,4 @@ Maintenance update for the plugin details link.
 * Prevent WP 7.1 handle_404 false positive on sitemap requests.
 * Send 200 explicitly and tighten pre_handle_404 test coverage.
 * Declare WordPress 7.1 compatibility.
-
-= 0.6.10 =
-* Add bulk approve/reject to Translation Review queue.
 
