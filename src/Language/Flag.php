@@ -10,8 +10,10 @@ namespace WakaLang\Language;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Resolves a country/region flag emoji for a configured language without any
- * bundled image assets or external requests (PRODUCT_SPEC §2.3).
+ * Resolves a country/region flag emoji for a configured language without
+ * external requests (PRODUCT_SPEC §2.3). The bundled flag images used by the
+ * switcher's image flag style are resolved by {@see FlagImage} from the same
+ * country code.
  *
  * A flag is a pair of Unicode "regional indicator symbols" derived from the
  * language's ISO 3166-1 alpha-2 country code. The country is taken from the
@@ -69,6 +71,27 @@ class Flag {
 	 */
 	public static function for_language( Language $language ) {
 		return self::emoji( self::country_code( $language->locale(), $language->code() ) );
+	}
+
+	/**
+	 * The country code of a language's flag, with the English flag choice
+	 * applied.
+	 *
+	 * `$english` is the `switcher_flag_english` setting: `locale` (default)
+	 * keeps the country from the locale (`en_US` → US), `us` and `gb` show
+	 * that flag for the language whose code is `en`. Regional English codes
+	 * (`en-gb`, `en-au`) always keep their own region.
+	 *
+	 * @param Language $language Language value object.
+	 * @param string   $english  `locale`, `us` or `gb`.
+	 * @return string Uppercase ISO 3166-1 alpha-2 code, or '' when unresolvable.
+	 */
+	public static function country_for_language( Language $language, $english = 'locale' ) {
+		if ( 'en' === strtolower( $language->code() ) && in_array( $english, array( 'us', 'gb' ), true ) ) {
+			return strtoupper( $english );
+		}
+
+		return self::country_code( $language->locale(), $language->code() );
 	}
 
 	/**

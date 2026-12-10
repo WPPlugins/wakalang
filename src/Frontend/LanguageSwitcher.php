@@ -9,6 +9,8 @@ namespace WakaLang\Frontend;
 
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\Flag;
+use WakaLang\Language\FlagImage;
+use WakaLang\Language\Language;
 use WakaLang\Language\LanguageContext;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Language\LanguageTag;
@@ -152,6 +154,14 @@ class LanguageSwitcher {
 				'lang'         => true,
 				'dir'          => true,
 				'class'        => true,
+			),
+			'img'     => array(
+				'class'    => true,
+				'src'      => true,
+				'alt'      => true,
+				'width'    => true,
+				'height'   => true,
+				'decoding' => true,
 			),
 		);
 	}
@@ -358,20 +368,24 @@ class LanguageSwitcher {
 				continue;
 			}
 
-			$items[] = array(
-				'code'       => $code,
-				'label'      => $language->display_name( $show ),
-				'flag'       => $want_flag ? Flag::for_language( $language ) : '',
-				'url'        => $url,
-				'is_current' => $is_current,
-				'dir'        => TextDirection::resolve( $language ),
+			$items[] = array_merge(
+				array(
+					'code'       => $code,
+					'label'      => $language->display_name( $show ),
+					'url'        => $url,
+					'is_current' => $is_current,
+					'dir'        => TextDirection::resolve( $language ),
+				),
+				$this->flag_fields( $language, $want_flag )
 			);
 		}
 
 		/**
 		 * Filter the language switcher items before HTML is built.
 		 *
-		 * Each item is `{ code, label, flag, url, is_current, dir }`. Return a
+		 * Each item is `{ code, label, flag, flag_url, url, is_current, dir }`
+		 * (`flag_url`: the bundled SVG flag when the flag style setting is
+		 * `image`, else ''). Return a
 		 * new array to add, remove, or reorder items. Entries missing `code`
 		 * or `url` are dropped. HTML-level replacement remains
 		 * `wakalang_language_switcher_html` (provisional).
@@ -414,6 +428,7 @@ class LanguageSwitcher {
 				'code'       => $code,
 				'label'      => isset( $item['label'] ) ? (string) $item['label'] : $code,
 				'flag'       => isset( $item['flag'] ) ? (string) $item['flag'] : '',
+				'flag_url'   => isset( $item['flag_url'] ) && preg_match( '#^(https?:)?//#i', (string) $item['flag_url'] ) ? esc_url_raw( (string) $item['flag_url'] ) : '',
 				'url'        => $url,
 				'is_current' => ! empty( $item['is_current'] ),
 				'dir'        => ( isset( $item['dir'] ) && 'rtl' === $item['dir'] ) ? 'rtl' : 'ltr',
@@ -486,7 +501,7 @@ class LanguageSwitcher {
 				$html .= '<span aria-current="true" lang="' . esc_attr( LanguageTag::canonical( $item['code'] ) ) . '"' . $this->dir_attr( $item ) . '>' . $inner . '</span>';
 			} else {
 				// Flag-only links carry the language name for assistive tech.
-				$label_attr = ( 'flag' === $flags && '' !== $item['flag'] )
+				$label_attr = ( 'flag' === $flags && ( '' !== $item['flag'] || '' !== $item['flag_url'] ) )
 					? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 					: '';
 
@@ -532,7 +547,7 @@ class LanguageSwitcher {
 			$item_class = 'wakalang-switcher__item' . ( $item['is_current'] ? ' is-current' : '' );
 			$inner      = $this->item_content( $item, $flags );
 			$aria       = $item['is_current'] ? ' aria-current="true"' : '';
-			$label_attr = ( 'flag' === $flags && '' !== $item['flag'] )
+			$label_attr = ( 'flag' === $flags && ( '' !== $item['flag'] || '' !== $item['flag_url'] ) )
 				? ' aria-label="' . esc_attr( $item['label'] ) . '" title="' . esc_attr( $item['label'] ) . '"'
 				: '';
 
@@ -573,19 +588,49 @@ class LanguageSwitcher {
 				continue;
 			}
 
-			$flag = 'name' !== $args['flags'] ? Flag::for_language( $language ) : '';
-
-			return array(
-				'code'       => $language->code(),
-				'label'      => $language->display_name( $args['show'] ),
-				'flag'       => $flag,
-				'url'        => $this->resolver->current_url(),
-				'is_current' => true,
-				'dir'        => TextDirection::resolve( $language ),
+			return array_merge(
+				array(
+					'code'       => $language->code(),
+					'label'      => $language->display_name( $args['show'] ),
+					'url'        => $this->resolver->current_url(),
+					'is_current' => true,
+					'dir'        => TextDirection::resolve( $language ),
+				),
+				$this->flag_fields( $language, 'name' !== $args['flags'] )
 			);
 		}
 
 		return null;
+	}
+
+	/**
+	 * The `flag` (emoji) and `flag_url` (bundled SVG) of a switcher item.
+	 *
+	 * The English flag choice (`switcher_flag_english`) applies to both. The
+	 * image URL is resolved only with the `image` flag style
+	 * (`switcher_flag_style`); a country without a bundled image keeps the
+	 * emoji. Both are '' when flags are off.
+	 *
+	 * @param Language $language  Language value object.
+	 * @param bool     $want_flag Whether the display mode shows flags.
+	 * @return array{flag:string,flag_url:string}
+	 */
+	private function flag_fields( Language $language, $want_flag ) {
+		if ( ! $want_flag ) {
+			return array(
+				'flag'     => '',
+				'flag_url' => '',
+			);
+		}
+
+		$english = $this->options ? $this->options->switcher_flag_english() : 'locale';
+		$country = Flag::country_for_language( $language, $english );
+		$image   = $this->options && 'image' === $this->options->switcher_flag_style();
+
+		return array(
+			'flag'     => Flag::emoji( $country ),
+			'flag_url' => $image ? FlagImage::url( $country ) : '',
+		);
 	}
 
 	/**
@@ -607,6 +652,8 @@ class LanguageSwitcher {
 	 * `flag` renders the flag emoji with the name kept for screen readers (and
 	 * as a no-emoji visual fallback). `flag_and_name` shows both. When the flag
 	 * is unresolvable the item degrades to the text label regardless of mode.
+	 * An item with a `flag_url` (image flag style) draws the bundled SVG in
+	 * place of the emoji, as a decorative image (`alt=""`).
 	 *
 	 * @param array<string,mixed> $item  Resolved item (code, label, flag, ...).
 	 * @param string              $flags Flag display mode.
@@ -615,11 +662,15 @@ class LanguageSwitcher {
 	private function item_content( array $item, $flags ) {
 		$label = esc_html( $item['label'] );
 
-		if ( 'name' === $flags || '' === $item['flag'] ) {
+		$flag_url = isset( $item['flag_url'] ) ? (string) $item['flag_url'] : '';
+
+		if ( 'name' === $flags || ( '' === $item['flag'] && '' === $flag_url ) ) {
 			return $label;
 		}
 
-		$flag = '<span class="wakalang-switcher__flag" aria-hidden="true">' . esc_html( $item['flag'] ) . '</span>';
+		$flag = '' !== $flag_url
+			? '<img class="wakalang-switcher__flag wakalang-switcher__flag--image" src="' . esc_url( $flag_url ) . '" alt="" width="24" height="18" decoding="async">'
+			: '<span class="wakalang-switcher__flag" aria-hidden="true">' . esc_html( $item['flag'] ) . '</span>';
 
 		if ( 'flag' === $flags ) {
 			return $flag . '<span class="screen-reader-text">' . $label . '</span>';

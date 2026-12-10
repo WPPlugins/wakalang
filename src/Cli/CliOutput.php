@@ -82,6 +82,25 @@ class CliOutput {
 	}
 
 	/**
+	 * Print a completion summary: `WP_CLI::success()` for `table`, and for
+	 * `json` / `csv` the STDERR route of {@see self::status()}, so a redirected
+	 * payload does not end in a `Success:` line.
+	 *
+	 * @param string $format  Output format.
+	 * @param string $message Message.
+	 * @return void
+	 */
+	public static function completed( $format, $message ) {
+		if ( self::is_machine_format( $format ) ) {
+			self::status( $format, $message );
+
+			return;
+		}
+
+		WP_CLI::success( $message );
+	}
+
+	/**
 	 * Render a single associative map.
 	 *
 	 * @param string              $format `json` or `table` (default).

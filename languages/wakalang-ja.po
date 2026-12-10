@@ -1539,6 +1539,22 @@ msgstr "ページの head が空でした。"
 msgid "SEO title"
 msgstr "SEO タイトル"
 
+#: src/Admin/SeoMetaBox.php:89
+msgid "This post shows several languages. The fields above are for the default language. Fill in the fields below for the other languages; when they are empty, WakaLang leaves those pages to your SEO plugin."
+msgstr "この投稿は複数の言語を表示します。上の欄は既定言語用です。ほかの言語は下の欄に入力してください。空欄の言語のページでは、WakaLang は SEO プラグインの値をそのまま使います。"
+
+#. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:97
+#, php-format
+msgid "SEO title (%s)"
+msgstr "SEO タイトル（%s）"
+
+#. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:111
+#, php-format
+msgid "Meta description (%s)"
+msgstr "メタディスクリプション（%s）"
+
 #: src/Admin/SeoMetaBox.php:61
 msgid "Meta description"
 msgstr "メタディスクリプション"
@@ -1943,6 +1959,38 @@ msgstr "言語スイッチャーの表示形式"
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:153
 msgid "Language switcher style"
 msgstr "言語スイッチャーのスタイル"
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php
+msgid "Flag style"
+msgstr "国旗の描画"
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php
+msgid "Flag for English"
+msgstr "英語の国旗"
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "Emoji"
+msgstr "絵文字"
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "Images (bundled SVG)"
+msgstr "画像（同梱の SVG）"
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "How flags are drawn when the switcher shows flags. Emoji depend on the visitor's system: Windows shows two letters (such as \"JP\") instead of a flag. Images look the same everywhere and are served from this plugin, with no external request. A flag without an image keeps the emoji."
+msgstr "スイッチャーが国旗を表示するときの描き方です。絵文字は訪問者の環境に左右され、Windows では国旗の代わりに 2 文字（「JP」など）が表示されます。画像はどの環境でも同じ見た目で、このプラグインから配信され、外部への通信はありません。画像がない国旗は絵文字のままです。"
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "From the locale (en_US: United States)"
+msgstr "ロケールに従う（en_US ならアメリカ合衆国）"
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "The flag shown for the language with the code \"en\". Languages with a regional code, such as en-gb, keep their own flag."
+msgstr "コードが「en」の言語に表示する国旗です。en-gb など地域付きのコードの言語は、その地域の国旗のままです。"
+
+#: src/Admin/Tools/MigrationPanel.php
+msgid "Flags will be drawn with the bundled images, and English will show the United Kingdom flag, like WPML. You can change both in the language switcher settings."
+msgstr "WPML と同じく、国旗は同梱の画像で表示し、英語にはイギリス国旗を使います。どちらも言語スイッチャーの設定で変更できます。"
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:161
 msgid "Language switcher position"
@@ -2564,18 +2612,22 @@ msgid "Only the bare root without a query string is handled. Apache and nginx ru
 msgstr "クエリ文字列のないルートだけを扱います。Apache と nginx のルールはヘッダー順で最初に一致する Accept-Language の項目を使います。ブラウザは品質値の降順で送るため、ブラウザの挙動と一致します。wakalang_root_language_detected のフィルタはエッジでは適用されません。"
 
 #: src/Admin/Tools/EdgeNegotiationPanel.php:111
+msgid "Cloudflare rules read the first three Accept-Language items (sorted by quality). Cloudflare drops the * wildcard, so a header that starts with * picks the next listed language instead of the default. Check the rules in the dashboard expression preview before deploying."
+msgstr "Cloudflare のルールは Accept-Language の先頭 3 項目（品質値の順に並べ替え済み）を参照します。Cloudflare は * を取り除くため、* で始まるヘッダーではデフォルト言語ではなく次に挙げられた言語が選ばれます。適用前にダッシュボードの式プレビューで確認してください。"
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:112
 msgid "After applying a snippet and checking it, you can turn off root language negotiation in Settings. The root is then answered at the edge and can be cached."
 msgstr "スニペットを適用して動作を確認したら、設定でルートの言語判定をオフにできます。その後はルートがエッジで応答され、キャッシュできるようになります。"
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:114
+#: src/Admin/Tools/EdgeNegotiationPanel.php:115
 msgid "Apache (.htaccess)"
 msgstr "Apache（.htaccess）"
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:115
+#: src/Admin/Tools/EdgeNegotiationPanel.php:116
 msgid "nginx"
 msgstr "nginx"
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:116
+#: src/Admin/Tools/EdgeNegotiationPanel.php:117
 msgid "Cloudflare Redirect Rules"
 msgstr "Cloudflare Redirect Rules"
 

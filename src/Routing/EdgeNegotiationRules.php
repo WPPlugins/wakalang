@@ -443,13 +443,24 @@ class EdgeNegotiationRules {
 	/**
 	 * Cloudflare expression: the preferred-language cookie selects `$code`.
 	 *
+	 * The cookie must start the header or follow `;` (with or without one
+	 * space), like `cookie_pattern()`, so `x_wakalang_preferred_language=...`
+	 * does not match. The Rules language has no regex on all plans, hence the
+	 * explicit start/middle/end forms.
+	 *
 	 * @param string $code Language code.
 	 * @return string
 	 */
 	private function cloudflare_cookie( $code ) {
 		$needle = self::COOKIE_NAME . '=' . $code;
+		$cookie = 'lower(http.cookie)';
 
-		return '(lower(http.cookie) contains "' . $needle . ';" or ends_with(lower(http.cookie), "' . $needle . '"))';
+		return '(' . $cookie . ' eq "' . $needle . '"'
+			. ' or starts_with(' . $cookie . ', "' . $needle . ';")'
+			. ' or ' . $cookie . ' contains ";' . $needle . ';"'
+			. ' or ' . $cookie . ' contains "; ' . $needle . ';"'
+			. ' or ends_with(' . $cookie . ', ";' . $needle . '")'
+			. ' or ends_with(' . $cookie . ', "; ' . $needle . '"))';
 	}
 
 	/**

@@ -203,6 +203,40 @@ class MarkdownRendererIntegration {
 		add_filter( 'rank_math/frontend/canonical', array( $this, 'filter_canonical' ), 20 );
 		add_filter( 'wpseo_canonical', array( $this, 'filter_canonical' ), 20 );
 		add_filter( 'get_canonical_url', array( $this, 'filter_core_canonical' ), 20, 2 );
+
+		// SEO title / meta description: a self-translating post keeps one value
+		// per language, so `/en/<slug>/` does not show the Japanese description
+		// (Issue #1094). The values still reach the page through the existing
+		// SEO-plugin / core path of `Seo\SeoMetaRenderer`.
+		add_filter( 'wakalang_seo_meta_language_variants', array( $this, 'filter_seo_language_variants' ), 10, 2 );
+	}
+
+	/**
+	 * The non-default WakaLang languages a self-translating post serves itself.
+	 *
+	 * @param mixed $codes     Language codes declared so far.
+	 * @param int   $object_id Post id.
+	 * @return mixed
+	 */
+	public function filter_seo_language_variants( $codes, $object_id ) {
+		$prefixes = $this->self_translating_prefixes( (int) $object_id );
+		if ( empty( $prefixes ) ) {
+			return $codes;
+		}
+
+		$codes   = is_array( $codes ) ? $codes : array();
+		$default = $this->repository->default_code();
+		foreach ( $this->repository->enabled() as $language ) {
+			if ( $language->code() === $default ) {
+				continue;
+			}
+
+			if ( in_array( $this->two_letter( $language->url_prefix() ), $prefixes, true ) ) {
+				$codes[] = $language->code();
+			}
+		}
+
+		return array_values( array_unique( $codes ) );
 	}
 
 	/**

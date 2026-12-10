@@ -179,7 +179,7 @@ class AdminRegistrar {
 		// registration path to drift out of sync.
 		$post_categories   = new PostCategoryMetaBox( $c->translations(), $c->repository() );
 		$post_translations = new PostTranslationMetaBox( $c->translations(), $c->repository(), $c->draft_service(), $translatable_post_types );
-		$post_seo          = new SeoMetaBox( $c->seo_meta_repository() );
+		$post_seo          = new SeoMetaBox( $c->seo_meta_repository(), $c->repository() );
 		add_action( 'save_post', array( $post_categories, 'handle_save' ) );
 		add_action( 'admin_enqueue_scripts', array( $post_categories, 'enqueue_assets' ) );
 		add_action( 'save_post', array( $post_translations, 'save' ) );

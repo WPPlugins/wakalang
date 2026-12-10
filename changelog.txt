@@ -6,6 +6,21 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-10
+### Added
+- The language switcher can draw flags with bundled SVG images instead of
+  emoji (Settings → Language switcher → Flag style), so flags look the same on
+  Windows, where browsers show emoji flags as two letters. English can show
+  the United States or United Kingdom flag (Flag for English). A WPML
+  migration that showed flags selects the images and the United Kingdom flag.
+  The images come from flag-icons (MIT) and are served from the plugin, with
+  no external request. The public settings gain the `switcher_flag_style` and
+  `switcher_flag_english` keys; the defaults keep the current look.
+- Posts that show several languages through Markdown Renderer for GitHub can
+  have an SEO title and meta description for each language. On a language
+  without its own values, WakaLang no longer shows the default-language
+  description; your SEO plugin's value is used instead.
+
 ## [0.9.5] - 2026-12-10
 ### Fixed
 - Read WPML switcher slots stored as objects (W23).

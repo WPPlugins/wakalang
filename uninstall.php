@@ -42,6 +42,7 @@ if ( $wakalang_should_delete ) {
 	delete_option( 'wakalang_string_translations' );
 	delete_option( 'wakalang_option_translations' );
 	delete_option( 'wakalang_wpml_switcher' );
+	delete_option( 'wakalang_wpml_footprint' );
 	delete_option( 'wakalang_menu_locations' );
 	delete_option( 'wakalang_navigation_refs' );
 	delete_option( 'wakalang_block_refs' );

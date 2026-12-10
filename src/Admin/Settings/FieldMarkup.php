@@ -250,6 +250,41 @@ class FieldMarkup {
 	}
 
 	/**
+	 * Render the language-switcher flag style select.
+	 *
+	 * @return void
+	 */
+	public function render_switcher_flag_style_field() {
+		$this->render_select_field(
+			'switcher_flag_style',
+			array(
+				'emoji' => __( 'Emoji', 'wakalang' ),
+				'image' => __( 'Images (bundled SVG)', 'wakalang' ),
+			),
+			'emoji',
+			__( 'How flags are drawn when the switcher shows flags. Emoji depend on the visitor\'s system: Windows shows two letters (such as "JP") instead of a flag. Images look the same everywhere and are served from this plugin, with no external request. A flag without an image keeps the emoji.', 'wakalang' )
+		);
+	}
+
+	/**
+	 * Render the English flag select.
+	 *
+	 * @return void
+	 */
+	public function render_switcher_flag_english_field() {
+		$this->render_select_field(
+			'switcher_flag_english',
+			array(
+				'locale' => __( 'From the locale (en_US: United States)', 'wakalang' ),
+				'us'     => __( 'United States', 'wakalang' ),
+				'gb'     => __( 'United Kingdom', 'wakalang' ),
+			),
+			'locale',
+			__( 'The flag shown for the language with the code "en". Languages with a regional code, such as en-gb, keep their own flag.', 'wakalang' )
+		);
+	}
+
+	/**
 	 * Render the language-switcher structural style select.
 	 *
 	 * @return void

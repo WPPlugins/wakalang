@@ -53,6 +53,19 @@
 	margin-inline-start: 6px;
 }
 
+/* Bundled SVG flags (switcher_flag_style = image): 4:3, emoji-sized. */
+.wakalang-switcher__flag--image {
+	display: block;
+	flex: none;
+	width: 24px;
+	height: 18px;
+	max-width: none;
+	margin: 0;
+	border-radius: 2px;
+	box-shadow: 0 0 0 1px rgba( 0, 0, 0, 0.12 );
+	object-fit: cover;
+}
+
 .wakalang-switcher--dropdown {
 	display: inline-block;
 	position: relative;
@@ -134,6 +147,13 @@
 
 .wakalang-switcher--inline .wakalang-switcher__flag {
 	font-size: 1em;
+}
+
+.wakalang-switcher--inline .wakalang-switcher__flag--image {
+	display: inline-block;
+	width: 1.33em;
+	height: 1em;
+	vertical-align: -0.125em;
 }
 
 .wakalang-switcher--inline .wakalang-switcher__flag + .wakalang-switcher__label {

@@ -142,6 +142,16 @@ class SettingsSchema {
 				'choices' => array( 'list', 'inline', 'dropdown' ),
 				'default' => 'list',
 			),
+			'switcher_flag_style'                 => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'emoji', 'image' ),
+				'default' => 'emoji',
+			),
+			'switcher_flag_english'               => array(
+				'type'    => self::TYPE_ENUM,
+				'choices' => array( 'locale', 'us', 'gb' ),
+				'default' => 'locale',
+			),
 			'admin_bar_language_menu_enabled'     => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,

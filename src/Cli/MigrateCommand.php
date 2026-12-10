@@ -87,13 +87,13 @@ class MigrateCommand {
 	 * : Keep the order of WakaLang's languages as it is. By default the source's language order (WPML: the language switcher order) is applied to the registry.
 	 *
 	 * [--skip-switcher]
-	 * : Do not keep the source's language switcher look. By default a WPML migration stores the look of WPML's shortcode switcher (flags, names, current language, horizontal list or dropdown) for `[wpml_language_selector_widget]`, so it renders the same once WPML's options are deleted.
+	 * : Do not keep the source's language switcher look. By default a WPML migration stores the look of WPML's shortcode switcher (flags, names, current language, horizontal list or dropdown) for `[wpml_language_selector_widget]`, so it renders the same once WPML's options are deleted. When WPML showed flags, the switcher flag style becomes `image` (bundled SVG) and English shows the United Kingdom flag.
 	 *
 	 * [--limit=<n>]
 	 * : Maximum translation links to import in this run (`qtranslate`: maximum posts to split, default 200).
 	 *
 	 * [--format=<format>]
-	 * : Output format. Accepts `table` (default) or `json`.
+	 * : Output format. Accepts `table` (default) or `json`. With `json`, STDOUT carries only the JSON document; the dry-run notice and the completion summary go to STDERR.
 	 *
 	 * @param array<int,string>    $args       Positional args (the source).
 	 * @param array<string,string> $assoc_args Associative args.
@@ -113,17 +113,20 @@ class MigrateCommand {
 		$execute = isset( $assoc_args['execute'] );
 		$result  = $execute ? $this->migrator->migrate( $source, $opts ) : $this->migrator->plan( $source, $opts );
 
-		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		$format = self::format( $assoc_args );
 		if ( 'json' === $format ) {
 			WP_CLI::line( (string) wp_json_encode( $result ) );
 		} else {
 			CliOutput::map( 'table', MigrationSourceResolver::with_skip_reasons( $this->summary( $result ), $result ) );
+			// The JSON document already carries `language_order`.
+			$this->report_language_order( $result );
 		}
 
-		$this->report_language_order( $result );
-
+		// `json` STDOUT carries the payload only (`--format=json > result.json`),
+		// so the human-facing notices go to STDERR there (W18).
 		if ( $execute ) {
-			WP_CLI::success(
+			CliOutput::completed(
+				$format,
 				sprintf(
 					'Imported %d link(s) into %d group(s); registered %d language(s).',
 					(int) $result['links']['imported'],
@@ -132,8 +135,19 @@ class MigrateCommand {
 				)
 			);
 		} else {
-			WP_CLI::line( 'Dry run: nothing was written. Re-run with --execute to import.' );
+			CliOutput::status( $format, 'Dry run: nothing was written. Re-run with --execute to import.' );
 		}
+	}
+
+	/**
+	 * The effective output format: `json`, or `table` for anything else (the
+	 * command has no other renderer, so e.g. `csv` prints the table as before).
+	 *
+	 * @param array<string,string> $assoc_args Associative args.
+	 * @return string
+	 */
+	private static function format( array $assoc_args ) {
+		return isset( $assoc_args['format'] ) && 'json' === $assoc_args['format'] ? 'json' : 'table';
 	}
 
 	/**
@@ -178,7 +192,7 @@ class MigrateCommand {
 		$execute = isset( $assoc_args['execute'] );
 		$result  = $execute ? $importer->migrate( $opts ) : $importer->plan( $opts );
 
-		$format = isset( $assoc_args['format'] ) ? (string) $assoc_args['format'] : 'table';
+		$format = self::format( $assoc_args );
 		if ( 'json' === $format ) {
 			WP_CLI::line( (string) wp_json_encode( $result ) );
 		} else {
@@ -203,7 +217,8 @@ class MigrateCommand {
 		}
 
 		if ( $execute ) {
-			WP_CLI::success(
+			CliOutput::completed(
+				$format,
 				sprintf(
 					'Split %d post(s) and created %d translation post(s); registered %d language(s).',
 					(int) $result['posts']['split'],
@@ -212,7 +227,7 @@ class MigrateCommand {
 				)
 			);
 		} else {
-			WP_CLI::line( 'Dry run: nothing was written. Re-run with --execute to split the posts.' );
+			CliOutput::status( $format, 'Dry run: nothing was written. Re-run with --execute to split the posts.' );
 		}
 	}
 
@@ -250,6 +265,7 @@ class MigrateCommand {
 			'language_order'         => isset( $result['language_order']['proposed'] ) ? implode( ', ', (array) $result['language_order']['proposed'] ) : '',
 			'switcher_status'        => isset( $result['switcher']['status'] ) ? (string) $result['switcher']['status'] : 'not_applicable',
 			'switcher'               => isset( $result['switcher']['proposed'] ) ? WpmlSwitcherSettings::describe( (array) $result['switcher']['proposed'] ) : '',
+			'switcher_flags'         => isset( $result['switcher']['flag_settings'] ) ? WpmlSwitcherSettings::describe( (array) $result['switcher']['flag_settings'] ) : '',
 		);
 	}
 }

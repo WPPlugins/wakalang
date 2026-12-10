@@ -200,6 +200,11 @@ class MigrationPanel {
 			?>
 			<p><?php esc_html_e( 'The look of the WPML language switcher (flags, names, current language, list or dropdown) will be kept for [wpml_language_selector_widget].', 'wakalang' ); ?></p>
 			<?php
+			if ( ! empty( $plan['switcher']['flag_settings'] ) ) {
+				?>
+				<p><?php esc_html_e( 'Flags will be drawn with the bundled images, and English will show the United Kingdom flag, like WPML. You can change both in the language switcher settings.', 'wakalang' ); ?></p>
+				<?php
+			}
 		}
 
 		$this->render_integrity_findings( $plan['integrity'] );

@@ -100,7 +100,7 @@ class FrontendRegistrar {
 		add_action( 'init', array( new LanguageSuggestionBanner( $c->repository(), $c->options(), $c->translation_resolver(), $c->context(), $c->string_translations() ), 'register' ) );
 
 		// WakaLang-owned SEO title / meta description for translated posts.
-		( new SeoMetaRenderer( $c->seo_meta_repository() ) )->register();
+		( new SeoMetaRenderer( $c->seo_meta_repository(), $c->translatable_post_types(), $c->context() ) )->register();
 
 		add_action( 'init', array( new \WakaLang\Frontend\SourceFallback( $c->options(), $c->repository(), $c->parser(), $c->builder(), $c->translations(), $c->post_language_scope() ), 'register' ) );
 

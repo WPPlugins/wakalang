@@ -80,9 +80,18 @@ class OptionTranslationFilter {
 	/**
 	 * Hook `option_{name}` for every option with stored translations.
 	 *
+	 * Runs on every request, so it reads the map only when the autoloaded
+	 * options hold it ({@see OptionTranslations::is_autoloaded()}).
+	 *
 	 * @return void
 	 */
 	public function register() {
+		// A site that imported no option strings has no stored map: skip the
+		// lookup, which would query the database on every request (#1083).
+		if ( ! $this->store->is_autoloaded() ) {
+			return;
+		}
+
 		foreach ( $this->store->option_names() as $option ) {
 			add_filter( 'option_' . $option, array( $this, 'filter_option' ), 10, 2 );
 		}

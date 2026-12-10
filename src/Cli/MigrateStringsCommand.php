@@ -60,7 +60,7 @@ class MigrateStringsCommand {
 	 * : Write the values. Without this flag the command only previews.
 	 *
 	 * [--format=<format>]
-	 * : Output format. Accepts `table` (default) or `json`.
+	 * : Output format. Accepts `table` (default) or `json`. With `json`, STDOUT carries only the JSON document; the dry-run notice and the completion summary go to STDERR.
 	 *
 	 * @param array<int,string>    $args       Positional args (the source).
 	 * @param array<string,string> $assoc_args Associative args.
@@ -81,7 +81,8 @@ class MigrateStringsCommand {
 
 		$admin = null !== $this->admin_texts ? $this->admin_texts->import( $execute ) : null;
 
-		if ( isset( $assoc_args['format'] ) && 'json' === $assoc_args['format'] ) {
+		$format = isset( $assoc_args['format'] ) && 'json' === $assoc_args['format'] ? 'json' : 'table';
+		if ( 'json' === $format ) {
 			if ( null !== $admin ) {
 				$report['admin_texts'] = $admin;
 			}
@@ -110,8 +111,11 @@ class MigrateStringsCommand {
 			}
 		}
 
+		// `json` STDOUT carries the payload only, so the human-facing notices
+		// go to STDERR there (W18).
 		if ( $execute ) {
-			WP_CLI::success(
+			CliOutput::completed(
+				$format,
 				sprintf(
 					/* translators: %d: imported value count. */
 					__( 'Imported %d string translation value(s).', 'wakalang' ),
@@ -119,7 +123,7 @@ class MigrateStringsCommand {
 				)
 			);
 		} else {
-			WP_CLI::line( __( 'Dry run: nothing was written. Re-run with --execute to import.', 'wakalang' ) );
+			CliOutput::status( $format, __( 'Dry run: nothing was written. Re-run with --execute to import.', 'wakalang' ) );
 		}
 	}
 

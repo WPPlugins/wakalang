@@ -157,6 +157,22 @@ class SimpleSectionsRegistrar {
 		);
 
 		add_settings_field(
+			'switcher_flag_style',
+			__( 'Flag style', 'wakalang' ),
+			array( $this->fields, 'render_switcher_flag_style_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
+			'switcher_flag_english',
+			__( 'Flag for English', 'wakalang' ),
+			array( $this->fields, 'render_switcher_flag_english_field' ),
+			$page,
+			$section
+		);
+
+		add_settings_field(
 			'switcher_style',
 			__( 'Language switcher style', 'wakalang' ),
 			array( $this->fields, 'render_switcher_style_field' ),

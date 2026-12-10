@@ -108,6 +108,7 @@ class EdgeNegotiationPanel {
 		<ul class="ul-disc">
 			<li><?php esc_html_e( 'Order: preferred-language cookie, then Accept-Language, then the default language. The same order as WordPress root negotiation.', 'wakalang' ); ?></li>
 			<li><?php esc_html_e( 'Only the bare root without a query string is handled. Apache and nginx rules use the first acceptable Accept-Language item in header order, which matches browsers because they send descending quality values. Filters on wakalang_root_language_detected are not applied at the edge.', 'wakalang' ); ?></li>
+			<li><?php esc_html_e( 'Cloudflare rules read the first three Accept-Language items (sorted by quality). Cloudflare drops the * wildcard, so a header that starts with * picks the next listed language instead of the default. Check the rules in the dashboard expression preview before deploying.', 'wakalang' ); ?></li>
 			<li><?php esc_html_e( 'After applying a snippet and checking it, you can turn off root language negotiation in Settings. The root is then answered at the edge and can be cached.', 'wakalang' ); ?></li>
 		</ul>
 		<?php

@@ -381,11 +381,15 @@ class TranslationUrlFilter {
 				// Not linked. An unassigned post belongs to the default language
 				// and 404s under another prefix (Issue #878), so keep the link
 				// on its own valid URL there instead of the prefix swap.
-				return $this->is_unlinked_post_served_in( (int) $post_id, (string) $target_language ) ? (string) $url : (string) $original_url;
+				if ( $this->is_unlinked_post_served_in( (int) $post_id, (string) $target_language ) ) {
+					return $this->remember_post_url( (string) $url, (int) $post_id );
+				}
+
+				return (string) $original_url;
 			}
 
 			if ( '' !== $resolved ) {
-				return $resolved;
+				return $this->remember_post_url( $resolved, (int) $post_id );
 			}
 
 			return $this->fallback_for_missing_link( (int) $post_id, (string) $target_language, (string) $original_url );
@@ -434,6 +438,12 @@ class TranslationUrlFilter {
 	 * @return int
 	 */
 	private function url_to_post_id( $url ) {
+		if ( ! array_key_exists( $url, $this->post_id_cache ) && $this->is_prefixed_language_home( $url ) ) {
+			// A language home is never a singular permalink: url_to_postid()
+			// answers 0 for it, after running a WP_Query (Issue #1083).
+			$this->post_id_cache[ $url ] = 0;
+		}
+
 		if ( ! array_key_exists( $url, $this->post_id_cache ) ) {
 			// url_to_postid() calls home_url() internally to strip the site root
 			// from the incoming URL. HomeUrlFilter would prefix that home URL with
@@ -449,6 +459,52 @@ class TranslationUrlFilter {
 		}
 
 		return $this->post_id_cache[ $url ];
+	}
+
+	/**
+	 * Remember the post behind a URL this filter has just produced.
+	 *
+	 * WordPress renders a permalink (with its known post) and later hands the
+	 * same URL back as plain markup, for example in a navigation block. The URL
+	 * belongs to the post or to its translation in the same group, so either id
+	 * resolves to the same target. Remembering it saves the url_to_postid()
+	 * rewrite lookup and its queries for that markup (Issue #1083). An answer
+	 * already in the memo is kept.
+	 *
+	 * @param string $url     URL produced for the post.
+	 * @param int    $post_id Post id the URL was resolved from.
+	 * @return string The URL, unchanged.
+	 */
+	private function remember_post_url( $url, $post_id ) {
+		if ( '' !== $url && $post_id > 0 && ! array_key_exists( $url, $this->post_id_cache ) ) {
+			$this->post_id_cache[ $url ] = $post_id;
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Whether a URL is exactly the home of an enabled language that carries a
+	 * prefix, such as `/en/`. The site root is left to url_to_postid(), which
+	 * can map it to a static front page.
+	 *
+	 * @param string $url URL.
+	 * @return bool
+	 */
+	private function is_prefixed_language_home( $url ) {
+		$normalized = rtrim( (string) $url, '/\\' );
+		if ( '' === $normalized || rtrim( HomeUrlFilter::raw_home_url( '/' ), '/\\' ) === $normalized ) {
+			return false;
+		}
+
+		foreach ( $this->repository->enabled() as $language ) {
+			$home = $this->builder->home( $language->code() );
+			if ( '' !== $home && rtrim( $home, '/\\' ) === $normalized ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

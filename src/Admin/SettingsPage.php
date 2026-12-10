@@ -942,7 +942,7 @@ class SettingsPage {
 				'label'             => __( 'Language switcher', 'wakalang' ),
 				'icon'              => 'translation',
 				'settings_api_page' => self::SWITCHER_PAGE,
-				'keys'              => array( 'show_switcher', 'switcher_display_mode', 'switcher_style', 'switcher_location', 'admin_bar_language_menu_enabled' ),
+				'keys'              => array( 'show_switcher', 'switcher_display_mode', 'switcher_flag_style', 'switcher_flag_english', 'switcher_style', 'switcher_location', 'admin_bar_language_menu_enabled' ),
 			),
 			self::TAB_SEO      => array(
 				'label'             => __( 'SEO & hreflang', 'wakalang' ),

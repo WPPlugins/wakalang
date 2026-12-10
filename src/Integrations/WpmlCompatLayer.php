@@ -54,6 +54,16 @@ class WpmlCompatLayer {
 	const WPML_SETTINGS_OPTION = 'icl_sitepress_settings';
 
 	/**
+	 * Autoloaded cache of {@see has_wpml_footprint()} for the boot path.
+	 *
+	 * Both options that footprint reads are stored without autoload, so a
+	 * lookup costs a database query on every request, also on a site that
+	 * never ran WPML (a missing option is queried too). The cached answer
+	 * ('yes' or 'no') comes from the autoloaded options instead (Issue #1083).
+	 */
+	const FOOTPRINT_CACHE_OPTION = 'wakalang_wpml_footprint';
+
+	/**
 	 * Language registry.
 	 *
 	 * @var LanguageRepository
@@ -109,10 +119,15 @@ class WpmlCompatLayer {
 	 * Used by the cutover preview and the doctor too: they ask whether usages
 	 * will keep working once WPML is deactivated, while WPML may still be on.
 	 *
-	 * @param Options $options Settings.
+	 * @param Options $options      Settings.
+	 * @param bool    $cached_probe Answer `auto` from the autoloaded cache
+	 *                              ({@see has_cached_wpml_footprint()}) rather
+	 *                              than WPML's options. Only the boot path
+	 *                              sets it; the preview and the doctor read
+	 *                              the options themselves.
 	 * @return bool
 	 */
-	public static function is_enabled_by_setting( Options $options ) {
+	public static function is_enabled_by_setting( Options $options, $cached_probe = false ) {
 		$mode = $options->wpml_compat_mode();
 
 		if ( 'on' === $mode ) {
@@ -123,7 +138,7 @@ class WpmlCompatLayer {
 			return false;
 		}
 
-		return self::has_wpml_footprint();
+		return $cached_probe ? self::has_cached_wpml_footprint() : self::has_wpml_footprint();
 	}
 
 	/**
@@ -143,7 +158,54 @@ class WpmlCompatLayer {
 	}
 
 	/**
+	 * {@see has_wpml_footprint()}, answered from an autoloaded cache.
+	 *
+	 * The first call stores the answer; {@see register_footprint_cache()}
+	 * drops it whenever either source option is added, changed or deleted,
+	 * and activation drops it too (the options may change while WakaLang is
+	 * inactive).
+	 *
+	 * @return bool
+	 */
+	public static function has_cached_wpml_footprint() {
+		$cached = get_option( self::FOOTPRINT_CACHE_OPTION, '' );
+		if ( 'yes' === $cached || 'no' === $cached ) {
+			return 'yes' === $cached;
+		}
+
+		$present = self::has_wpml_footprint();
+		update_option( self::FOOTPRINT_CACHE_OPTION, $present ? 'yes' : 'no', true );
+
+		return $present;
+	}
+
+	/**
+	 * Drop the cached footprint when a source option changes.
+	 *
+	 * @return void
+	 */
+	public static function register_footprint_cache() {
+		foreach ( array( self::WPML_SETTINGS_OPTION, WpmlSwitcherSettings::OPTION ) as $name ) {
+			foreach ( array( 'add_option_', 'update_option_', 'delete_option_' ) as $hook ) {
+				add_action( $hook . $name, array( __CLASS__, 'forget_footprint' ), 10, 0 );
+			}
+		}
+	}
+
+	/**
+	 * Delete the cached footprint, so the next boot reads the options again.
+	 *
+	 * @return void
+	 */
+	public static function forget_footprint() {
+		delete_option( self::FOOTPRINT_CACHE_OPTION );
+	}
+
+	/**
 	 * Whether the layer should answer on this request.
+	 *
+	 * Runs on every request, so `auto` reads the cached footprint
+	 * ({@see has_cached_wpml_footprint()}) and adds no database query.
 	 *
 	 * @param Options $options Settings.
 	 * @return bool
@@ -153,7 +215,7 @@ class WpmlCompatLayer {
 			return false;
 		}
 
-		return self::is_enabled_by_setting( $options );
+		return self::is_enabled_by_setting( $options, true );
 	}
 
 	/**

@@ -136,6 +136,10 @@ class CoreRegistrar {
 		// changes (WPML switched on or off), so the URLs follow the mode (W7).
 		MigrationPrepMode::register( ! $routing );
 
+		// Keep the cached WPML footprint read by WpmlCompatLayer::should_run()
+		// in step with WPML's options (Issue #1083).
+		WpmlCompatLayer::register_footprint_cache();
+
 		if ( $routing ) {
 			// Language routing — registered early because the URL prefix is the
 			// source of truth for the current language.

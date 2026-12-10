@@ -1701,6 +1701,22 @@ msgstr ""
 msgid "SEO title"
 msgstr ""
 
+#: src/Admin/SeoMetaBox.php:89
+msgid "This post shows several languages. The fields above are for the default language. Fill in the fields below for the other languages; when they are empty, WakaLang leaves those pages to your SEO plugin."
+msgstr ""
+
+#. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:97
+#, php-format
+msgid "SEO title (%s)"
+msgstr ""
+
+#. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:111
+#, php-format
+msgid "Meta description (%s)"
+msgstr ""
+
 #: src/Admin/SeoMetaBox.php:61
 msgid "Meta description"
 msgstr ""
@@ -2127,6 +2143,38 @@ msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:153
 msgid "Language switcher style"
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php
+msgid "Flag style"
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php
+msgid "Flag for English"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "Emoji"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "Images (bundled SVG)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "How flags are drawn when the switcher shows flags. Emoji depend on the visitor's system: Windows shows two letters (such as \"JP\") instead of a flag. Images look the same everywhere and are served from this plugin, with no external request. A flag without an image keeps the emoji."
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "From the locale (en_US: United States)"
+msgstr ""
+
+#: src/Admin/Settings/FieldMarkup.php
+msgid "The flag shown for the language with the code \"en\". Languages with a regional code, such as en-gb, keep their own flag."
+msgstr ""
+
+#: src/Admin/Tools/MigrationPanel.php
+msgid "Flags will be drawn with the bundled images, and English will show the United Kingdom flag, like WPML. You can change both in the language switcher settings."
 msgstr ""
 
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:161
@@ -2764,18 +2812,22 @@ msgid "Only the bare root without a query string is handled. Apache and nginx ru
 msgstr ""
 
 #: src/Admin/Tools/EdgeNegotiationPanel.php:111
+msgid "Cloudflare rules read the first three Accept-Language items (sorted by quality). Cloudflare drops the * wildcard, so a header that starts with * picks the next listed language instead of the default. Check the rules in the dashboard expression preview before deploying."
+msgstr ""
+
+#: src/Admin/Tools/EdgeNegotiationPanel.php:112
 msgid "After applying a snippet and checking it, you can turn off root language negotiation in Settings. The root is then answered at the edge and can be cached."
 msgstr ""
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:114
+#: src/Admin/Tools/EdgeNegotiationPanel.php:115
 msgid "Apache (.htaccess)"
 msgstr ""
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:115
+#: src/Admin/Tools/EdgeNegotiationPanel.php:116
 msgid "nginx"
 msgstr ""
 
-#: src/Admin/Tools/EdgeNegotiationPanel.php:116
+#: src/Admin/Tools/EdgeNegotiationPanel.php:117
 msgid "Cloudflare Redirect Rules"
 msgstr ""
 

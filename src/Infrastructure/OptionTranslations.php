@@ -63,6 +63,23 @@ class OptionTranslations {
 	}
 
 	/**
+	 * Whether a map is stored, answered from the autoloaded options.
+	 *
+	 * {@see update()} always stores the map autoloaded, so a map that is not
+	 * among the autoloaded options is not stored at all. The boot path asks
+	 * this first: get_option() on a missing option queries the database on
+	 * every request, while the autoloaded options are already loaded
+	 * (Issue #1083).
+	 *
+	 * @return bool
+	 */
+	public function is_autoloaded() {
+		$all = wp_load_alloptions();
+
+		return array_key_exists( self::OPTION, $all );
+	}
+
+	/**
 	 * Every option name with at least one stored translation.
 	 *
 	 * @return array<int,string>

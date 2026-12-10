@@ -7,6 +7,7 @@
 
 namespace WakaLang\Admin;
 
+use WakaLang\Language\LanguageRepository;
 use WakaLang\Seo\SeoMetaRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,6 +24,11 @@ class SeoMetaBox {
 	const NONCE = 'wakalang_seo_meta';
 
 	/**
+	 * POST field holding per-language values: `[code => [title, description]]`.
+	 */
+	const LANGUAGE_FIELD = 'wakalang_seo_language';
+
+	/**
 	 * Metadata repository.
 	 *
 	 * @var SeoMetaRepository
@@ -30,12 +36,21 @@ class SeoMetaBox {
 	private $repository;
 
 	/**
+	 * Language registry (labels for per-language fields), or null.
+	 *
+	 * @var LanguageRepository|null
+	 */
+	private $languages;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param SeoMetaRepository $repository Metadata repository.
+	 * @param SeoMetaRepository       $repository Metadata repository.
+	 * @param LanguageRepository|null $languages  Language registry for field labels.
 	 */
-	public function __construct( SeoMetaRepository $repository ) {
+	public function __construct( SeoMetaRepository $repository, ?LanguageRepository $languages = null ) {
 		$this->repository = $repository;
+		$this->languages  = $languages;
 	}
 
 	/**
@@ -64,6 +79,65 @@ class SeoMetaBox {
 			esc_textarea( $description )
 		);
 		echo '</p>';
+
+		$this->render_language_fields( $post_id );
+	}
+
+	/**
+	 * Per-language fields for a post that serves several languages itself
+	 * (Issue #1094). Nothing for an ordinary post.
+	 *
+	 * @param int $post_id Post id.
+	 * @return void
+	 */
+	private function render_language_fields( $post_id ) {
+		$codes = $this->repository->language_variants( $post_id );
+		if ( empty( $codes ) ) {
+			return;
+		}
+
+		echo '<p class="description">' . esc_html__( 'This post shows several languages. The fields above are for the default language. Fill in the fields below for the other languages; when they are empty, WakaLang leaves those pages to your SEO plugin.', 'wakalang' ) . '</p>';
+
+		foreach ( $codes as $code ) {
+			$label = $this->language_label( $code );
+			$id    = 'wakalang-seo-' . sanitize_html_class( $code );
+
+			echo '<p><label for="' . esc_attr( $id . '-title' ) . '"><strong>';
+			/* translators: %s: language name. */
+			echo esc_html( sprintf( __( 'SEO title (%s)', 'wakalang' ), $label ) );
+			echo '</strong></label><br />';
+			printf(
+				'<input type="text" class="widefat" id="%1$s" name="%2$s" value="%3$s" />',
+				esc_attr( $id . '-title' ),
+				esc_attr( self::LANGUAGE_FIELD . '[' . $code . '][title]' ),
+				esc_attr( $this->repository->title_for_language( $post_id, $code ) )
+			);
+			echo '</p>';
+
+			echo '<p><label for="' . esc_attr( $id . '-description' ) . '"><strong>';
+			/* translators: %s: language name. */
+			echo esc_html( sprintf( __( 'Meta description (%s)', 'wakalang' ), $label ) );
+			echo '</strong></label><br />';
+			printf(
+				'<textarea class="widefat" rows="4" id="%1$s" name="%2$s">%3$s</textarea>',
+				esc_attr( $id . '-description' ),
+				esc_attr( self::LANGUAGE_FIELD . '[' . $code . '][description]' ),
+				esc_textarea( $this->repository->description_for_language( $post_id, $code ) )
+			);
+			echo '</p>';
+		}
+	}
+
+	/**
+	 * Display name of a language code.
+	 *
+	 * @param string $code Language code.
+	 * @return string
+	 */
+	private function language_label( $code ) {
+		$language = null !== $this->languages ? $this->languages->get( $code ) : null;
+
+		return null !== $language ? $language->name() : $code;
 	}
 
 	/**
@@ -83,7 +157,38 @@ class SeoMetaBox {
 		$title       = $this->scalar_post_value( $post_data, 'wakalang_seo_title' );
 		$description = $this->scalar_post_value( $post_data, 'wakalang_meta_description' );
 
-		$this->repository->save( (int) $post_id, $title, $description );
+		if ( array_key_exists( 'wakalang_seo_title', $post_data ) || array_key_exists( 'wakalang_meta_description', $post_data ) ) {
+			$this->repository->save( (int) $post_id, $title, $description );
+		}
+
+		$this->save_language_fields( (int) $post_id, $post_data );
+	}
+
+	/**
+	 * Persist per-language values, only for languages the post currently serves.
+	 *
+	 * @param int                 $post_id   Post id.
+	 * @param array<string,mixed> $post_data Unslashed post data.
+	 * @return void
+	 */
+	private function save_language_fields( $post_id, array $post_data ) {
+		if ( ! isset( $post_data[ self::LANGUAGE_FIELD ] ) || ! is_array( $post_data[ self::LANGUAGE_FIELD ] ) ) {
+			return;
+		}
+
+		$submitted = $post_data[ self::LANGUAGE_FIELD ];
+		foreach ( $this->repository->language_variants( $post_id ) as $code ) {
+			if ( ! isset( $submitted[ $code ] ) || ! is_array( $submitted[ $code ] ) ) {
+				continue;
+			}
+
+			$this->repository->save_for_language(
+				$post_id,
+				$code,
+				$this->scalar_post_value( $submitted[ $code ], 'title' ),
+				$this->scalar_post_value( $submitted[ $code ], 'description' )
+			);
+		}
 	}
 
 	/**
@@ -126,6 +231,7 @@ class SeoMetaBox {
 		}
 
 		return array_key_exists( 'wakalang_seo_title', $post_data )
-			|| array_key_exists( 'wakalang_meta_description', $post_data );
+			|| array_key_exists( 'wakalang_meta_description', $post_data )
+			|| array_key_exists( self::LANGUAGE_FIELD, $post_data );
 	}
 }

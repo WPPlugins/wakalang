@@ -10,6 +10,7 @@ namespace WakaLang;
 use WakaLang\Infrastructure\Database;
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\RewriteRules;
+use WakaLang\Integrations\WpmlCompatLayer;
 use WakaLang\Language\LanguageRepository;
 use WakaLang\Migration\MigrationPrepMode;
 use WakaLang\Permissions\TranslationRoles;
@@ -45,6 +46,10 @@ class Activator {
 
 		// Create the custom translations table (current site only).
 		Database::install();
+
+		// WPML's options may have changed while WakaLang was inactive, so the
+		// cached footprint is read again on the next request (Issue #1083).
+		WpmlCompatLayer::forget_footprint();
 
 		// Migration preparation mode (W7): while WPML is active it owns the
 		// public URLs, so WakaLang's prefixed rules are not baked in now. They

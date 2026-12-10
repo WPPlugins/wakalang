@@ -9,6 +9,7 @@ namespace WakaLang\Seo;
 
 use WakaLang\Infrastructure\Options;
 use WakaLang\Infrastructure\TranslatablePostTypes;
+use WakaLang\Language\LanguageContext;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -32,14 +33,25 @@ class SeoMetaRenderer {
 	private $translatable_post_types;
 
 	/**
+	 * Current-language context, or null when per-language values are not used.
+	 *
+	 * @var LanguageContext|null
+	 */
+	private $context;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param SeoMetaRepository          $repository Metadata repository.
 	 * @param TranslatablePostTypes|null $translatable_post_types Supported post types.
+	 * @param LanguageContext|null       $context    Current-language context; enables the
+	 *                                               per-language values of a post that
+	 *                                               serves several languages (Issue #1094).
 	 */
-	public function __construct( SeoMetaRepository $repository, ?TranslatablePostTypes $translatable_post_types = null ) {
+	public function __construct( SeoMetaRepository $repository, ?TranslatablePostTypes $translatable_post_types = null, ?LanguageContext $context = null ) {
 		$this->repository              = $repository;
 		$this->translatable_post_types = $translatable_post_types ? $translatable_post_types : new TranslatablePostTypes( new Options() );
+		$this->context                 = $context;
 	}
 
 	/**
@@ -69,7 +81,7 @@ class SeoMetaRenderer {
 			return (string) $title;
 		}
 
-		$value = $this->repository->title( $post_id );
+		$value = $this->resolve( $post_id, 'title' );
 
 		return '' === $value ? (string) $title : $value;
 	}
@@ -86,7 +98,7 @@ class SeoMetaRenderer {
 			return (string) $description;
 		}
 
-		$value = $this->repository->description( $post_id );
+		$value = $this->resolve( $post_id, 'description' );
 
 		return '' === $value ? (string) $description : $value;
 	}
@@ -106,12 +118,58 @@ class SeoMetaRenderer {
 			return;
 		}
 
-		$description = $this->repository->description( $post_id );
+		$description = $this->resolve( $post_id, 'description' );
 		if ( '' === $description ) {
 			return;
 		}
 
 		printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $description ) );
+	}
+
+	/**
+	 * The WakaLang value of a field for the queried post in the current language.
+	 *
+	 * A post that serves the current language itself (it is listed by
+	 * `wakalang_seo_meta_language_variants`, e.g. a GFMR self-translating post
+	 * under `/en/`) uses only its per-language value. The default-language value
+	 * is not reused there, because it would be in the wrong language; an empty
+	 * result leaves the SEO plugin's (or core's) own value in place.
+	 *
+	 * @param int    $post_id Post id.
+	 * @param string $field   `title` or `description`.
+	 * @return string
+	 */
+	private function resolve( $post_id, $field ) {
+		$language = $this->per_language_code( $post_id );
+		if ( '' !== $language ) {
+			return 'title' === $field
+				? $this->repository->title_for_language( $post_id, $language )
+				: $this->repository->description_for_language( $post_id, $language );
+		}
+
+		return 'title' === $field
+			? $this->repository->title( $post_id )
+			: $this->repository->description( $post_id );
+	}
+
+	/**
+	 * The current language when the post serves it with per-language SEO
+	 * fields, otherwise ''.
+	 *
+	 * @param int $post_id Post id.
+	 * @return string
+	 */
+	private function per_language_code( $post_id ) {
+		if ( null === $this->context ) {
+			return '';
+		}
+
+		$current = strtolower( (string) $this->context->get_current_language() );
+		if ( '' === $current ) {
+			return '';
+		}
+
+		return in_array( $current, $this->repository->language_variants( $post_id ), true ) ? $current : '';
 	}
 
 	/**

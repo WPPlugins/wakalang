@@ -262,12 +262,35 @@ class Options {
 	/**
 	 * Which visual structure the language switcher should use.
 	 *
-	 * @return string One of `list`, `dropdown`.
+	 * @return string One of `list`, `inline`, `dropdown`.
 	 */
 	public function switcher_style() {
 		$settings = $this->get_settings();
 
 		return (string) $settings['switcher_style'];
+	}
+
+	/**
+	 * How the language switcher draws flags: Unicode emoji or the bundled
+	 * SVG images (`assets/flags/`).
+	 *
+	 * @return string One of `emoji`, `image`.
+	 */
+	public function switcher_flag_style() {
+		$settings = $this->get_settings();
+
+		return (string) $settings['switcher_flag_style'];
+	}
+
+	/**
+	 * Which flag the language `en` shows in the switcher.
+	 *
+	 * @return string One of `locale` (from the locale's region), `us`, `gb`.
+	 */
+	public function switcher_flag_english() {
+		$settings = $this->get_settings();
+
+		return (string) $settings['switcher_flag_english'];
 	}
 
 	/**

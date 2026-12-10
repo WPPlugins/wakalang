@@ -317,7 +317,10 @@ class Migrator {
 	 * WPML's flag choice goes to the "Display mode" setting
 	 * (`switcher_display_mode`), so the administrator can switch between
 	 * flags only, flags with names and names afterwards; it applies to every
-	 * switcher that does not set `flags` itself. Statuses mirror
+	 * switcher that does not set `flags` itself. When WPML showed flags, they
+	 * were images with the United Kingdom flag for English, so the flag style
+	 * (`switcher_flag_style`) becomes `image` and the English flag
+	 * (`switcher_flag_english`) `gb`; both stay editable. Statuses mirror
 	 * {@see carry_over_url_mode()}.
 	 *
 	 * @param MigrationSource     $source  Source.
@@ -343,13 +346,17 @@ class Migrator {
 		$result['switcher']['proposed']             = $hint;
 		$result['switcher']['display_mode_current'] = $display_mode;
 
+		$flag_patch = $this->switcher_flag_patch( $hint );
+
+		$result['switcher']['flag_settings'] = $flag_patch;
+
 		if ( ! $apply ) {
 			$result['switcher']['status'] = 'skipped';
 			return;
 		}
 
 		$mode_changes = null !== $this->options && $hint['flags'] !== $display_mode;
-		if ( $hint === $current && ! $mode_changes ) {
+		if ( $hint === $current && ! $mode_changes && array() === $flag_patch ) {
 			$result['switcher']['status'] = 'unchanged';
 			return;
 		}
@@ -360,11 +367,40 @@ class Migrator {
 		}
 
 		WpmlSwitcherSettings::save( $hint );
+		$patch = $flag_patch;
 		if ( $mode_changes ) {
 			// Flags follow the editable "Display mode" setting (W22).
-			$this->options->patch_settings( array( 'switcher_display_mode' => $hint['flags'] ) );
+			$patch['switcher_display_mode'] = $hint['flags'];
+		}
+		if ( null !== $this->options && array() !== $patch ) {
+			$this->options->patch_settings( $patch );
 		}
 		$result['switcher']['status'] = 'changed';
+	}
+
+	/**
+	 * The flag settings that make the switcher look like WPML's image flags.
+	 *
+	 * Only when the source switcher showed flags, and only the settings whose
+	 * current value differs.
+	 *
+	 * @param array<string,mixed> $hint Sanitized switcher hint.
+	 * @return array<string,string> Setting key => new value.
+	 */
+	private function switcher_flag_patch( array $hint ) {
+		if ( null === $this->options || 'name' === $hint['flags'] ) {
+			return array();
+		}
+
+		$patch = array();
+		if ( 'image' !== $this->options->switcher_flag_style() ) {
+			$patch['switcher_flag_style'] = 'image';
+		}
+		if ( 'gb' !== $this->options->switcher_flag_english() ) {
+			$patch['switcher_flag_english'] = 'gb';
+		}
+
+		return $patch;
 	}
 
 	/**
