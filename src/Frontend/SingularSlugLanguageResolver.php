@@ -136,6 +136,25 @@ class SingularSlugLanguageResolver {
 	}
 
 	/**
+	 * The id of the post a URL path names in $language, when its slug is shared.
+	 *
+	 * The `url_to_postid()` counterpart of {@see resolve()} (Issue #1123): the
+	 * path is not known to name a page or a post, so a page whose full
+	 * `get_page_uri()` path matches wins, then a post of another translatable
+	 * type. One query serves both.
+	 *
+	 * @param string $path     URL path after the language prefix, such as `menu/appetizers`.
+	 * @param string $language Language code.
+	 * @return int|null
+	 */
+	public function post_for_path( $path, $language ) {
+		$rows = $this->sharers( $path, array_merge( array( 'page' ), $this->post_types() ) );
+		$id   = $this->pick( $rows, $path, true, $language );
+
+		return null !== $id ? $id : $this->pick( $rows, $path, false, $language );
+	}
+
+	/**
 	 * The id of the post that shares $slug and belongs to $language, or null
 	 * when the slug is not shared or no sharer is in that language.
 	 *
@@ -145,32 +164,76 @@ class SingularSlugLanguageResolver {
 	 * @return int|null
 	 */
 	private function post_in_language( $slug, $is_page, $language ) {
+		$types = $is_page ? array( 'page' ) : $this->post_types();
+
+		return $this->pick( $this->sharers( $slug, $types ), $slug, $is_page, $language );
+	}
+
+	/**
+	 * Translatable post types other than pages and attachments.
+	 *
+	 * @return string[]
+	 */
+	private function post_types() {
+		return array_values( array_diff( $this->types->all(), array( 'page', 'attachment' ) ) );
+	}
+
+	/**
+	 * Published posts of $types whose post_name is the last segment of $slug,
+	 * as id => post type, in id order.
+	 *
+	 * @param string   $slug  Requested slug or path.
+	 * @param string[] $types Post types.
+	 * @return array<int,string>
+	 */
+	private function sharers( $slug, array $types ) {
 		global $wpdb;
 
-		$path = trim( $slug, '/' );
-		$name = sanitize_title( basename( $path ) );
-		if ( '' === $name ) {
-			return null;
-		}
-
-		$types = array( 'page' );
-		if ( ! $is_page ) {
-			$types = array_values( array_diff( $this->types->all(), array( 'page', 'attachment' ) ) );
-		}
-		if ( empty( $types ) ) {
-			return null;
+		$name = sanitize_title( basename( trim( $slug, '/' ) ) );
+		if ( '' === $name || empty( $types ) ) {
+			return array();
 		}
 
 		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders are generated from a fixed count.
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_name = %s AND post_status = 'publish' AND post_type IN ($placeholders) ORDER BY ID ASC", array_merge( array( $name ), $types ) ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT ID, post_type FROM {$wpdb->posts} WHERE post_name = %s AND post_status = 'publish' AND post_type IN ($placeholders) ORDER BY ID ASC", array_merge( array( $name ), $types ) ), ARRAY_A );
 
-		if ( ! is_array( $ids ) || count( $ids ) < 2 ) {
+		$sharers = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$row = (array) $row;
+			if ( isset( $row['ID'], $row['post_type'] ) ) {
+				$sharers[ (int) $row['ID'] ] = (string) $row['post_type'];
+			}
+		}
+
+		return $sharers;
+	}
+
+	/**
+	 * The single sharer of one kind (pages, or every other type) that is in
+	 * $language, when the slug is shared within that kind.
+	 *
+	 * @param array<int,string> $sharers  Id => post type.
+	 * @param string            $slug     Requested slug or path.
+	 * @param bool              $is_page  Pick among pages (path must match) or among other types.
+	 * @param string            $language Language code.
+	 * @return int|null
+	 */
+	private function pick( array $sharers, $slug, $is_page, $language ) {
+		$path = trim( $slug, '/' );
+		$ids  = array();
+		foreach ( $sharers as $id => $type ) {
+			if ( ( 'page' === $type ) === $is_page ) {
+				$ids[] = $id;
+			}
+		}
+
+		if ( count( $ids ) < 2 ) {
 			return null;
 		}
 
 		$candidates = array();
-		foreach ( array_map( 'intval', $ids ) as $id ) {
+		foreach ( $ids as $id ) {
 			if ( $is_page && get_page_uri( $id ) !== $path ) {
 				continue;
 			}

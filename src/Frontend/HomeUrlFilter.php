@@ -60,11 +60,15 @@ class HomeUrlFilter {
 	 * @return mixed Return value of $callback.
 	 */
 	public static function without( $callback ) {
+		// Calls nest: url_to_postid() runs inside without() and a url_to_postid
+		// filter may ask for the raw home URL again (Issue #1123). Restore the
+		// outer state instead of switching the filter back on halfway.
+		$previous         = self::$suppressed;
 		self::$suppressed = true;
 		try {
 			return $callback();
 		} finally {
-			self::$suppressed = false;
+			self::$suppressed = $previous;
 		}
 	}
 

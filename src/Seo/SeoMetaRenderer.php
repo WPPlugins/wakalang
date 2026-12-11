@@ -67,6 +67,124 @@ class SeoMetaRenderer {
 		add_filter( 'wpseo_metadesc', array( $this, 'filter_description' ) );
 		add_filter( 'rank_math/frontend/title', array( $this, 'filter_title' ) );
 		add_filter( 'rank_math/frontend/description', array( $this, 'filter_description' ) );
+
+		// Per-language post title of a post that serves several languages itself
+		// (Issue #1124): the heading (`the_title`), core's document title part
+		// (`single_post_title`) and the social titles of Rank Math / Yoast.
+		// Priority 9 so core's texturize / convert_chars (10) still apply.
+		add_filter( 'the_title', array( $this, 'filter_post_title' ), 9, 2 );
+		add_filter( 'single_post_title', array( $this, 'filter_single_post_title' ), 9, 2 );
+		add_filter( 'rank_math/opengraph/facebook/og_title', array( $this, 'filter_social_title' ) );
+		add_filter( 'rank_math/opengraph/twitter/twitter_title', array( $this, 'filter_social_title' ) );
+		add_filter( 'wpseo_opengraph_title', array( $this, 'filter_social_title' ) );
+		add_filter( 'wpseo_twitter_title', array( $this, 'filter_social_title' ) );
+	}
+
+	/**
+	 * Replace the title of the queried post with its per-language post title.
+	 *
+	 * Only for the queried post of a singular front-end request in a language the
+	 * post serves itself (`wakalang_seo_meta_language_variants`), so menus,
+	 * related-post lists, archives and admin screens keep the stored title. An
+	 * empty per-language value leaves the title unchanged (Issue #1124).
+	 *
+	 * @param mixed $title   Post title.
+	 * @param mixed $post_id Post id (core passes it as the second argument).
+	 * @return mixed
+	 */
+	public function filter_post_title( $title, $post_id = 0 ) {
+		if ( ! is_numeric( $post_id ) ) {
+			return $title;
+		}
+
+		$value = $this->language_post_title( (int) $post_id );
+
+		return '' === $value ? $title : $value;
+	}
+
+	/**
+	 * Filter `single_post_title` (core's document title of a singular page).
+	 *
+	 * @param mixed $title Post title.
+	 * @param mixed $post  Post object.
+	 * @return mixed
+	 */
+	public function filter_single_post_title( $title, $post = null ) {
+		$post_id = is_object( $post ) && isset( $post->ID ) ? (int) $post->ID : 0;
+		$value   = $this->language_post_title( $post_id );
+
+		return '' === $value ? $title : $value;
+	}
+
+	/**
+	 * Social title (og:title / twitter:title) of a post viewed in a language it serves itself.
+	 *
+	 * The SEO plugins build these from their own title settings, which hold the
+	 * default-language text. The per-language SEO title wins, then the
+	 * per-language post title; with neither the plugin's value stays. Ordinary
+	 * posts are never changed here (Issue #1124).
+	 *
+	 * @param mixed $title Social title.
+	 * @return mixed
+	 */
+	public function filter_social_title( $title ) {
+		$post_id = $this->queried_post_id();
+		if ( 0 === $post_id ) {
+			return $title;
+		}
+
+		$language = $this->per_language_code( $post_id );
+		if ( '' === $language ) {
+			return $title;
+		}
+
+		$value = $this->repository->title_for_language( $post_id, $language );
+		if ( '' === $value ) {
+			$value = $this->repository->post_title_for_language( $post_id, $language );
+		}
+
+		return '' === $value ? $title : $value;
+	}
+
+	/**
+	 * The per-language post title of the queried post, or '' when the title
+	 * should stay as it is.
+	 *
+	 * @param int $post_id Post id the title belongs to.
+	 * @return string
+	 */
+	private function language_post_title( $post_id ) {
+		if ( $post_id <= 0 || null === $this->context ) {
+			return '';
+		}
+
+		if ( function_exists( 'is_admin' ) && is_admin() ) {
+			return '';
+		}
+
+		if ( $post_id !== $this->queried_post_id() ) {
+			return '';
+		}
+
+		$current = strtolower( (string) $this->context->get_current_language() );
+		if ( '' === $current ) {
+			return '';
+		}
+
+		// Cheap meta read first: most posts carry no per-language title.
+		$value = $this->repository->post_title_for_language( $post_id, $current );
+		if ( '' === $value ) {
+			return '';
+		}
+
+		// A private or password-protected post keeps core's "Private:" /
+		// "Protected:" title.
+		$post = function_exists( 'get_post' ) ? get_post( $post_id ) : null;
+		if ( ! $post instanceof \WP_Post || 'publish' !== $post->post_status || '' !== (string) $post->post_password ) {
+			return '';
+		}
+
+		return '' !== $this->per_language_code( $post_id ) ? $value : '';
 	}
 
 	/**

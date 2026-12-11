@@ -6,6 +6,31 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-11
+### Fixed
+- With Rank Math, posts that Markdown Renderer for GitHub shows in several
+  languages now really appear in the other languages' sitemaps. The 0.9.8
+  change had no effect because Rank Math dropped their URLs as external links
+  before WakaLang could give them the language's URL.
+
+## [0.9.8] - 2026-12-11
+### Added
+- Posts that show several languages through Markdown Renderer for GitHub can
+  have a post title for each language. On that language's page it is shown as
+  the post heading and used for the social-sharing title (og:title). When it
+  is empty, the post's own title is shown as before.
+### Fixed
+- Plugins and themes that look a post up from its URL (such as a block that
+  lists selected posts) now get the post of the URL's language. When pages in
+  several languages share a slug, `/zh-hans/menu/appetizers/` used to return
+  the default-language page, so the block showed its title, excerpt and image
+  under the translated link. URLs without a language prefix are unchanged.
+- With Rank Math, a post that Markdown Renderer for GitHub shows in several
+  languages is now listed in each of those languages' sitemaps under that
+  language's URL (for example `/en/<slug>/` in `/en/post-sitemap.xml`).
+  Before, only its own language's sitemap listed it, so search engines could
+  find the other language versions only through hreflang links.
+
 ## [0.9.7] - 2026-12-11
 ### Added
 - Category lists, tag clouds and other term lists on the site can show only

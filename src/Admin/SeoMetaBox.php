@@ -102,6 +102,20 @@ class SeoMetaBox {
 			$label = $this->language_label( $code );
 			$id    = 'wakalang-seo-' . sanitize_html_class( $code );
 
+			// Issue #1124: the heading of the page in that language.
+			echo '<p><label for="' . esc_attr( $id . '-post-title' ) . '"><strong>';
+			/* translators: %s: language name. */
+			echo esc_html( sprintf( __( 'Post title (%s)', 'wakalang' ), $label ) );
+			echo '</strong></label><br />';
+			printf(
+				'<input type="text" class="widefat" id="%1$s" name="%2$s" value="%3$s" />',
+				esc_attr( $id . '-post-title' ),
+				esc_attr( self::LANGUAGE_FIELD . '[' . $code . '][post_title]' ),
+				esc_attr( $this->repository->post_title_for_language( $post_id, $code ) )
+			);
+			echo '<br /><span class="description">' . esc_html__( 'Shown as the heading of this post on that language\'s page. When empty, the post\'s own title is shown.', 'wakalang' ) . '</span>';
+			echo '</p>';
+
 			echo '<p><label for="' . esc_attr( $id . '-title' ) . '"><strong>';
 			/* translators: %s: language name. */
 			echo esc_html( sprintf( __( 'SEO title (%s)', 'wakalang' ), $label ) );
@@ -188,6 +202,15 @@ class SeoMetaBox {
 				$this->scalar_post_value( $submitted[ $code ], 'title' ),
 				$this->scalar_post_value( $submitted[ $code ], 'description' )
 			);
+
+			// Only when the field was sent, so an older form keeps the stored title.
+			if ( array_key_exists( 'post_title', $submitted[ $code ] ) ) {
+				$this->repository->save_post_title_for_language(
+					$post_id,
+					$code,
+					$this->scalar_post_value( $submitted[ $code ], 'post_title' )
+				);
+			}
 		}
 	}
 

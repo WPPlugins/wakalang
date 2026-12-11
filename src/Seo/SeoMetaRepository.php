@@ -30,6 +30,13 @@ class SeoMetaRepository {
 	const DESCRIPTION_KEY = '_wakalang_meta_description';
 
 	/**
+	 * Base key of the per-language post title (`_wakalang_post_title_<code>`)
+	 * of a post that serves several languages itself (Issue #1124). There is no
+	 * plain key: the default language uses the post's own `post_title`.
+	 */
+	const POST_TITLE_KEY = '_wakalang_post_title';
+
+	/**
 	 * Post-meta storage seam.
 	 *
 	 * @var PostMetaStore
@@ -128,6 +135,43 @@ class SeoMetaRepository {
 		$description = is_scalar( $value ) ? (string) $value : '';
 
 		return $description;
+	}
+
+	/**
+	 * Per-language post title for a post that serves several languages itself
+	 * (Issue #1124), e.g. the English heading of a GFMR self-translating post.
+	 * No fallback to the post's own title: that is the default language.
+	 *
+	 * @param int    $post_id       Post id.
+	 * @param string $language_code Language code.
+	 * @return string
+	 */
+	public function post_title_for_language( $post_id, $language_code ) {
+		$key = self::language_key( self::POST_TITLE_KEY, $language_code );
+		if ( '' === $key ) {
+			return '';
+		}
+
+		$value = $this->meta->get( (int) $post_id, $key );
+
+		return is_scalar( $value ) ? (string) $value : '';
+	}
+
+	/**
+	 * Persist the per-language post title of a post (empty deletes it).
+	 *
+	 * @param int    $post_id       Post id.
+	 * @param string $language_code Language code.
+	 * @param string $title         Raw post title.
+	 * @return void
+	 */
+	public function save_post_title_for_language( $post_id, $language_code, $title ) {
+		$key = self::language_key( self::POST_TITLE_KEY, $language_code );
+		if ( '' === $key ) {
+			return;
+		}
+
+		$this->save_value( (int) $post_id, $key, sanitize_text_field( $title ) );
 	}
 
 	/**

@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.7
+Stable tag: 0.9.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,14 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.9 =
+* With Rank Math, posts that Markdown Renderer for GitHub shows in several languages now really appear in the other languages' sitemaps. The 0.9.8 change had no effect because Rank Math dropped their URLs as external links before WakaLang could give them the language's URL.
+
+= 0.9.8 =
+* Posts that show several languages through Markdown Renderer for GitHub can have a post title for each language. On that language's page it is shown as the post heading and used for the social-sharing title (og:title). When it is empty, the post's own title is shown as before.
+* Plugins and themes that look a post up from its URL (such as a block that lists selected posts) now get the post of the URL's language. When pages in several languages share a slug, `/zh-hans/menu/appetizers/` used to return the default-language page, so the block showed its title, excerpt and image under the translated link. URLs without a language prefix are unchanged.
+* With Rank Math, a post that Markdown Renderer for GitHub shows in several languages is now listed in each of those languages' sitemaps under that language's URL (for example `/en/<slug>/` in `/en/post-sitemap.xml`). Before, only its own language's sitemap listed it, so search engines could find the other language versions only through hreflang links.
+
 = 0.9.7 =
 * Category lists, tag clouds and other term lists on the site can show only the current language's terms, each counting only that language's posts (Settings → Content & queries → Also filter category lists and tag clouds). It is off by default, so existing sites look the same until you turn it on. Terms with no language follow the setting for posts with no language. Themes can keep a list showing every language with the new `wakalang_filter_term_queries` filter.
 * With the default language served without a prefix and root browser-language detection on, choosing the default language in the switcher no longer bounces back to the previous language on the home page when the click was not seen by the switcher script (a middle click, an ad that catches the click, or no JavaScript). A visit to `/` from another page of the site now shows the default-language home and updates the remembered language; visits from outside the site are still negotiated as before.
@@ -265,12 +273,4 @@ Maintenance update for the plugin details link.
 * Memoize UrlResolver::resolve_for_language() per request.
 * Batch translation graph priming for REST post collections.
 * Stabilize admin site-health and permissions specs.
-
-= 0.6.17 =
-* Add translation coverage dashboard widget.
-* Scope dashboard widget by allow-list and fix broken empty-state link.
-* Keep core sitemap alive alongside an SEO plugin.
-
-= 0.6.16 =
-* Translation Exchange (Pro) can now include excerpt, per-translation SEO title/meta description and slugs in an export via opt-in checkboxes, and taxonomy term names as a separate unit type; imports apply the new fields, hold slugs for explicit manual application, and keep title/content-only files working unchanged (Issue #466).
 

@@ -1706,6 +1706,16 @@ msgid "This post shows several languages. The fields above are for the default l
 msgstr ""
 
 #. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:108
+#, php-format
+msgid "Post title (%s)"
+msgstr ""
+
+#: src/Admin/SeoMetaBox.php:116
+msgid "Shown as the heading of this post on that language's page. When empty, the post's own title is shown."
+msgstr ""
+
+#. translators: %s: language name.
 #: src/Admin/SeoMetaBox.php:97
 #, php-format
 msgid "SEO title (%s)"

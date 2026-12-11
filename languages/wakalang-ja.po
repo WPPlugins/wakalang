@@ -1544,6 +1544,16 @@ msgid "This post shows several languages. The fields above are for the default l
 msgstr "この投稿は複数の言語を表示します。上の欄は既定言語用です。ほかの言語は下の欄に入力してください。空欄の言語のページでは、WakaLang は SEO プラグインの値をそのまま使います。"
 
 #. translators: %s: language name.
+#: src/Admin/SeoMetaBox.php:108
+#, php-format
+msgid "Post title (%s)"
+msgstr "投稿タイトル（%s）"
+
+#: src/Admin/SeoMetaBox.php:116
+msgid "Shown as the heading of this post on that language's page. When empty, the post's own title is shown."
+msgstr "その言語のページで、この投稿の見出しとして表示します。空欄のときは投稿自体のタイトルを表示します。"
+
+#. translators: %s: language name.
 #: src/Admin/SeoMetaBox.php:97
 #, php-format
 msgid "SEO title (%s)"

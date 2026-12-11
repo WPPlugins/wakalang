@@ -31,6 +31,7 @@ use WakaLang\Frontend\RankMathSitemapLanguageFilter;
 use WakaLang\Frontend\SitemapLanguageFilter;
 use WakaLang\Frontend\SingularLanguageGuard;
 use WakaLang\Frontend\SingularSlugLanguageResolver;
+use WakaLang\Frontend\UrlToPostIdLanguageFilter;
 use WakaLang\Frontend\StaticPageFilter;
 use WakaLang\Frontend\LanguageSwitcher;
 use WakaLang\Infrastructure\TranslatableTaxonomies;
@@ -116,7 +117,12 @@ class FrontendRegistrar {
 
 		// Posts that share a post_name resolve to the URL language's post, so the
 		// guard above never 404s the right one (Issue #884).
-		add_action( 'init', array( new SingularSlugLanguageResolver( $c->translations(), $c->parser(), $c->repository(), $c->translatable_post_types() ), 'register' ) );
+		$slug_resolver = new SingularSlugLanguageResolver( $c->translations(), $c->parser(), $c->repository(), $c->translatable_post_types() );
+		add_action( 'init', array( $slug_resolver, 'register' ) );
+
+		// The same question for url_to_postid(), which plugins such as VK Blocks
+		// Pro use to look a post up from a language-prefixed URL (Issue #1123).
+		add_action( 'init', array( new UrlToPostIdLanguageFilter( $slug_resolver, $c->parser() ), 'register' ) );
 
 		// Scope front-end post listings (blog index / archives / search) to the
 		// current language.
@@ -148,7 +154,7 @@ class FrontendRegistrar {
 
 		// Rank Math builds its own sitemaps, so the core filter above never sees
 		// them; drop other languages' entries there too (Issue #891).
-		add_action( 'init', array( new RankMathSitemapLanguageFilter( $c->translations(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
+		add_action( 'init', array( new RankMathSitemapLanguageFilter( $c->translations(), $c->parser(), $c->repository(), $c->options(), $c->post_language_scope(), $c->builder() ), 'register' ) );
 
 		// Render each language's translated Contact Form 7 form for
 		// [contact-form-7 id="…"] (W12). Built only when CF7 is loaded, so sites

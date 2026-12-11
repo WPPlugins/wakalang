@@ -9,8 +9,10 @@ namespace WakaLang\Frontend;
 
 use WakaLang\Infrastructure\Options;
 use WakaLang\Language\LanguageRepository;
+use WakaLang\Routing\UrlBuilder;
 use WakaLang\Routing\UrlPrefixParser;
 use WakaLang\Translation\LanguageQueryClauses;
+use WakaLang\Translation\PostLanguageScope;
 use WakaLang\Translation\TranslationRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -30,6 +32,16 @@ defined( 'ABSPATH' ) || exit;
  * ({@see UrlPrefixParser}), as for the core sitemap. Unassigned content follows
  * the same policy as the archive filter. The `fail-open` rule applies: anything
  * that is not a recognisable post/term entry passes through untouched.
+ *
+ * A post that an integration serves in several languages itself (Markdown
+ * Renderer for GitHub's per-post variants, `wakalang_post_served_in_language`)
+ * is also listed in each of those languages' sitemaps, under that language's
+ * URL (Issue #1121): `/en/<slug>/` of a Japanese post with an English variant
+ * is a real, self-canonical page, and without a sitemap entry search engines
+ * could only find it through hreflang. The URL is rewritten as early as
+ * `rank_math/sitemap/xml_post_url` (Issue #1129): Rank Math classifies each
+ * permalink against `get_home_url()`, which on `/en/` is `/en/`, and drops a
+ * `/<slug>/` URL as external before `rank_math/sitemap/entry` ever runs.
  *
  * Rank Math caches generated sitemap files per type/page; the cache is bypassed
  * on a multi-language site so one language's file is never served for another.
@@ -67,18 +79,36 @@ class RankMathSitemapLanguageFilter {
 	private $options;
 
 	/**
+	 * Which languages a post is served in (null: only its own language).
+	 *
+	 * @var PostLanguageScope|null
+	 */
+	private $scope;
+
+	/**
+	 * Builds the URL of a post served in another language.
+	 *
+	 * @var UrlBuilder|null
+	 */
+	private $builder;
+
+	/**
 	 * Constructor.
 	 *
-	 * @param TranslationRepository $translations Translation links.
-	 * @param UrlPrefixParser       $parser       URL prefix parser.
-	 * @param LanguageRepository    $repository   Language registry.
-	 * @param Options               $options      Plugin options.
+	 * @param TranslationRepository  $translations Translation links.
+	 * @param UrlPrefixParser        $parser       URL prefix parser.
+	 * @param LanguageRepository     $repository   Language registry.
+	 * @param Options                $options      Plugin options.
+	 * @param PostLanguageScope|null $scope        Post language scope (multi-language posts).
+	 * @param UrlBuilder|null        $builder      URL builder for those posts' per-language URL.
 	 */
-	public function __construct( TranslationRepository $translations, UrlPrefixParser $parser, LanguageRepository $repository, Options $options ) {
+	public function __construct( TranslationRepository $translations, UrlPrefixParser $parser, LanguageRepository $repository, Options $options, $scope = null, $builder = null ) {
 		$this->translations = $translations;
 		$this->parser       = $parser;
 		$this->repository   = $repository;
 		$this->options      = $options;
+		$this->scope        = $scope instanceof PostLanguageScope ? $scope : null;
+		$this->builder      = $builder instanceof UrlBuilder ? $builder : null;
 	}
 
 	/**
@@ -91,8 +121,43 @@ class RankMathSitemapLanguageFilter {
 			return;
 		}
 
+		add_filter( 'rank_math/sitemap/xml_post_url', array( $this, 'filter_post_url' ), 10, 2 );
 		add_filter( 'rank_math/sitemap/entry', array( $this, 'filter_entry' ), 10, 3 );
 		add_filter( 'rank_math/sitemap/enable_caching', array( $this, 'filter_enable_caching' ) );
+	}
+
+	/**
+	 * Give a post served in the current language, although it belongs to another
+	 * one, its current-language URL before Rank Math classifies the URL.
+	 *
+	 * Rank Math drops a URL outside `get_home_url()` (here the current language's
+	 * home) as external, so the rewrite in {@see self::filter_entry()} alone would
+	 * never be reached for such a post (Issue #1129). Every other URL is returned
+	 * unchanged and handled by {@see self::filter_entry()} as before.
+	 *
+	 * @param string|mixed $url  The permalink Rank Math is about to list.
+	 * @param object|mixed $post The WP_Post behind it.
+	 * @return string|mixed
+	 */
+	public function filter_post_url( $url, $post = null ) {
+		if ( ! is_string( $url ) || '' === $url || null === $this->scope || null === $this->builder || ! $this->options->query_filter_enabled() ) {
+			return $url;
+		}
+
+		$object_id = $this->object_id( LanguageQueryClauses::OBJECT_TYPE, $post );
+
+		if ( $object_id <= 0 ) {
+			return $url;
+		}
+
+		$link    = $this->translations->find_for_object( LanguageQueryClauses::OBJECT_TYPE, $object_id );
+		$current = $this->current_language();
+
+		if ( null === $link || $link->language_code() === $current || ! $this->scope->is_served_in( $object_id, $current ) ) {
+			return $url;
+		}
+
+		return $this->builder->build( $url, $current );
 	}
 
 	/**
@@ -119,10 +184,38 @@ class RankMathSitemapLanguageFilter {
 		$link    = $this->translations->find_for_object( $object_type, $object_id );
 
 		if ( null !== $link ) {
-			return $link->language_code() === $current ? $url : false;
+			if ( $link->language_code() === $current ) {
+				return $url;
+			}
+
+			return $this->served_elsewhere_entry( $url, $object_type, $object_id, $current );
 		}
 
 		return $this->unassigned_visible( $current ) ? $url : false;
+	}
+
+	/**
+	 * The entry of a post served in the current language although it belongs to
+	 * another one, rewritten to the current language's URL; false otherwise.
+	 *
+	 * @param array<string,mixed> $url         The entry.
+	 * @param string              $object_type Translation object type.
+	 * @param int                 $object_id   Post id.
+	 * @param string              $current     Current language code.
+	 * @return array<string,mixed>|false
+	 */
+	private function served_elsewhere_entry( array $url, $object_type, $object_id, $current ) {
+		if ( LanguageQueryClauses::OBJECT_TYPE !== $object_type || null === $this->scope || null === $this->builder ) {
+			return false;
+		}
+
+		if ( empty( $url['loc'] ) || ! is_string( $url['loc'] ) || ! $this->scope->is_served_in( $object_id, $current ) ) {
+			return false;
+		}
+
+		$url['loc'] = $this->builder->build( $url['loc'], $current );
+
+		return $url;
 	}
 
 	/**
