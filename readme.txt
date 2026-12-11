@@ -4,7 +4,7 @@ Tags: multilingual, translation, hreflang, language-switcher, i18n
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.6
+Stable tag: 0.9.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,10 @@ Maintenance update for the plugin details link.
 
 == Changelog ==
 
+= 0.9.7 =
+* Category lists, tag clouds and other term lists on the site can show only the current language's terms, each counting only that language's posts (Settings → Content & queries → Also filter category lists and tag clouds). It is off by default, so existing sites look the same until you turn it on. Terms with no language follow the setting for posts with no language. Themes can keep a list showing every language with the new `wakalang_filter_term_queries` filter.
+* With the default language served without a prefix and root browser-language detection on, choosing the default language in the switcher no longer bounces back to the previous language on the home page when the click was not seen by the switcher script (a middle click, an ad that catches the click, or no JavaScript). A visit to `/` from another page of the site now shows the default-language home and updates the remembered language; visits from outside the site are still negotiated as before.
+
 = 0.9.6 =
 * The language switcher can draw flags with bundled SVG images instead of emoji (Settings → Language switcher → Flag style), so flags look the same on Windows, where browsers show emoji flags as two letters. English can show the United States or United Kingdom flag (Flag for English). A WPML migration that showed flags selects the images and the United Kingdom flag. The images come from flag-icons (MIT) and are served from the plugin, with no external request. The public settings gain the `switcher_flag_style` and `switcher_flag_english` keys; the defaults keep the current look.
 * Posts that show several languages through Markdown Renderer for GitHub can have an SEO title and meta description for each language. On a language without its own values, WakaLang no longer shows the default-language description; your SEO plugin's value is used instead.
@@ -269,7 +273,4 @@ Maintenance update for the plugin details link.
 
 = 0.6.16 =
 * Translation Exchange (Pro) can now include excerpt, per-translation SEO title/meta description and slugs in an export via opt-in checkboxes, and taxonomy term names as a separate unit type; imports apply the new fields, hold slugs for explicit manual application, and keep title/content-only files working unchanged (Issue #466).
-
-= 0.6.15 =
-* Language switcher links now point at the clean translation URLs, matching the hreflang alternates; the preferred-language cookie is written by a small front-end script on click instead of a query-parameter redirect hop (Issue #633). The server-side `?wakalang_switch_language=` flow is kept for backward compatibility.
 

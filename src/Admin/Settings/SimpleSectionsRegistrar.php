@@ -304,6 +304,18 @@ class SimpleSectionsRegistrar {
 		);
 
 		add_settings_field(
+			'term_query_filter_enabled',
+			__( 'Also filter category lists and tag clouds', 'wakalang' ),
+			array( $this->fields, 'render_checkbox_field' ),
+			$page,
+			$section,
+			array(
+				'key'         => 'term_query_filter_enabled',
+				'description' => __( 'Show only the current URL language\'s categories, tags and other terms in front-end term lists such as category lists and tag clouds, and count only that language\'s posts. Terms with no language assigned follow the setting above. Requires "Filter post listings by language". A theme can keep a specific list showing every language with the wakalang_filter_term_queries filter.', 'wakalang' ),
+			)
+		);
+
+		add_settings_field(
 			'missing_translation_mode',
 			__( 'Untranslated page requests', 'wakalang' ),
 			array( $this->fields, 'render_missing_translation_mode_field' ),

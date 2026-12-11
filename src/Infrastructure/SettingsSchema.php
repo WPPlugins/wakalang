@@ -169,6 +169,10 @@ class SettingsSchema {
 				'type'    => self::TYPE_BOOL,
 				'default' => false,
 			),
+			'term_query_filter_enabled'           => array(
+				'type'    => self::TYPE_BOOL,
+				'default' => false,
+			),
 			'menu_assignment_enabled'             => array(
 				'type'    => self::TYPE_BOOL,
 				'default' => true,

@@ -23,6 +23,7 @@ use WakaLang\Frontend\NotFoundLanguageFallbackNotice;
 use WakaLang\Frontend\OpenGraphLocaleRenderer;
 use WakaLang\Frontend\QueryLanguageFilter;
 use WakaLang\Frontend\TermArchiveLanguageResolver;
+use WakaLang\Frontend\TermQueryLanguageFilter;
 use WakaLang\Frontend\TermArchiveExclusionGuard;
 use WakaLang\Frontend\QueryLoopLanguageScopeFilter;
 use WakaLang\Frontend\RobotsTxtSitemapFilter;
@@ -32,6 +33,7 @@ use WakaLang\Frontend\SingularLanguageGuard;
 use WakaLang\Frontend\SingularSlugLanguageResolver;
 use WakaLang\Frontend\StaticPageFilter;
 use WakaLang\Frontend\LanguageSwitcher;
+use WakaLang\Infrastructure\TranslatableTaxonomies;
 use WakaLang\Integrations\ContactForm7Integration;
 use WakaLang\Seo\SeoMetaRenderer;
 
@@ -119,6 +121,10 @@ class FrontendRegistrar {
 		// Scope front-end post listings (blog index / archives / search) to the
 		// current language.
 		add_action( 'init', array( new QueryLanguageFilter( $c->query_clauses(), $c->parser(), $c->repository(), $c->options() ), 'register' ) );
+
+		// Scope front-end term lists (category lists, tag clouds) to the current
+		// language and count each term's posts in that language (Issue #1116).
+		add_action( 'init', array( new TermQueryLanguageFilter( $c->query_clauses(), $c->term_language_counts(), $c->parser(), $c->repository(), $c->options(), new TranslatableTaxonomies() ), 'register' ) );
 
 		// Point a tag / category / taxonomy archive at the URL language's term, so
 		// /en/tag/<slug>/ lists the English term's posts (Issue #879).

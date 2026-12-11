@@ -2247,6 +2247,14 @@ msgstr ""
 msgid "Extend the language scope to secondary post queries such as Recent Posts widgets and Latest Posts blocks, not just the main listing. Requires the option above to be enabled. A theme can keep a specific query showing every language with the wakalang_filter_secondary_queries filter."
 msgstr ""
 
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:307
+msgid "Also filter category lists and tag clouds"
+msgstr ""
+
+#: src/Admin/Settings/SimpleSectionsRegistrar.php:313
+msgid "Show only the current URL language's categories, tags and other terms in front-end term lists such as category lists and tag clouds, and count only that language's posts. Terms with no language assigned follow the setting above. Requires \"Filter post listings by language\". A theme can keep a specific list showing every language with the wakalang_filter_term_queries filter."
+msgstr ""
+
 #: src/Admin/Settings/SimpleSectionsRegistrar.php:284
 msgid "Untranslated page requests"
 msgstr ""

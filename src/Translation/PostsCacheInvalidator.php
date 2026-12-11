@@ -19,6 +19,10 @@ defined( 'ABSPATH' ) || exit;
  * key — so linking/unlinking a post would otherwise let a persistent object cache
  * keep serving a stale `/en/` listing. Bumping `last_changed` forces those cached
  * queries to be recomputed.
+ *
+ * The `terms` group is bumped too: `WP_Term_Query` keys its cache the same way,
+ * and the front-end term lists ({@see \WakaLang\Frontend\TermQueryLanguageFilter},
+ * Issue #1116) and the language-split sitemap depend on term language rows.
  */
 class PostsCacheInvalidator {
 
@@ -73,7 +77,7 @@ class PostsCacheInvalidator {
 			return;
 		}
 
-		wp_cache_set_last_changed( 'posts' );
+		self::invalidate();
 	}
 
 	/**
@@ -111,7 +115,7 @@ class PostsCacheInvalidator {
 
 			if ( 0 === self::$suspended && self::$pending ) {
 				self::$pending = false;
-				wp_cache_set_last_changed( 'posts' );
+				self::invalidate();
 			}
 		}
 	}
@@ -140,8 +144,18 @@ class PostsCacheInvalidator {
 	public static function flush_on_shutdown() {
 		if ( self::$pending ) {
 			self::$pending = false;
-			wp_cache_set_last_changed( 'posts' );
+			self::invalidate();
 		}
+	}
+
+	/**
+	 * Bump the posts and terms query caches.
+	 *
+	 * @return void
+	 */
+	private static function invalidate() {
+		wp_cache_set_last_changed( 'posts' );
+		wp_cache_set_last_changed( 'terms' );
 	}
 
 	/**

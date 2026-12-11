@@ -90,6 +90,7 @@ use WakaLang\Translation\OrphanScanner;
 use WakaLang\Translation\LanguageQueryClauses;
 use WakaLang\Translation\PostDeletionHandler;
 use WakaLang\Translation\PostsCacheInvalidator;
+use WakaLang\Translation\TermLanguageCounts;
 use WakaLang\Translation\PostTermSync;
 use WakaLang\Translation\RequestGraphPrimer;
 use WakaLang\Translation\RestCategorySync;
@@ -511,6 +512,22 @@ class Container {
 				global $wpdb;
 
 				return new LanguageQueryClauses( $wpdb, Database::table( $wpdb ), $this->repository() );
+			}
+		);
+	}
+
+	/**
+	 * Per-language term counts for front-end term lists (Issue #1116).
+	 *
+	 * @return TermLanguageCounts
+	 */
+	public function term_language_counts() {
+		return $this->once(
+			'term_language_counts',
+			function () {
+				global $wpdb;
+
+				return new TermLanguageCounts( $wpdb, $this->query_clauses() );
 			}
 		);
 	}

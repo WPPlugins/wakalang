@@ -376,6 +376,24 @@ class Options {
 	}
 
 	/**
+	 * Whether front-end term lists should be scoped to the current language.
+	 *
+	 * Opt-in (default off, Issue #1116). When enabled,
+	 * {@see \WakaLang\Frontend\TermQueryLanguageFilter} limits category lists,
+	 * tag clouds and other front-end `get_terms()` lists to the current URL
+	 * language's terms and counts each term's posts in that language only.
+	 * Subordinate to {@see query_filter_enabled()}. A theme can opt a specific
+	 * list out via the `wakalang_filter_term_queries` filter.
+	 *
+	 * @return bool
+	 */
+	public function term_query_filter_enabled() {
+		$settings = $this->get_settings();
+
+		return ! empty( $settings['term_query_filter_enabled'] );
+	}
+
+	/**
 	 * How posts with no language assignment surface in language listings.
 	 *
 	 * Maps directly onto the {@see \WakaLang\Translation\LanguageQueryClauses}

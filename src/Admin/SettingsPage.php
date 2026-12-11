@@ -954,7 +954,7 @@ class SettingsPage {
 				'label'             => __( 'Content & queries', 'wakalang' ),
 				'icon'              => 'filter',
 				'settings_api_page' => self::CONTENT_PAGE,
-				'keys'              => array( 'translatable_post_types', 'query_filter_enabled', 'query_filter_untagged', 'secondary_query_filter_enabled', 'not_found_language_fallback_enabled', 'missing_translation_mode', 'translation_alias_redirect' ),
+				'keys'              => array( 'translatable_post_types', 'query_filter_enabled', 'query_filter_untagged', 'secondary_query_filter_enabled', 'term_query_filter_enabled', 'not_found_language_fallback_enabled', 'missing_translation_mode', 'translation_alias_redirect' ),
 			),
 			self::TAB_SCHEMA   => array(
 				'label'             => __( 'Content schema', 'wakalang' ),

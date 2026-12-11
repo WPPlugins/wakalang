@@ -6,6 +6,24 @@ All notable changes to WakaLang are documented here. The format is based on
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-11
+### Added
+- Category lists, tag clouds and other term lists on the site can show only
+  the current language's terms, each counting only that language's posts
+  (Settings → Content & queries → Also filter category lists and tag clouds).
+  It is off by default, so existing sites look the same until you turn it on.
+  Terms with no language follow the setting for posts with no language. Themes
+  can keep a list showing every language with the new
+  `wakalang_filter_term_queries` filter.
+### Fixed
+- With the default language served without a prefix and root browser-language
+  detection on, choosing the default language in the switcher no longer bounces
+  back to the previous language on the home page when the click was not seen
+  by the switcher script (a middle click, an ad that catches the click, or no
+  JavaScript). A visit to `/` from another page of the site now shows the
+  default-language home and updates the remembered language; visits from
+  outside the site are still negotiated as before.
+
 ## [0.9.6] - 2026-12-10
 ### Added
 - The language switcher can draw flags with bundled SVG images instead of

@@ -198,6 +198,21 @@ class RedirectController {
 			return;
 		}
 
+		// Issue #1115: when `/` is itself the default-language home
+		// (hide_default_prefix), an in-site navigation to it is a choice of that
+		// language — typically the switcher's clean href (#633), whose click-time
+		// cookie update may not have run (middle click, an ad overlay, no JS).
+		// Serve it instead of bouncing back to the remembered language.
+		$default_home = $this->builder->home( $this->repository->default_code() );
+		if ( '' !== $default_home
+			&& $this->same_url( $default_home, $this->current_url() )
+			&& $this->is_same_origin_navigation()
+		) {
+			$this->send_root_negotiation_cache_headers();
+			$this->remember_default_language();
+			return;
+		}
+
 		$code   = $this->preferred_cookie_language();
 		$source = 'cookie';
 		if ( '' === $code ) {
@@ -228,7 +243,13 @@ class RedirectController {
 		}
 
 		$target = $this->builder->home( $code );
-		if ( '' === $target || $this->same_url( $target, $this->current_url() ) ) {
+		if ( '' === $target ) {
+			return;
+		}
+		if ( $this->same_url( $target, $this->current_url() ) ) {
+			// The root page itself, served only because of this visitor's
+			// cookie / headers: keep it out of shared caches too.
+			$this->send_root_negotiation_cache_headers();
 			return;
 		}
 
@@ -249,7 +270,70 @@ class RedirectController {
 
 		nocache_headers();
 		header( 'Cache-Control: no-cache, must-revalidate, max-age=0, no-store, private', true );
-		header( 'Vary: Accept-Language, Cookie', false );
+		header( 'Vary: Accept-Language, Cookie, Sec-Fetch-Site', false );
+	}
+
+	/**
+	 * Whether this request is a navigation from a page of this site.
+	 *
+	 * Uses `Sec-Fetch-Site` when the browser sends it (secure contexts only);
+	 * otherwise a `Referer` with the site's own scheme, host and port. A
+	 * missing or foreign signal counts as an outside visit, which keeps root
+	 * negotiation for bookmarks, typed URLs and search results.
+	 *
+	 * @return bool
+	 */
+	private function is_same_origin_navigation() {
+		$site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
+		if ( '' !== $site ) {
+			return 'same-origin' === $site;
+		}
+
+		$referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+		if ( '' === $referer ) {
+			return false;
+		}
+
+		$origin = $this->origin( $referer );
+
+		return '' !== $origin && $this->origin( $this->raw_home_url() ) === $origin;
+	}
+
+	/**
+	 * Lower-cased `scheme://host:port` of a URL, or '' when it has no host.
+	 *
+	 * @param string $url Absolute URL.
+	 * @return string
+	 */
+	private function origin( $url ) {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['scheme'] ) ) {
+			return '';
+		}
+
+		$scheme = strtolower( (string) $parts['scheme'] );
+		$port   = isset( $parts['port'] ) ? (int) $parts['port'] : ( 'https' === $scheme ? 443 : 80 );
+
+		return $scheme . '://' . strtolower( (string) $parts['host'] ) . ':' . $port;
+	}
+
+	/**
+	 * Point a stored preferred-language cookie at the default language.
+	 *
+	 * Only rewrites a cookie that names another language, so a visitor who
+	 * never chose one does not start carrying a cookie here.
+	 *
+	 * @return void
+	 */
+	private function remember_default_language() {
+		$stored  = $this->preferred_cookie_language();
+		$default = $this->repository->default_code();
+
+		if ( '' === $stored || $stored === $default || headers_sent() ) {
+			return;
+		}
+
+		$this->set_preferred_cookie( $default );
 	}
 
 	/**
